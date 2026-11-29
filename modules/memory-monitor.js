@@ -99,8 +99,10 @@ module.exports = function startMemoryMonitor(hs, Image = typeof HSImage !== "und
 // macOS places newly created status items to the left of existing ones.
 const diskItem = hs.menubar.create(false);
 const item = hs.menubar.create(false);
+const braveItem = hs.menubar.create(false);
 item.title = "—";
 diskItem.title = "—";
+braveItem.title = "—";
 function symbol(name) { try { return Image?.fromSymbol(name) || null; } catch (_) { return null; } }
 const palette = {High:"#CF9694",Elevated:"#C7AE83"};
 const iconCache = new Map();
@@ -130,14 +132,15 @@ function statusIcon(name, tone) {
 }
 function applyTone(tone) {
     if (appliedTone===tone) return;
-    let chip=statusIcon("memorychip",tone), disk=statusIcon("internaldrive",tone);
-    if(tone&&(!chip||!disk||!Color)){
-        tone=null;chip=statusIcon("memorychip",null);disk=statusIcon("internaldrive",null);
+    let chip=statusIcon("memorychip",tone), disk=statusIcon("internaldrive",tone), browser=statusIcon("shield.lefthalf.filled",tone);
+    if(tone&&(!chip||!disk||!browser||!Color)){
+        tone=null;chip=statusIcon("memorychip",null);disk=statusIcon("internaldrive",null);browser=statusIcon("shield.lefthalf.filled",null);
     }
     const color=tone?Color.hex(tone):null;
     if(chip)item.setIcon(chip);
     if(disk)diskItem.setIcon(disk);
-    item.titleColor=color;diskItem.titleColor=color;
+    if(browser)braveItem.setIcon(browser);
+    item.titleColor=color;diskItem.titleColor=color;braveItem.titleColor=color;
     appliedTone=tone;
 }
 applyTone(null);
@@ -146,6 +149,7 @@ let rates = {growth:null,outRate:null};
 console.log("[Memory monitor] Menu bar item created");
 item.setTooltip("Estimated reclaimable RAM");
 diskItem.setTooltip("Free SSD space");
+braveItem.setTooltip("Brave · estimated total physical footprint");
 let current = null;
 let sampledAt = null;
 let busy = false;
@@ -157,6 +161,10 @@ function renderTitle() {
     const unavailable=healthStale||!health;
     item.title = unavailable ? "—" : format(health.available);
     diskItem.title = unavailable ? "—" : format(health.diskFree);
+    const brave = current?.apps.filter(app => /^com\.brave\.Browser(?:\.(?:beta|nightly|dev))?$/i.test(app.bundleID||""));
+    const braveTotal = brave?.length ? brave.reduce((total, app)=>total+app.size,0) : null;
+    braveItem.title = error ? "—" : format(braveTotal);
+    braveItem.setTooltip("Brave · "+(error?"sample stale":!current?"waiting for sample":braveTotal===null?"not running or not observed":"estimated total physical footprint · "+format(braveTotal)));
     applyTone(unavailable ? null : palette[risk]||null);
     diskItem.setTooltip("Free SSD space · "+(healthStale?"stale":risk));
     item.setTooltip("Estimated available RAM · " + (healthStale ? "stale · " : "") + risk + (current?.apps[0] ? " · Top: " + current.apps[0].name + " " + format(current.apps[0].size) : ""));
@@ -252,6 +260,7 @@ function menu() {
 }
 item.setMenu(menu);
 diskItem.setMenu(menu);
+braveItem.setMenu(menu);
 hs.timer.doEvery(30, refresh);
 hs.timer.doEvery(5, refreshHealth);
 refreshHealth();

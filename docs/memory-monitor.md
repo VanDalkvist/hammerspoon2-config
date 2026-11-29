@@ -49,3 +49,7 @@
 Два нативных NSStatusItem с системными SF Symbols memorychip/internaldrive, числом и единицами. Общий приглушённый цвет по существующему уровню риска, без названий, разделителей и знаков восклицания. Иконки окрашиваются через offscreen canvas sourceIn, кэш по символу и цвету; normal — системный template. При недоступности окрашивания использовать системный template и нейтральный текст для обоих. Оба элемента открывают одно логическое меню. Сбор метрик и пороги сохраняются. API beta.4: https://github.com/Hammerspoon/Hammerspoon2/blob/1.0.0-beta.4/docs/canvas-guide.md и HSMenuBarItem.swift.
 
 JS fixture PASS: два элемента, числа без подписей и !, совпадение цветов текста/иконок, общий menu callback, кэш и освобождение canvas. macOS визуальная проверка NOT_RUN; порядок элементов зависит от сохранённых NSStatusItem positions, оттенки выбраны агентом.
+
+## Brave footprint
+
+Добавлен отдельный NSStatusItem с SF Symbol shield.lefthalf.filled, размером памяти Brave и общей приглушённой палитрой. Используется текущий snapshot (30s), bundle ID stable/beta/nightly/dev и существующая группировка helper; при отсутствии приложения или ошибке — прочерк. Новый системный сбор не запускается. Тест: RED на прежнем коде (нет третьего item), GREEN — main+helpers 3.5 GB, синхронный цвет, общий menu callback, восстановление. macOS NOT_RUN. Overflow `«` исследуется отдельно: вероятный штатный control macOS 27, постоянное раскрытие пока не подтверждено.

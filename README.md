@@ -8,7 +8,7 @@ Modular JavaScript macOS automation.
 - PM2 status: menu-bar online count, per-process CPU/RAM/restarts, refreshed every 30 seconds. Read-only intent; no restart actions. Uses the existing PM2 daemon, standard executable paths and PM2_HOME (default ~/.pm2). PM2 jlist can start a daemon if it dies between the probe and the command; no intentional daemon startup. No env values are shown or logged.
 - Browser URL: Option+2 copies the current HTTP(S) URL from Safari and common Chromium browsers via AppleScript. Grant Automation permission if prompted; browser focus is unchanged. Firefox is not supported in this version.
 
-- RAM monitor: menu bar shows estimated reclaimable RAM and free SSD; health every 5 seconds, app footprints every 30 seconds. Heuristic risk uses kernel memory pressure and disk headroom; high-risk notification on entry, manual Force Quit shortcut, swap rates. Disable via `~/.config/Hammerspoon2/memory-monitor.disabled`.
+- RAM monitor: menu bar shows estimated reclaimable RAM, free SSD and Brave's grouped footprint; health every 5 seconds, app footprints every 30 seconds. Heuristic risk uses kernel memory pressure and disk headroom; high-risk notification on entry, manual Force Quit shortcut, swap rates. Disable via `~/.config/Hammerspoon2/memory-monitor.disabled`.
 
 ## Install
 
