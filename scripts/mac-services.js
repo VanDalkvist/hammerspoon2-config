@@ -128,6 +128,39 @@ function main(){
   process.umask(0o077);
   const home=os.homedir(), uid=process.getuid(), mode=process.argv[2]||"plan";
   const all=targets(policy,home,uid), list=["plan","apply"].includes(mode)?selectTargets(all,process.argv.slice(3)):all, stateDir=path.join(home,".local/state/hammerspoon2-config");
+  if(mode==="retire-codex"){
+    const archive=fs.mkdtempSync(path.join(os.tmpdir(),"codex-retired-"));
+    fs.chmodSync(archive,0o700);
+    // Move the archive outside the temporary directory before any service changes.
+    fs.mkdirSync(stateDir,{recursive:true,mode:0o700});
+    const dest=fs.mkdtempSync(path.join(stateDir,"codex-retired-"));
+    fs.rmdirSync(archive);
+    console.log("Private archive: "+dest);
+    let failed=0;
+    for(const label of policy.inspect){
+      const file=path.join(home,"Library/LaunchAgents",label+".plist");
+      const t={label,domain:"gui/"+uid,file};
+      try{
+        if(!fs.existsSync(file)){console.log("SKIP",label,"missing plist");continue;}
+        if(!fs.lstatSync(file).isFile())throw Error("Expected a regular plist");
+        const before=serviceState(t);
+        if(before.skip)throw Error(before.skip);
+        const p=readPlist(file), description=safeDescription(p);
+        disable(t,before);
+        // Archive before removing original. Do not expose raw plist or credentials.
+        const saved=path.join(dest,label+".plist");
+        fs.copyFileSync(file,saved,fs.constants.COPYFILE_EXCL);
+        fs.chmodSync(saved,0o600);
+        fs.unlinkSync(file);
+        for(const name of description.environmentNames.filter(n=>/^(?:N8N|PHONES|VANYA_N8N)_MCP_[A-Z0-9_]*TOKEN$/.test(n))){
+          if(!ctl(t.domain,["unsetenv",name]).ok)console.log("WARN",label,"launch environment cleanup failed; next login clears it");
+        }
+        console.log("OK",label,"retired");
+      }catch(e){failed++;console.log("FAILED",label,e.message);}
+    }
+    if(failed)process.exitCode=1;
+    return;
+  }
   if(mode==="inspect"){
     for(const t of all.filter(t=>t.label.startsWith("ai.perplexity.keystone."))){
       try{const p=readPlist(t.file);console.log(JSON.stringify({label:t.label,...(p===null?{missing:true}:{shape:plistShape(p),...serviceState(t)})}));}catch(e){console.log(JSON.stringify({label:t.label,error:e.message}));}
@@ -148,7 +181,7 @@ function main(){
     console.log("Background Items: manually turn off "+policy.background.join(", ")+" in System Settings > General > Login Items & Extensions.");
     return;
   }
-  if(!["apply","restore"].includes(mode))throw Error("Usage: mac-services.js plan|apply [label ...] | restore <receipt> | inspect");
+  if(!["apply","restore"].includes(mode))throw Error("Usage: mac-services.js plan|apply [label ...] | restore <receipt> | inspect | retire-codex");
   let receipt, records;
   if(mode==="apply"){
     records=list.map(t=>{try{return {...t,before:serviceState(t)}}catch(_){return {...t,before:{skip:"inspection failed"}}}});

@@ -1,0 +1,13 @@
+const assert=require("node:assert/strict");
+const {selectSaved,startupHook}=require("../scripts/mac-pm2.js");
+const row=name=>({name,pm_exec_path:"/some/entry",pm_cwd:"/some",env:{SECRET:"preserved"}});
+const rows=["telegram-mcp","gbrain-serve","smart-light"].map(row);
+assert.deepEqual(selectSaved(rows,()=>true),rows.slice(0,2));
+assert.throws(()=>selectSaved([...rows,row("other")],()=>true));
+assert.throws(()=>selectSaved(rows,()=>false));
+assert.throws(()=>selectSaved([rows[0]],()=>true));
+const p={Label:"com.PM2",RunAtLoad:true,ProgramArguments:["/bin/sh","-c","/some/bin/pm2 resurrect"],EnvironmentVariables:{PM2_HOME:"/some/home",PATH:"/some/bin"}};
+assert.equal(startupHook(p,"example","/some/home",()=>true).bin,"/some/bin/pm2");
+assert.throws(()=>startupHook({...p,ProgramArguments:["/bin/sh","-c","/some/bin/pm2 resurrect; other"]},"example","/some/home",()=>true));
+assert.throws(()=>startupHook(p,"example","/different",()=>true));
+console.log("PM2 startup selection and hook validation PASS");
