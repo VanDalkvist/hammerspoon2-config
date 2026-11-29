@@ -41,8 +41,10 @@ Synthetic policy, allowlist selection, delayed unload, persistent verification f
 Device evidence: 11 allowlisted jobs verified disabled/unloaded; two Keystone files have no valid Label. Codex jobs are loaded one-shot jobs, three call setenv. PM2 is unloaded and has three saved entries. Mihomo is enabled/unloaded; Happ enabled/loaded. Cloudflared inspection failed. No raw local records or identifiers beyond public policy committed.
 
 Plan (bounded read-only diagnostic slice):
-- [ ] Classify malformed/non-job Keystone plists by root type and presence/type of Label without exposing contents.
-- [ ] Distinguish plist read/convert/parse failures; add non-secret launchd runtime state (running PID/state, last exit status) for known jobs.
-- [ ] Inspect saved PM2 entrypoint/interpreter/cwd availability and argument count without printing arguments or env values; inspect Mihomo config path existence only.
-- [ ] Test pure extraction and redaction using synthetic data, confirm no writes or service lifecycle calls in inspect.
+- [x] Classify malformed/non-job Keystone plists by root type and presence/type of Label without exposing contents.
+- [x] Distinguish plist read/convert/parse failures; add non-secret launchd runtime state (running PID/state, last exit status) for known jobs.
+- [x] Inspect saved PM2 entrypoint/interpreter/cwd availability and argument count without printing arguments or env values; inspect Mihomo config path existence only.
+- [x] Test pure extraction and redaction using synthetic data, confirm no writes or service lifecycle calls in inspect.
 - [ ] Run on Mac and review evidence before migration; preserve all network services and Codex jobs.
+
+Synthetic extraction/redaction and regression fixtures PASS (JavaScript mocked dependencies). Real Mac inspect, independent dual-circuit review NOT_RUN. Read-only inspect uses existing plutil/launchctl print commands and file existence checks; no lifecycle actions. Config existence alone does not establish valid VPN config.

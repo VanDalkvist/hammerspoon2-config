@@ -1,5 +1,5 @@
 const assert=require("node:assert/strict");
-const {targets,disabledValue,safeDescription,selectTargets,verifyDisabled}=require("../scripts/mac-services.js");
+const {targets,disabledValue,safeDescription,selectTargets,verifyDisabled,plistShape,runtimeSummary,savedPm2,mihomoPaths}=require("../scripts/mac-services.js");
 const policy=require("../scripts/mac-services-policy.json");
 const t=targets(policy,"/home/example",501);
 assert.equal(t.length,13);
@@ -24,3 +24,16 @@ assert.equal(reads,3);
 assert.equal(waits,2);
 assert.throws(()=>verifyDisabled(()=>({disabled:false,loaded:false}),()=>{}),/disabled.*false/);
 console.log("targeted verification PASS");
+
+assert.deepEqual(plistShape({Other:"secret"}),{root:"object",labelType:"undefined",hasLabel:false});
+assert.deepEqual(plistShape([]),{root:"array",labelType:"undefined",hasLabel:false});
+assert.deepEqual(runtimeSummary("state = not running\nlast exit code = 0\narguments = secret\n"),{state:"not running",pid:null,lastExitCode:0});
+assert.deepEqual(runtimeSummary("state = running\npid = 42\n"),{state:"running",pid:42,lastExitCode:null});
+const pm=savedPm2({name:"example",pm2_env:{pm_exec_path:"/private/location/server.ts",pm_cwd:"/private/location",exec_interpreter:"bun",args:["secret"],env:{TOKEN:"secret"}}},()=>true);
+assert.equal(pm.entrypointExists,true);
+assert.equal(pm.cwdExists,true);
+assert.equal(pm.argumentCount,1);
+assert(!JSON.stringify(pm).includes("secret"));
+assert(!JSON.stringify(pm).includes("/private/"));
+assert.deepEqual(mihomoPaths({ProgramArguments:["mihomo","-d","/private/config"]},p=>p.endsWith("config.yaml")),{configDirectoryExists:false,explicitConfigExists:null,defaultConfigExists:true});
+console.log("migration inventory PASS");

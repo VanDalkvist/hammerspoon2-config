@@ -27,8 +27,8 @@ function ctl(domain,args,privileged=false){
 function readPlist(file){
   if(!fs.existsSync(file))return null;
   const r=run("/usr/bin/plutil",["-convert","json","-o","-",file]);
-  if(!r.ok)throw Error("Cannot read plist: "+path.basename(file));
-  return JSON.parse(r.out);
+  if(!r.ok)throw Error("plist conversion failed");
+  try{return JSON.parse(r.out)}catch(_){throw Error("plist JSON parse failed");}
 }
 function serviceState(t){
   const p=readPlist(t.file);
@@ -85,21 +85,62 @@ function safeDescription(p){
     argumentCount:a.length,runAtLoad:p.RunAtLoad===true,keepAlive:!!p.KeepAlive,
     setsLaunchEnvironment:/\bsetenv\b/.test(joined),environmentNames:envNames.sort()};
 }
+function plistShape(p){
+  const root=Array.isArray(p)?"array":p===null?"null":typeof p;
+  const label=p?.Label;
+  return {root,labelType:typeof label,hasLabel:!!p&&Object.prototype.hasOwnProperty.call(p,"Label")};
+}
+function runtimeSummary(output){
+  const state=/^\s*state\s*=\s*([a-zA-Z -]+)\s*$/m.exec(output);
+  const pid=/^\s*pid\s*=\s*(\d+)\s*$/m.exec(output);
+  const exit=/^\s*last exit code\s*=\s*(-?\d+)\s*$/m.exec(output);
+  return {state:state?state[1].trim():null,pid:pid?Number(pid[1]):null,lastExitCode:exit?Number(exit[1]):null};
+}
+function savedPm2(row,exists){
+  const p=row.pm2_env||row;
+  const exec=p.pm_exec_path||"";
+  const cwd=p.pm_cwd||"";
+  const interpreter=p.exec_interpreter||"";
+  return {name:row.name||p.name,executable:path.basename(exec),interpreter:path.basename(interpreter),
+    entrypointExists:exec&&path.isAbsolute(exec)?exists(exec):null,
+    cwdExists:cwd&&path.isAbsolute(cwd)?exists(cwd):null,
+    interpreterExists:path.isAbsolute(interpreter)?exists(interpreter):null,
+    argumentCount:Array.isArray(p.args)?p.args.length:typeof p.args==="string"?1:0};
+}
+function mihomoPaths(p,exists){
+  const args=Array.isArray(p.ProgramArguments)?p.ProgramArguments:[];
+  const directory=args.indexOf("-d"), file=args.indexOf("-f");
+  const check=i=>i>=0&&typeof args[i+1]==="string"&&path.isAbsolute(args[i+1])?exists(args[i+1]):null;
+  const dir=directory>=0&&typeof args[directory+1]==="string"&&path.isAbsolute(args[directory+1])?args[directory+1]:null;
+  return {configDirectoryExists:check(directory),explicitConfigExists:check(file),
+    defaultConfigExists:dir?exists(path.join(dir,"config.yaml")):null};
+}
+function inspectJob(t){
+  const p=readPlist(t.file);
+  if(p===null)return {missing:true};
+  const state=serviceState(t);
+  const runtime=state.loaded?ctl(t.domain,["print",t.domain+"/"+t.label]):null;
+  return {...state,shape:plistShape(p),...safeDescription(p),...(runtime?.ok?{runtime:runtimeSummary(runtime.out)}:{})};
+}
+
 function main(){
   if(process.platform!=="darwin"||process.getuid()===0)throw Error("Run as your normal macOS user (without sudo).");
   process.umask(0o077);
   const home=os.homedir(), uid=process.getuid(), mode=process.argv[2]||"plan";
   const all=targets(policy,home,uid), list=["plan","apply"].includes(mode)?selectTargets(all,process.argv.slice(3)):all, stateDir=path.join(home,".local/state/hammerspoon2-config");
   if(mode==="inspect"){
+    for(const t of all.filter(t=>t.label.startsWith("ai.perplexity.keystone."))){
+      try{const p=readPlist(t.file);console.log(JSON.stringify({label:t.label,...(p===null?{missing:true}:{shape:plistShape(p),...serviceState(t)})}));}catch(e){console.log(JSON.stringify({label:t.label,error:e.message}));}
+    }
     for(const label of policy.inspect){
-      try{const t={label,domain:"gui/"+uid,file:path.join(home,"Library/LaunchAgents",label+".plist")};const p=readPlist(t.file);console.log(JSON.stringify({label, ...serviceState(t),...(p?safeDescription(p):{})}));}
-      catch(e){console.log(JSON.stringify({label,error:"plist inspection failed"}));}
+      try{const t={label,domain:"gui/"+uid,file:path.join(home,"Library/LaunchAgents",label+".plist")};console.log(JSON.stringify({label,...inspectJob(t)}));}
+      catch(e){console.log(JSON.stringify({label,error:e.message}));}
     }
     for(const [label,file,domain] of [["PM2",path.join(home,"Library/LaunchAgents","pm2."+os.userInfo().username+".plist"),"gui/"+uid],["Mihomo","/Library/LaunchDaemons/io.github.metacubex.mihomo.plist","system"],["Happ","/Library/LaunchDaemons/com.happ.happd.plist","system"],["Cloudflared","/Library/LaunchDaemons/com.cloudflare.cloudflared.plist","system"]]){
-      try{const p=readPlist(file);console.log(JSON.stringify({label, ...(p?{...serviceState({label:p.Label,domain,file}),...safeDescription(p)}:{missing:true})}));}catch(_){console.log(JSON.stringify({label,error:"plist inspection failed"}));}
+      try{const p=readPlist(file);console.log(JSON.stringify({label, ...(p?{...inspectJob({label:p.Label,domain,file}),...(label==="Mihomo"?mihomoPaths(p,fs.existsSync):{})}:{missing:true})}));}catch(e){console.log(JSON.stringify({label,error:e.message}));}
     }
     const pmhome=process.env.PM2_HOME||path.join(home,".pm2");
-    try{const rows=JSON.parse(fs.readFileSync(path.join(pmhome,"dump.pm2"),"utf8"));console.log(JSON.stringify({pm2Saved:Array.isArray(rows)?rows.map(x=>({name:x.name||x.pm2_env?.name,executable:path.basename(x.pm_exec_path||x.pm2_env?.pm_exec_path||""),interpreter:path.basename(x.exec_interpreter||x.pm2_env?.exec_interpreter||"")})):[]}));}catch(_){console.log("PM2 saved inventory unavailable");}
+    try{const rows=JSON.parse(fs.readFileSync(path.join(pmhome,"dump.pm2"),"utf8"));console.log(JSON.stringify({pm2Saved:Array.isArray(rows)?rows.map(x=>savedPm2(x,fs.existsSync)):[]}));}catch(_){console.log("PM2 saved inventory unavailable");}
     return;
   }
   if(mode==="plan"){
@@ -140,5 +181,5 @@ function main(){
   if(failed)process.exitCode=1;
   console.log("Background Items still require their own Settings toggles. Google shared updater, VPN, Cloudflare, PM2 and Codex agents unchanged.");
 }
-module.exports={targets,disabledValue,safeDescription,selectTargets,verifyDisabled};
+module.exports={targets,disabledValue,safeDescription,selectTargets,verifyDisabled,plistShape,runtimeSummary,savedPm2,mihomoPaths};
 if(require.main===module){try{main()}catch(e){console.error(e.message);process.exitCode=1}}
