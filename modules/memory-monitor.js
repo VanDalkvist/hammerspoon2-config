@@ -41,7 +41,7 @@ function snapshot(top, ps, apps) {
     for (const [pid, proc] of procs) {
         const app = owner(pid);
         if (app) {
-            const group = totals.get(app.pid) || {pid:app.pid, name:app.name, size:0, count:0};
+            const group = totals.get(app.pid) || {pid:app.pid, name:app.name, bundleID:app.bundleID, size:0, count:0};
             group.size += proc.size; group.count++;
             totals.set(app.pid, group);
         } else {
@@ -59,9 +59,28 @@ function format(size) {
     return size >= 1024 ** 3 ? (size / 1024 ** 3).toFixed(1) + " GB" : Math.round(size / 1024 ** 2) + " MB";
 }
 
-module.exports = function startMemoryMonitor(hs) {
+
+function memoryHealth(vm, pressure, swap) {
+    const pageSize = /page size of (\d+) bytes/.exec(vm);
+    const pages = name => {
+        const line = vm.split("\n").find(line => line.startsWith(name + ":"));
+        const value = line && /:\s*(\d+)\.?$/.exec(line);
+        return value ? Number(value[1]) : null;
+    };
+    const free = pages("Pages free"), inactive = pages("Pages inactive"), speculative = pages("Pages speculative");
+    const available = pageSize && [free,inactive,speculative].every(n=>n!==null) ? (free+inactive+speculative)*Number(pageSize[1]) : null;
+    const levels = {"1":"Normal","2":"Elevated","4":"Critical"};
+    const used = /\bused\s*=\s*(\d+(?:\.\d+)?[KMGT])/i.exec(swap);
+    return {available, pressure:levels[pressure.trim()]||"Unknown", swap:used?bytes(used[1].toUpperCase()):null};
+}
+
+module.exports = function startMemoryMonitor(hs, Image = typeof HSImage !== "undefined" ? HSImage : null, Color = typeof HSColor !== "undefined" ? HSColor : null) {
 const item = hs.menubar.create(false);
 item.title = "RAM";
+function symbol(name) { try { return Image?.fromSymbol(name) || null; } catch (_) { return null; } }
+const chip = symbol("memorychip");
+if (chip) { chip.template = true; item.setIcon(chip); }
+let health = null, healthBusy = false, healthStale = false;
 console.log("[Memory monitor] Menu bar item created");
 item.setTooltip("Memory monitor · physical footprint");
 let current = null;
@@ -71,9 +90,23 @@ let error = null;
 let hasSample = false;
 
 function renderTitle() {
-    const largest = current?.apps[0];
-    item.title = largest ? "RAM " + format(largest.size) + (error ? " !" : "") : error ? "RAM !" : "RAM";
-    item.setTooltip(largest ? largest.name + " · " + format(largest.size) : "Memory monitor");
+    const risk = health?.pressure;
+    const warning = risk === "Critical" || risk === "Elevated";
+    item.title = health?.available != null ? format(health.available) + (healthStale ? " ?" : warning ? " !" : "") : "RAM ?";
+    item.titleColor = !healthStale && Color && warning ? Color.hex(risk === "Critical" ? "#FF453A" : "#FF9F0A") : null;
+    item.setTooltip("Estimated available RAM · " + (healthStale ? "stale · " : "") + (risk || "Unknown") + (current?.apps[0] ? " · Top: " + current.apps[0].name + " " + format(current.apps[0].size) : ""));
+}
+async function refreshHealth() {
+    if (healthBusy) return;
+    healthBusy = true;
+    try {
+        const result = await hs.task.runAsync("/bin/sh", ["-c", "LC_ALL=C /usr/bin/vm_stat; printf '\\n---PRESSURE---\\n'; /usr/sbin/sysctl -n kern.memorystatus_vm_pressure_level 2>/dev/null; printf '\\n---SWAP---\\n'; LC_ALL=C /usr/sbin/sysctl -n vm.swapusage 2>/dev/null"]);
+        const parts = result.stdout.split(/---PRESSURE---|---SWAP---/);
+        const next = memoryHealth(parts[0] || "", parts[1] || "", parts[2] || "");
+        if (next.available === null) throw Error("vm_stat unavailable");
+        health = next; healthStale = false;
+    } catch (_) { healthStale = true; }
+    finally { healthBusy = false; renderTitle(); }
 }
 async function refresh() {
     if (busy) return;
@@ -81,7 +114,7 @@ async function refresh() {
     try {
         const apps = hs.application.runningApplications()
             .filter(app => app.kind === "standard" || app.kind === "accessory")
-            .map(app => ({pid:app.pid,name:app.name || "PID " + app.pid,bundlePath:app.bundlePath}));
+            .map(app => ({pid:app.pid,name:app.name || "PID " + app.pid,bundlePath:app.bundlePath,bundleID:app.bundleID}));
         const [top, ps] = await Promise.all([
             hs.task.runAsync("/usr/bin/top", ["-l","1","-n","99999","-stats","pid,ppid,mem"]),
             hs.task.runAsync("/bin/ps", ["-axww","-o","pid=,comm="])
@@ -110,13 +143,20 @@ function activate(pid) {
 }
 item.setMenu(() => {
     const rows = [];
+    if (health) {
+        rows.push({title:"Available RAM  ·  ≈ " + format(health.available) + (healthStale ? " (stale)" : ""), disabled:true, icon:symbol("memorychip")});
+        rows.push({title:"Memory pressure  ·  " + health.pressure, disabled:true, icon:symbol("waveform.path.ecg"), ...(health.pressure==="Critical"?{color:"#FF453A"}:health.pressure==="Elevated"?{color:"#FF9F0A"}:{})});
+        rows.push({title:"Swap used  ·  " + format(health.swap), disabled:true, icon:symbol("internaldrive")});
+        rows.push({title:"-"});
+    } else rows.push({title:"Memory health unavailable", disabled:true});
     if (current) {
         rows.push({title:"Physical memory used: " + format(current.used),disabled:true});
-        rows.push({title:"Unused: " + format(current.unused) + " · includes cache in used",disabled:true});
+        rows.push({title:"Raw unused RAM: " + format(current.unused),disabled:true});
         rows.push({title:"Updated " + sampledAt.toLocaleTimeString() + (error ? " · stale" : ""),disabled:true});
         rows.push({title:"-"});
+        rows.push({title:"Applications · by memory",disabled:true});
         for (const app of current.apps) {
-            rows.push({title:app.name + "  ·  " + format(app.size),tooltip:app.count + " processes",fn:() => activate(app.pid)});
+            rows.push({title:app.name + "  ·  " + format(app.size),tooltip:app.count + " processes", ...(app.bundleID && Image ? {icon:Image.fromAppBundle(app.bundleID)} : {}),fn:() => activate(app.pid)});
         }
         if (current.other.length) {
             rows.push({title:"-"});
@@ -127,11 +167,15 @@ item.setMenu(() => {
     }
     if (error) rows.push({title:"Last refresh failed: " + error,disabled:true});
     rows.push({title:"-"});
-    rows.push({title:busy ? "Refreshing…" : "Refresh now",disabled:busy,fn:refresh});
+    rows.push({title:busy ? "Refreshing…" : "Refresh now",disabled:busy || healthBusy,fn:()=>{refreshHealth();refresh();}});
     rows.push({title:"Open Activity Monitor",fn:openActivityMonitor});
     return rows;
 });
 hs.timer.doEvery(30, refresh);
+hs.timer.doEvery(5, refreshHealth);
+refreshHealth();
 refresh();
 
 };
+
+module.exports.memoryHealth = memoryHealth;

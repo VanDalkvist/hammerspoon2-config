@@ -27,3 +27,7 @@
 ## Проверка модуля в main
 
 Исправлен отдельный учёт вложенного accessory helper. Тест полного JS-модуля с подменёнными системными API: RED (grouped footprint), GREEN (3.5 GB, индикатор, запрет перекрытия, меню, активация, Activity Monitor, устаревание и восстановление). Проверен текущий публичный API https://www.hammerspoon.org/2/main/js/hs.menubar.html и https://www.hammerspoon.org/2/main/js/hs.task.html ; точная документация beta.4 недоступна, устройство NOT_RUN. Git clone недоступен (DNS), тест выполнен напрямую с полученным исходником в JS. Только main.
+
+## Индикатор запаса RAM и Hot Reload
+
+Нативные SF Symbols и системные иконки приложений, оценка доступной RAM (free + inactive + speculative из vm_stat; включает потенциально освобождаемые страницы, не гарантия выделения), kernel pressure 1/2/4, swap usage. Лёгкий health sample каждые 5 секунд, процессы каждые 30 секунд. Не использовать симуляцию memory_pressure. Цвет только при предупреждении. Beta.4 API сверены по исходникам HSMenuBarItem, HSImage, HSFSModule и HSPathWatcher. Hot Reload обрабатывает dropped/coalesced events и проверяет содержимое runtime-файлов каждые 10 секунд при отсутствии git lock. Тесты JS на synthetic health, UI/refresh и fallback — PASS; на устройстве NOT_RUN. Источники: https://github.com/Hammerspoon/Hammerspoon2/tree/1.0.0-beta.4 ; https://github.com/apple-oss-distributions/xnu/blob/main/doc/vm/memorystatus_notify.md ; https://man.freebsd.org/cgi/man.cgi?manpath=macOS+26.7&query=vm_stat&sektion=1

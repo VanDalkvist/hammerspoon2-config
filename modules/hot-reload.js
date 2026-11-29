@@ -7,6 +7,16 @@ function isRuntimePath(root, path) {
 
 function startReload(api, root, indexLock, log = console) {
     let timer = null, retries = 0;
+    // Lightweight fallback for coalesced or missed FSEvents. Compare source contents only.
+    function fingerprint() {
+        if (typeof api.fs.listRecursive !== "function" || typeof api.fs.read !== "function") return null;
+        const names = api.fs.listRecursive(root + "/modules");
+        if (!names) return null;
+        const paths = [root + "/init.js", ...names.map(n=>root+"/modules/"+n).filter(p=>isRuntimePath(root,p))].sort();
+        const values = paths.map(p=>api.fs.read(p));
+        return values.some(v=>typeof v!=="string") ? null : JSON.stringify([paths,values]);
+    }
+    let baseline = fingerprint();
     function schedule(delay) {
         if (timer) timer.stop();
         timer = api.timer.doAfter(delay, attempt);
@@ -23,12 +33,20 @@ function startReload(api, root, indexLock, log = console) {
         api.reload();
     }
     const watcher = api.fs.createPathWatcher(root);
-    watcher.setCallback(paths => {
-        if (!paths.some(path => isRuntimePath(root, path))) return;
+    watcher.setCallback((paths, flags = []) => {
+        const uncertain = flags.some(f=>f.some(x=>["mustScanSubDirs","userDropped","kernelDropped","rootChanged"].includes(x)));
+        if (!uncertain && !paths.some(path => isRuntimePath(root, path))) return;
         retries = 0;
         schedule(0.75);
     });
     watcher.start();
+    if (baseline !== null && typeof api.timer.doEvery === "function") {
+        api.timer.doEvery(10, () => {
+            if (timer || (typeof api.fs.exists==="function" && api.fs.exists(indexLock))) return;
+            const now = fingerprint();
+            if (now !== null && now !== baseline) { retries=0; schedule(0.75); }
+        });
+    }
     log.log("[Hot Reload] Watching checkout");
     return watcher;
 }
