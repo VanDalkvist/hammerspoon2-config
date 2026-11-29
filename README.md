@@ -27,7 +27,7 @@ Disable an individual module by creating `~/.config/Hammerspoon2/clipboard-histo
 
 ## Verify
 
-Run `node tests/hot-reload.test.js && node tests/desktop-logic.test.js && node tests/clipboard-images.test.js` (synthetic checks; Node is only needed for testing). Reload Config and verify screenshot paste. For live checkout, touch `modules/screenshots.js` and confirm the hot reload log. The installer prints a backup directory containing prior files.
+Run `node tests/hot-reload.test.js && node tests/desktop-logic.test.js && node tests/clipboard-images.test.js && node tests/memory-monitor.test.js` (synthetic checks; Node is only needed for testing). Reload Config and verify screenshot paste. For live checkout, touch `modules/screenshots.js` and confirm the hot reload log. The installer prints a backup directory containing prior files.
 
 ## Module development
 

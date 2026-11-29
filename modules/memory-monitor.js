@@ -21,8 +21,9 @@ function snapshot(top, ps, apps) {
         if (size !== null) procs.set(Number(m[1]), {parent:Number(m[2]), size});
     }
     if (!header || !procs.size) throw new Error("No process memory data from top");
-    const roots = new Map(apps.map(app => [app.pid, app]));
-    const bundles = apps.filter(app => app.bundlePath).sort((a,b) => b.bundlePath.length-a.bundlePath.length);
+    const topApps = apps.filter(app => !app.bundlePath || !apps.some(parent => parent.pid !== app.pid && parent.bundlePath && app.bundlePath.startsWith(parent.bundlePath + "/")));
+    const roots = new Map(topApps.map(app => [app.pid, app]));
+    const bundles = topApps.filter(app => app.bundlePath).sort((a,b) => b.bundlePath.length-a.bundlePath.length);
     const totals = new Map();
     const other = [];
     function owner(pid) {
