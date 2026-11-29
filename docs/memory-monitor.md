@@ -53,3 +53,6 @@ JS fixture PASS: два элемента, числа без подписей и 
 ## Brave footprint
 
 Добавлен отдельный NSStatusItem с SF Symbol shield.lefthalf.filled, размером памяти Brave и общей приглушённой палитрой. Используется текущий snapshot (30s), bundle ID stable/beta/nightly/dev и существующая группировка helper; при отсутствии приложения или ошибке — прочерк. Новый системный сбор не запускается. Тест: RED на прежнем коде (нет третьего item), GREEN — main+helpers 3.5 GB, синхронный цвет, общий menu callback, восстановление. macOS NOT_RUN. Overflow `«` исследуется отдельно: вероятный штатный control macOS 27, постоянное раскрытие пока не подтверждено.
+
+## RAM priority — 2026-11-30
+RAM is created first inside the resource group and memory-monitor loads first among desktop utilities so the native insertion order favors RAM at the right edge of our items. Existing values, icons, palette and shared menu unchanged. Previous synthetic runtime RED/GREEN (old order fails grouped footprint; new passes), loader order fixture PASS. Actual native position may depend on macOS persisted order and menu managers; verify on reload. User screenshot accepted the existing visual style. No global menu-bar reordering or third-party changes.
