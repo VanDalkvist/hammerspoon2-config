@@ -60,18 +60,39 @@ function format(size) {
 }
 
 
-function memoryHealth(vm, pressure, swap) {
+function memoryHealth(vm, pressure, swap, disk = "") {
     const pageSize = /page size of (\d+) bytes/.exec(vm);
     const pages = name => {
         const line = vm.split("\n").find(line => line.startsWith(name + ":"));
         const value = line && /:\s*(\d+)\.?$/.exec(line);
         return value ? Number(value[1]) : null;
     };
-    const free = pages("Pages free"), inactive = pages("Pages inactive"), speculative = pages("Pages speculative");
-    const available = pageSize && [free,inactive,speculative].every(n=>n!==null) ? (free+inactive+speculative)*Number(pageSize[1]) : null;
+    const free = pages("Pages free"), inactive = pages("Pages inactive");
+    const available = pageSize && [free,inactive].every(n=>n!==null) ? (free+inactive)*Number(pageSize[1]) : null;
     const levels = {"1":"Normal","2":"Elevated","4":"Critical"};
     const used = /\bused\s*=\s*(\d+(?:\.\d+)?[KMGT])/i.exec(swap);
-    return {available, pressure:levels[pressure.trim()]||"Unknown", swap:used?bytes(used[1].toUpperCase()):null};
+    const freeSwap = /\bfree\s*=\s*(\d+(?:\.\d+)?[KMGT])/i.exec(swap);
+    const line = disk.split("\n").find(l=>/\s\/System\/Volumes\/Data\s*$/.test(l));
+    const columns = line?.trim().split(/\s+/);
+    const diskFree = columns && /^\d+$/.test(columns[3]) ? Number(columns[3])*1024 : null;
+    const compressed = pages("Pages occupied by compressor"), swapouts = pages("Swapouts");
+    return {available, pressure:levels[pressure.trim()]||"Unknown", swap:used?bytes(used[1].toUpperCase()):null,
+        swapFree:freeSwap?bytes(freeSwap[1].toUpperCase()):null, diskFree,
+        compressed:pageSize&&compressed!==null?compressed*Number(pageSize[1]):null,
+        swapoutBytes:pageSize&&swapouts!==null?swapouts*Number(pageSize[1]):null};
+}
+function assessRisk(h) {
+    const G=1024**3;
+    if (h.pressure==="Critical" || (h.diskFree!==null && h.diskFree<5*G) ||
+        (h.pressure==="Elevated" && h.diskFree!==null && h.diskFree<10*G)) return "High";
+    if (h.pressure==="Elevated" || (h.diskFree!==null && h.diskFree<20*G)) return "Elevated";
+    if (h.pressure==="Unknown" || h.diskFree===null) return "Unknown";
+    return "Normal";
+}
+function trend(previous, next, elapsed) {
+    if (!previous || elapsed<=0 || elapsed>60) return {growth:null, outRate:null};
+    return {growth:previous.swap!==null&&next.swap!==null?(next.swap-previous.swap)*60/elapsed:null,
+        outRate:previous.swapoutBytes!==null&&next.swapoutBytes!==null&&next.swapoutBytes>=previous.swapoutBytes?(next.swapoutBytes-previous.swapoutBytes)/elapsed:null};
 }
 
 module.exports = function startMemoryMonitor(hs, Image = typeof HSImage !== "undefined" ? HSImage : null, Color = typeof HSColor !== "undefined" ? HSColor : null) {
@@ -80,7 +101,8 @@ item.title = "RAM";
 function symbol(name) { try { return Image?.fromSymbol(name) || null; } catch (_) { return null; } }
 const chip = symbol("memorychip");
 if (chip) { chip.template = true; item.setIcon(chip); }
-let health = null, healthBusy = false, healthStale = false;
+let health = null, healthBusy = false, healthStale = false, healthAt = 0, lastAlert = -Infinity;
+let rates = {growth:null,outRate:null};
 console.log("[Memory monitor] Menu bar item created");
 item.setTooltip("Memory monitor · physical footprint");
 let current = null;
@@ -90,21 +112,27 @@ let error = null;
 let hasSample = false;
 
 function renderTitle() {
-    const risk = health?.pressure;
-    const warning = risk === "Critical" || risk === "Elevated";
-    item.title = health?.available != null ? format(health.available) + (healthStale ? " ?" : warning ? " !" : "") : "RAM ?";
-    item.titleColor = !healthStale && Color && warning ? Color.hex(risk === "Critical" ? "#FF453A" : "#FF9F0A") : null;
-    item.setTooltip("Estimated available RAM · " + (healthStale ? "stale · " : "") + (risk || "Unknown") + (current?.apps[0] ? " · Top: " + current.apps[0].name + " " + format(current.apps[0].size) : ""));
+    const risk = health ? assessRisk(health) : "Unknown";
+    const warning = risk === "High" || risk === "Elevated";
+    item.title = health ? format(health.available) + " · SSD " + format(health.diskFree) + (healthStale || risk==="Unknown" ? " ?" : warning ? " !" : "") : "RAM ?";
+    item.titleColor = !healthStale && Color && warning ? Color.hex(risk === "High" ? "#FF453A" : "#FF9F0A") : null;
+    item.setTooltip("Estimated available RAM · " + (healthStale ? "stale · " : "") + risk + (current?.apps[0] ? " · Top: " + current.apps[0].name + " " + format(current.apps[0].size) : ""));
 }
 async function refreshHealth() {
     if (healthBusy) return;
     healthBusy = true;
     try {
-        const result = await hs.task.runAsync("/bin/sh", ["-c", "LC_ALL=C /usr/bin/vm_stat; printf '\\n---PRESSURE---\\n'; /usr/sbin/sysctl -n kern.memorystatus_vm_pressure_level 2>/dev/null; printf '\\n---SWAP---\\n'; LC_ALL=C /usr/sbin/sysctl -n vm.swapusage 2>/dev/null"]);
-        const parts = result.stdout.split(/---PRESSURE---|---SWAP---/);
-        const next = memoryHealth(parts[0] || "", parts[1] || "", parts[2] || "");
+        const result = await hs.task.runAsync("/bin/sh", ["-c", "LC_ALL=C /usr/bin/vm_stat; printf '\\n---PRESSURE---\\n'; /usr/sbin/sysctl -n kern.memorystatus_vm_pressure_level 2>/dev/null; printf '\\n---SWAP---\\n'; LC_ALL=C /usr/sbin/sysctl -n vm.swapusage 2>/dev/null; printf '\\n---DISK---\\n'; LC_ALL=C /bin/df -k /System/Volumes/Data 2>/dev/null"]);
+        const parts = result.stdout.split(/---PRESSURE---|---SWAP---|---DISK---/);
+        const next = memoryHealth(parts[0] || "", parts[1] || "", parts[2] || "", parts[3] || "");
         if (next.available === null) throw Error("vm_stat unavailable");
-        health = next; healthStale = false;
+        const now=Date.now(), risk=assessRisk(next), previousRisk=health?assessRisk(health):"Unknown";
+        rates=trend(health,next,(now-healthAt)/1000);
+        health = next; healthAt=now; healthStale = false;
+        if (risk==="High" && previousRisk!=="High" && now-lastAlert>=300000) {
+            lastAlert=now;
+            try { hs.notify.show("Memory warning", "High risk · RAM ≈ "+format(next.available)+" · SSD "+format(next.diskFree)+". Save work; close unused apps."); } catch (_) {}
+        }
     } catch (_) { healthStale = true; }
     finally { healthBusy = false; renderTitle(); }
 }
@@ -144,20 +172,27 @@ function activate(pid) {
 item.setMenu(() => {
     const rows = [];
     if (health) {
-        rows.push({title:"Available RAM  ·  ≈ " + format(health.available) + (healthStale ? " (stale)" : ""), disabled:true, icon:symbol("memorychip")});
+        const risk=assessRisk(health);
+        rows.push({title:"Risk  ·  "+risk+(healthStale?" (stale)":""), disabled:true, icon:symbol("exclamationmark.shield"), ...(risk==="High"?{color:"#FF453A"}:risk==="Elevated"?{color:"#FF9F0A"}:{})});
+        rows.push({title:"Reclaimable RAM  ·  ≈ " + format(health.available), disabled:true, icon:symbol("memorychip")});
+        rows.push({title:"SSD free  ·  "+format(health.diskFree),disabled:true,icon:symbol("internaldrive")});
         rows.push({title:"Memory pressure  ·  " + health.pressure, disabled:true, icon:symbol("waveform.path.ecg"), ...(health.pressure==="Critical"?{color:"#FF453A"}:health.pressure==="Elevated"?{color:"#FF9F0A"}:{})});
-        rows.push({title:"Swap used  ·  " + format(health.swap), disabled:true, icon:symbol("internaldrive")});
+        rows.push({title:"Swap used  ·  " + format(health.swap), disabled:true});
+        rows.push({title:"Swap allocated free  ·  "+format(health.swapFree),disabled:true});
+        rows.push({title:"Swap growth  ·  "+(rates.growth===null?"—":(rates.growth<0?"−":"+")+format(Math.abs(rates.growth))+"/min"),disabled:true});
+        rows.push({title:"Swap-out rate  ·  "+(rates.outRate===null?"—":format(rates.outRate)+"/s"),disabled:true});
+        rows.push({title:"Compressed RAM  ·  "+format(health.compressed),disabled:true});
         rows.push({title:"-"});
     } else rows.push({title:"Memory health unavailable", disabled:true});
     if (current) {
         rows.push({title:"Physical memory used: " + format(current.used),disabled:true});
-        rows.push({title:"Raw unused RAM: " + format(current.unused),disabled:true});
+
         rows.push({title:"Updated " + sampledAt.toLocaleTimeString() + (error ? " · stale" : ""),disabled:true});
         rows.push({title:"-"});
         rows.push({title:"Applications · by memory",disabled:true});
-        for (const app of current.apps) {
-            rows.push({title:app.name + "  ·  " + format(app.size),tooltip:app.count + " processes", ...(app.bundleID && Image ? {icon:Image.fromAppBundle(app.bundleID)} : {}),fn:() => activate(app.pid)});
-        }
+        const appRow = app => ({title:app.name + "  ·  " + format(app.size),tooltip:app.count + " processes", ...(app.bundleID && Image ? {icon:Image.fromAppBundle(app.bundleID)} : {}),fn:() => activate(app.pid)});
+        rows.push(...current.apps.slice(0,10).map(appRow));
+        if(current.apps.length>10) rows.push({title:"Other applications ("+(current.apps.length-10)+")",menu:current.apps.slice(10).map(appRow)});
         if (current.other.length) {
             rows.push({title:"-"});
             rows.push({title:"Background processes",menu:current.other.slice(0,15).map(p => ({title:p.name + "  ·  " + format(p.size),disabled:true}))});
@@ -168,6 +203,7 @@ item.setMenu(() => {
     if (error) rows.push({title:"Last refresh failed: " + error,disabled:true});
     rows.push({title:"-"});
     rows.push({title:busy ? "Refreshing…" : "Refresh now",disabled:busy || healthBusy,fn:()=>{refreshHealth();refresh();}});
+    rows.push({title:"Force Quit Applications…", icon:symbol("xmark.circle"), fn:()=>hs.timer.doAfter(0.2,()=>hs.eventtap.keyStroke(["alt","cmd"],"escape"))});
     rows.push({title:"Open Activity Monitor",fn:openActivityMonitor});
     return rows;
 });
@@ -179,3 +215,6 @@ refresh();
 };
 
 module.exports.memoryHealth = memoryHealth;
+
+module.exports.assessRisk = assessRisk;
+module.exports.trend = trend;

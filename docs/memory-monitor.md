@@ -31,3 +31,15 @@
 ## Индикатор запаса RAM и Hot Reload
 
 Нативные SF Symbols и системные иконки приложений, оценка доступной RAM (free + inactive + speculative из vm_stat; включает потенциально освобождаемые страницы, не гарантия выделения), kernel pressure 1/2/4, swap usage. Лёгкий health sample каждые 5 секунд, процессы каждые 30 секунд. Не использовать симуляцию memory_pressure. Цвет только при предупреждении. Beta.4 API сверены по исходникам HSMenuBarItem, HSImage, HSFSModule и HSPathWatcher. Hot Reload обрабатывает dropped/coalesced events и проверяет содержимое runtime-файлов каждые 10 секунд при отсутствии git lock. Тесты JS на synthetic health, UI/refresh и fallback — PASS; на устройстве NOT_RUN. Источники: https://github.com/Hammerspoon/Hammerspoon2/tree/1.0.0-beta.4 ; https://github.com/apple-oss-distributions/xnu/blob/main/doc/vm/memorystatus_notify.md ; https://man.freebsd.org/cgi/man.cgi?manpath=macOS+26.7&query=vm_stat&sektion=1
+
+## Memory Guardian — план итерации
+
+- [x] Раздельно показывать оценку доступной RAM, SSD и текущий swap; kernel pressure сохраняется отдельным показателем.
+- [x] Добавить эвристический уровень риска: Critical kernel / SSD < 5 GiB / Elevated + SSD < 10 GiB — высокий; Elevated / SSD < 20 GiB — повышенный. Недоступные данные маркировать явно. Пороги предварительные.
+- [x] Замерять изменение объёма swap и скорость swapout по счётчикам vm_stat; хранить только предыдущий снимок в памяти, без фонового логирования на переполненный SSD.
+- [x] Добавить уведомление при переходе в высокий риск с ограничением частоты, и ручной вызов Force Quit через Option+Command+Escape.
+- [ ] Проверить на реальном устройстве, включая разрешения уведомлений и Accessibility.
+
+Сохранять текущий 5s/30s cadence, не запускать нагрузочные тесты, не завершать приложения и не менять swap. Источники API: https://github.com/Hammerspoon/Hammerspoon2/blob/1.0.0-beta.4/Hammerspoon%202/Modules/hs.eventtap/HSEventTapModule.swift ; https://github.com/Hammerspoon/Hammerspoon2/blob/1.0.0-beta.4/Hammerspoon%202/Modules/hs.notify/HSNotifyModule.swift .
+
+Проверки: JS synthetic runtime PASS, включая исходно высокий риск при 7.1 GiB SSD / Elevated, отсутствие повторного уведомления, неизвестный SSD, delta swapout, сохранение app grouping. Доступная память — free+inactive, speculative отдельно не прибавляется. macOS runtime NOT_RUN; пороги и доставка уведомлений требуют фактической проверки. История пока только один предыдущий замер, долговременная запись инцидентов отложена до освобождения SSD.
