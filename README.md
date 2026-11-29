@@ -25,6 +25,10 @@ Do not run the copy installer while linked. The link installer needs Node.js and
 
 Disable an individual module by creating `~/.config/Hammerspoon2/clipboard-history.disabled`, `pm2-status.disabled`, `browser-url.disabled` or `memory-monitor.disabled` and reloading. Re-enable by removing the respective file. History is cleared on reload. PM2 must be installed and accessible to Hammerspoon; use a standard executable path or launch Hammerspoon with an appropriate PATH/PM2_HOME.
 
+## Local macOS audit
+
+Run `./scripts/mac-audit.sh` from the checkout. It creates a private `mac-audit.txt` inside a unique folder on the Desktop, with memory/CPU, processes and parent PIDs, TCP listeners, launch services, background items, Homebrew services and PM2 daemon identity. No sudo, process termination, environment dump, automatic upload or PM2 CLI invocation. Review local paths and identifiers before sharing. Some system fields may be unavailable without additional privileges.
+
 ## Verify
 
 Run `node tests/hot-reload.test.js && node tests/desktop-logic.test.js && node tests/clipboard-images.test.js && node tests/memory-monitor.test.js` (synthetic checks; Node is only needed for testing). Reload Config and verify screenshot paste. For live checkout, touch `modules/screenshots.js` and confirm the hot reload log. The installer prints a backup directory containing prior files.
