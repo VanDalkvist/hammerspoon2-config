@@ -43,3 +43,9 @@
 Сохранять текущий 5s/30s cadence, не запускать нагрузочные тесты, не завершать приложения и не менять swap. Источники API: https://github.com/Hammerspoon/Hammerspoon2/blob/1.0.0-beta.4/Hammerspoon%202/Modules/hs.eventtap/HSEventTapModule.swift ; https://github.com/Hammerspoon/Hammerspoon2/blob/1.0.0-beta.4/Hammerspoon%202/Modules/hs.notify/HSNotifyModule.swift .
 
 Проверки: JS synthetic runtime PASS, включая исходно высокий риск при 7.1 GiB SSD / Elevated, отсутствие повторного уведомления, неизвестный SSD, delta swapout, сохранение app grouping. Доступная память — free+inactive, speculative отдельно не прибавляется. macOS runtime NOT_RUN; пороги и доставка уведомлений требуют фактической проверки. История пока только один предыдущий замер, долговременная запись инцидентов отложена до освобождения SSD.
+
+## Quiet menu bar — план
+
+Два нативных NSStatusItem с системными SF Symbols memorychip/internaldrive, числом и единицами. Общий приглушённый цвет по существующему уровню риска, без названий, разделителей и знаков восклицания. Иконки окрашиваются через offscreen canvas sourceIn, кэш по символу и цвету; normal — системный template. При недоступности окрашивания использовать системный template и нейтральный текст для обоих. Оба элемента открывают одно логическое меню. Сбор метрик и пороги сохраняются. API beta.4: https://github.com/Hammerspoon/Hammerspoon2/blob/1.0.0-beta.4/docs/canvas-guide.md и HSMenuBarItem.swift.
+
+JS fixture PASS: два элемента, числа без подписей и !, совпадение цветов текста/иконок, общий menu callback, кэш и освобождение canvas. macOS визуальная проверка NOT_RUN; порядок элементов зависит от сохранённых NSStatusItem positions, оттенки выбраны агентом.

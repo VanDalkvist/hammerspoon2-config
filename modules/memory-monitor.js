@@ -96,15 +96,56 @@ function trend(previous, next, elapsed) {
 }
 
 module.exports = function startMemoryMonitor(hs, Image = typeof HSImage !== "undefined" ? HSImage : null, Color = typeof HSColor !== "undefined" ? HSColor : null) {
+// macOS places newly created status items to the left of existing ones.
+const diskItem = hs.menubar.create(false);
 const item = hs.menubar.create(false);
-item.title = "RAM";
+item.title = "—";
+diskItem.title = "—";
 function symbol(name) { try { return Image?.fromSymbol(name) || null; } catch (_) { return null; } }
-const chip = symbol("memorychip");
-if (chip) { chip.template = true; item.setIcon(chip); }
+const palette = {High:"#CF9694",Elevated:"#C7AE83"};
+const iconCache = new Map();
+let appliedTone;
+function statusIcon(name, tone) {
+    const key=name+":"+tone;
+    if (iconCache.has(key)) return iconCache.get(key);
+    const base=symbol(name);
+    if (!base) return null;
+    let image=base;
+    if (tone) {
+        let canvas;
+        try {
+            canvas=hs.canvas.create({x:0,y:0,w:18,h:18});
+            canvas.appendElements([
+                {type:"image",image:base,frame:{x:0,y:0,w:18,h:18},imageScaling:"scaleProportionally"},
+                {type:"rectangle",action:"fill",frame:{x:0,y:0,w:18,h:18},fillColor:tone,compositeRule:"sourceIn"}
+            ]);
+            image=canvas.imageFromCanvas();
+            if(!image)return null;
+        } catch (_) { return null; }
+        finally { if(canvas)canvas.destroy(); }
+    }
+    image.template=!tone;
+    iconCache.set(key,image);
+    return image;
+}
+function applyTone(tone) {
+    if (appliedTone===tone) return;
+    let chip=statusIcon("memorychip",tone), disk=statusIcon("internaldrive",tone);
+    if(tone&&(!chip||!disk||!Color)){
+        tone=null;chip=statusIcon("memorychip",null);disk=statusIcon("internaldrive",null);
+    }
+    const color=tone?Color.hex(tone):null;
+    if(chip)item.setIcon(chip);
+    if(disk)diskItem.setIcon(disk);
+    item.titleColor=color;diskItem.titleColor=color;
+    appliedTone=tone;
+}
+applyTone(null);
 let health = null, healthBusy = false, healthStale = false, healthAt = 0, lastAlert = -Infinity;
 let rates = {growth:null,outRate:null};
 console.log("[Memory monitor] Menu bar item created");
-item.setTooltip("Memory monitor · physical footprint");
+item.setTooltip("Estimated reclaimable RAM");
+diskItem.setTooltip("Free SSD space");
 let current = null;
 let sampledAt = null;
 let busy = false;
@@ -113,9 +154,11 @@ let hasSample = false;
 
 function renderTitle() {
     const risk = health ? assessRisk(health) : "Unknown";
-    const warning = risk === "High" || risk === "Elevated";
-    item.title = health ? format(health.available) + " · SSD " + format(health.diskFree) + (healthStale || risk==="Unknown" ? " ?" : warning ? " !" : "") : "RAM ?";
-    item.titleColor = !healthStale && Color && warning ? Color.hex(risk === "High" ? "#FF453A" : "#FF9F0A") : null;
+    const unavailable=healthStale||!health;
+    item.title = unavailable ? "—" : format(health.available);
+    diskItem.title = unavailable ? "—" : format(health.diskFree);
+    applyTone(unavailable ? null : palette[risk]||null);
+    diskItem.setTooltip("Free SSD space · "+(healthStale?"stale":risk));
     item.setTooltip("Estimated available RAM · " + (healthStale ? "stale · " : "") + risk + (current?.apps[0] ? " · Top: " + current.apps[0].name + " " + format(current.apps[0].size) : ""));
 }
 async function refreshHealth() {
@@ -169,14 +212,14 @@ function activate(pid) {
     const app = hs.application.runningApplications().find(app => app.pid === pid);
     if (app) app.activate();
 }
-item.setMenu(() => {
+function menu() {
     const rows = [];
     if (health) {
         const risk=assessRisk(health);
-        rows.push({title:"Risk  ·  "+risk+(healthStale?" (stale)":""), disabled:true, icon:symbol("exclamationmark.shield"), ...(risk==="High"?{color:"#FF453A"}:risk==="Elevated"?{color:"#FF9F0A"}:{})});
+        rows.push({title:"Risk  ·  "+risk+(healthStale?" (stale)":""), disabled:true, icon:symbol("shield"), ...(risk==="High"?{color:"#CF9694"}:risk==="Elevated"?{color:"#C7AE83"}:{})});
         rows.push({title:"Reclaimable RAM  ·  ≈ " + format(health.available), disabled:true, icon:symbol("memorychip")});
         rows.push({title:"SSD free  ·  "+format(health.diskFree),disabled:true,icon:symbol("internaldrive")});
-        rows.push({title:"Memory pressure  ·  " + health.pressure, disabled:true, icon:symbol("waveform.path.ecg"), ...(health.pressure==="Critical"?{color:"#FF453A"}:health.pressure==="Elevated"?{color:"#FF9F0A"}:{})});
+        rows.push({title:"Memory pressure  ·  " + health.pressure, disabled:true, icon:symbol("waveform.path.ecg"), ...(health.pressure==="Critical"?{color:"#CF9694"}:health.pressure==="Elevated"?{color:"#C7AE83"}:{})});
         rows.push({title:"Swap used  ·  " + format(health.swap), disabled:true});
         rows.push({title:"Swap allocated free  ·  "+format(health.swapFree),disabled:true});
         rows.push({title:"Swap growth  ·  "+(rates.growth===null?"—":(rates.growth<0?"−":"+")+format(Math.abs(rates.growth))+"/min"),disabled:true});
@@ -206,7 +249,9 @@ item.setMenu(() => {
     rows.push({title:"Force Quit Applications…", icon:symbol("xmark.circle"), fn:()=>hs.timer.doAfter(0.2,()=>hs.eventtap.keyStroke(["alt","cmd"],"escape"))});
     rows.push({title:"Open Activity Monitor",fn:openActivityMonitor});
     return rows;
-});
+}
+item.setMenu(menu);
+diskItem.setMenu(menu);
 hs.timer.doEvery(30, refresh);
 hs.timer.doEvery(5, refreshHealth);
 refreshHealth();
