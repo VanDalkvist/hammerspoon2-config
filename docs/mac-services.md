@@ -35,3 +35,14 @@ Owner run: ten verified, two Keystone plists skipped (Label mismatch), Ollama ve
 Canonical Arch Loop resolved to eeda1921e0cace214c2e04306db4e1dce82bb300. Full dual-circuit gate remains pending; this is bounded remediation of owner-observed failures.
 
 Synthetic policy, allowlist selection, delayed unload, persistent verification failure and secret-value redaction PASS. macOS retry NOT_RUN. Actual Keystone labels must be reviewed before any policy expansion. Previous rollback receipt remains compatible.
+
+## Follow-up 2: inventory before migration
+
+Device evidence: 11 allowlisted jobs verified disabled/unloaded; two Keystone files have no valid Label. Codex jobs are loaded one-shot jobs, three call setenv. PM2 is unloaded and has three saved entries. Mihomo is enabled/unloaded; Happ enabled/loaded. Cloudflared inspection failed. No raw local records or identifiers beyond public policy committed.
+
+Plan (bounded read-only diagnostic slice):
+- [ ] Classify malformed/non-job Keystone plists by root type and presence/type of Label without exposing contents.
+- [ ] Distinguish plist read/convert/parse failures; add non-secret launchd runtime state (running PID/state, last exit status) for known jobs.
+- [ ] Inspect saved PM2 entrypoint/interpreter/cwd availability and argument count without printing arguments or env values; inspect Mihomo config path existence only.
+- [ ] Test pure extraction and redaction using synthetic data, confirm no writes or service lifecycle calls in inspect.
+- [ ] Run on Mac and review evidence before migration; preserve all network services and Codex jobs.
