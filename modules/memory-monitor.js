@@ -97,8 +97,8 @@ function trend(previous, next, elapsed) {
 
 module.exports = function startMemoryMonitor(hs, Image = typeof HSImage !== "undefined" ? HSImage : null, Color = typeof HSColor !== "undefined" ? HSColor : null) {
 // macOS places newly created status items to the left of existing ones.
+const item = hs.menubar.create(false); // RAM: first created, rightmost of resource items.
 const diskItem = hs.menubar.create(false);
-const item = hs.menubar.create(false);
 const braveItem = hs.menubar.create(false);
 item.title = "—";
 diskItem.title = "—";
