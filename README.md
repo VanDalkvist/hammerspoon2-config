@@ -12,6 +12,13 @@ Modular, JavaScript-based macOS automation.
 - Disables the floating screenshot thumbnail.
 - Preserves original screenshot files.
 
+### Memory Monitor
+
+- Menu bar shows the largest application memory consumer.
+- Dropdown lists applications by physical footprint, including grouped browser helper processes.
+- Refreshes every 30 seconds; background processes and Activity Monitor are available in the menu.
+- No automatic termination. Values are estimates from native process snapshots.
+
 ## Installation
 
 Install Hammerspoon 2:
@@ -30,6 +37,7 @@ Select Reload Config from the Hammerspoon menu.
     install.sh
     modules/
       screenshots.js
+      memory-monitor.js
 
 ## Documentation
 
