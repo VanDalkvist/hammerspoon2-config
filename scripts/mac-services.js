@@ -33,7 +33,7 @@ function readPlist(file){
 function serviceState(t){
   const p=readPlist(t.file);
   if(!p)return {skip:"missing plist"};
-  if(p.Label!==t.label)return {skip:"Label mismatch"};
+  if(p.Label!==t.label)return {skip:"Label mismatch",actualLabel:typeof p.Label==="string"&&/^[A-Za-z0-9._-]{1,200}$/.test(p.Label)?p.Label:"invalid"};
   const d=ctl(t.domain,["print-disabled",t.domain]);
   if(!d.ok)return {skip:"cannot read disabled state"};
   const status=ctl(t.domain,["print",t.domain+"/"+t.label]);
@@ -45,11 +45,25 @@ function change(t,verb){
   const r=ctl(t.domain,[verb,t.domain+"/"+t.label],true);
   if(!r.ok)throw Error(verb+" failed: "+t.label);
 }
+function selectTargets(list,labels){
+  if(!labels.length)return list;
+  if(labels.some(label=>!list.some(t=>t.label===label)))throw Error("Unknown label; use a label from plan.");
+  return list.filter(t=>labels.includes(t.label));
+}
+function verifyDisabled(read,wait){
+  let state;
+  for(let i=0;i<9;i++){
+    state=read();
+    if(!state.skip&&state.disabled===true&&state.loaded===false)return state;
+    if(i<8)wait(500);
+  }
+  throw Error("Verification failed: "+JSON.stringify(state));
+}
+function pause(ms){Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,ms);}
 function disable(t,before){
-  change(t,"disable");
+  if(before.disabled!==true)change(t,"disable");
   if(before.loaded)change(t,"bootout");
-  const after=serviceState(t);
-  if(after.skip||after.disabled!==true||after.loaded)throw Error("Verification failed: "+t.label);
+  verifyDisabled(()=>serviceState(t),pause);
 }
 function restore(t,before){
   const p=readPlist(t.file);
@@ -75,7 +89,7 @@ function main(){
   if(process.platform!=="darwin"||process.getuid()===0)throw Error("Run as your normal macOS user (without sudo).");
   process.umask(0o077);
   const home=os.homedir(), uid=process.getuid(), mode=process.argv[2]||"plan";
-  const list=targets(policy,home,uid), stateDir=path.join(home,".local/state/hammerspoon2-config");
+  const all=targets(policy,home,uid), list=["plan","apply"].includes(mode)?selectTargets(all,process.argv.slice(3)):all, stateDir=path.join(home,".local/state/hammerspoon2-config");
   if(mode==="inspect"){
     for(const label of policy.inspect){
       try{const t={label,domain:"gui/"+uid,file:path.join(home,"Library/LaunchAgents",label+".plist")};const p=readPlist(t.file);console.log(JSON.stringify({label, ...serviceState(t),...(p?safeDescription(p):{})}));}
@@ -93,7 +107,7 @@ function main(){
     console.log("Background Items: manually turn off "+policy.background.join(", ")+" in System Settings > General > Login Items & Extensions.");
     return;
   }
-  if(!["apply","restore"].includes(mode))throw Error("Usage: mac-services.js plan|apply|restore <receipt>|inspect");
+  if(!["apply","restore"].includes(mode))throw Error("Usage: mac-services.js plan|apply [label ...] | restore <receipt> | inspect");
   let receipt, records;
   if(mode==="apply"){
     records=list.map(t=>{try{return {...t,before:serviceState(t)}}catch(_){return {...t,before:{skip:"inspection failed"}}}});
@@ -119,12 +133,12 @@ function main(){
   }
   let failed=0;
   for(const t of records){
-    if(t.before.skip){console.log("SKIP",t.label,t.before.skip);continue;}
+    if(t.before.skip){console.log("SKIP",t.label,JSON.stringify(t.before));continue;}
     try{if(mode==="apply")disable(t,t.before);else restore(t,t.before);console.log("OK",t.label,mode);}
     catch(e){failed++;console.log("FAILED",t.label,e.message);}
   }
   if(failed)process.exitCode=1;
   console.log("Background Items still require their own Settings toggles. Google shared updater, VPN, Cloudflare, PM2 and Codex agents unchanged.");
 }
-module.exports={targets,disabledValue,safeDescription};
+module.exports={targets,disabledValue,safeDescription,selectTargets,verifyDisabled};
 if(require.main===module){try{main()}catch(e){console.error(e.message);process.exitCode=1}}

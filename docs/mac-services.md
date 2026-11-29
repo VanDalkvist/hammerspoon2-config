@@ -26,10 +26,12 @@ Memory monitor synthetic fixture PASS. Service policy and redaction fixture adde
 ## Follow-up: device audit results
 
 Owner run: ten verified, two Keystone plists skipped (Label mismatch), Ollama verification failed. Original rollback receipt retained locally. Fix plan:
-- [ ] Report validated actual Label on mismatch; never mutate unknown or shared Google jobs.
-- [ ] Permit `plan` / `apply` with explicit allowlisted label, keep original receipt valid.
-- [ ] Poll verification briefly after bootout, report observed disabled/loaded state on failure; avoid retrying unrelated jobs.
-- [ ] Test selection and verification using controlled observations; run `inspect` separately even if apply exits nonzero.
+- [x] Report validated actual Label on mismatch; never mutate unknown or shared Google jobs.
+- [x] Permit `plan` / `apply` with explicit allowlisted label, keep original receipt valid.
+- [x] Poll verification briefly after bootout, report observed disabled/loaded state on failure; avoid retrying unrelated jobs.
+- [x] Test selection and verification using controlled observations; run `inspect` separately even if apply exits nonzero.
 - [ ] Device verification pending; no VPN, Codex, PM2 or BTM changes.
 
 Canonical Arch Loop resolved to eeda1921e0cace214c2e04306db4e1dce82bb300. Full dual-circuit gate remains pending; this is bounded remediation of owner-observed failures.
+
+Synthetic policy, allowlist selection, delayed unload, persistent verification failure and secret-value redaction PASS. macOS retry NOT_RUN. Actual Keystone labels must be reviewed before any policy expansion. Previous rollback receipt remains compatible.

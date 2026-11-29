@@ -1,5 +1,5 @@
 const assert=require("node:assert/strict");
-const {targets,disabledValue,safeDescription}=require("../scripts/mac-services.js");
+const {targets,disabledValue,safeDescription,selectTargets,verifyDisabled}=require("../scripts/mac-services.js");
 const policy=require("../scripts/mac-services-policy.json");
 const t=targets(policy,"/home/example",501);
 assert.equal(t.length,13);
@@ -14,3 +14,13 @@ assert.deepEqual(desc.environmentNames,["API_KEY","TEST_TOKEN"]);
 assert(!JSON.stringify(desc).includes("secret"));
 assert.equal(desc.executable,"sh");
 console.log("mac-services policy and redaction PASS");
+
+assert.deepEqual(selectTargets(t,["sh.brew.ollama"]).map(x=>x.label),["sh.brew.ollama"]);
+assert.throws(()=>selectTargets(t,["com.happ.happd"]));
+let reads=0, waits=0;
+const observed=verifyDisabled(()=>({disabled:true,loaded:++reads<3}),()=>{waits++});
+assert.equal(observed.loaded,false);
+assert.equal(reads,3);
+assert.equal(waits,2);
+assert.throws(()=>verifyDisabled(()=>({disabled:false,loaded:false}),()=>{}),/disabled.*false/);
+console.log("targeted verification PASS");
