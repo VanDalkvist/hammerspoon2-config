@@ -5,7 +5,7 @@ Modular JavaScript macOS automation.
 - Screenshot Clipboard: preserves native screenshot shortcuts, saves to ~/Screenshots and copies images to the clipboard.
 - Hot reload: optional live checkout integration.
 - Clipboard history: Option+1, last 50 text/image entries in memory, searchable by text or image label; thumbnails and original image restoration; choose to restore and send Cmd+V to the original foreground app after the picker closes; if focus does not return or secure input is active, paste manually. The destination must support paste. Image history is limited to 10 images, an estimated 128 MiB total and 64 MiB per image (16 bytes per logical square point; not a hard native memory cap). Clear or pause in the chooser. Sensitive types and common secret patterns are skipped on a best-effort basis; no guarantee all secrets are detected. No disk persistence. Image content is not inspected for secrets; file URLs are not opened for image capture. History starts with new clipboard changes after reload.
-- PM2 status: menu-bar online count, per-process CPU/RAM/restarts, refreshed every 30 seconds. Read-only intent; no restart actions. Uses the existing PM2 daemon, standard executable paths and PM2_HOME (default ~/.pm2). PM2 jlist can start a daemon if it dies between the probe and the command; no intentional daemon startup. No env values are shown or logged.
+- PM2 status: passive OS process observation every 30 seconds, count of direct child processes (not app readiness). Explicit menu query can display PM2 CPU/RAM/restarts; native CLI may launch a daemon if it disappears during the request. No background PM2 CLI invocation.
 - Browser URL: Option+2 copies the current HTTP(S) URL from Safari and common Chromium browsers via AppleScript. Grant Automation permission if prompted; browser focus is unchanged. Firefox is not supported in this version.
 
 - RAM monitor: menu bar shows estimated reclaimable RAM, free SSD and Brave's grouped footprint; health every 5 seconds, app footprints every 30 seconds. Heuristic risk uses kernel memory pressure and disk headroom; high-risk notification on entry, manual Force Quit shortcut, swap rates. Disable via `~/.config/Hammerspoon2/memory-monitor.disabled`.
@@ -35,7 +35,7 @@ Run `./scripts/mac-audit.sh` from the checkout. It creates a private `mac-audit.
 
 ## Verify
 
-Run `node tests/hot-reload.test.js && node tests/desktop-logic.test.js && node tests/clipboard-images.test.js && node tests/memory-monitor.test.js && node tests/mac-services.test.js` (synthetic checks; Node is only needed for testing). Reload Config and verify screenshot paste. For live checkout, touch `modules/screenshots.js` and confirm the hot reload log. The installer prints a backup directory containing prior files.
+Run `node tests/hot-reload.test.js && node tests/desktop-logic.test.js && node tests/pm2-status.test.js && node tests/clipboard-images.test.js && node tests/memory-monitor.test.js && node tests/mac-services.test.js` (synthetic checks; Node is only needed for testing). Reload Config and verify screenshot paste. For live checkout, touch `modules/screenshots.js` and confirm the hot reload log. The installer prints a backup directory containing prior files.
 
 ## Module development
 

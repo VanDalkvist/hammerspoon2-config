@@ -65,3 +65,7 @@ Implemented `retire-codex` (private archive; unset only matching obsolete token 
 ## PM2 ownership correction
 
 Device receipt confirms all four obsolete Codex agents retired; Telegram MCP and GBrain online alongside native PM2 logrotate module. Previous exact-two-process check produced false failure. Existing service registry found at VanDalkvist/harness-settings/configs/ecosystem.config.cjs (see Cycle 28 migration plan in bb-plugin-services). Desired login membership now in harness-settings/configs/macos/profile.json, native startup hook retained. This repository's temporary dump-rewriting recovery script is retired; compatibility CLI delegates status/plan to harness-settings. No repeated startup or stop. GBrain definition migration pending redacted evidence; current native runtime left intact. See https://github.com/VanDalkvist/harness-settings/blob/main/configs/macos/pm2-startup.md .
+
+## W01 checkpoint
+
+PM2 menu periodic observation uses PID/socket identity and OS ps only; explicit detail query retains native PM2 semantics and a visible warning. Synthetic menu lifecycle test PASS; real Hammerspoon reload NOT_RUN. Workstation commands now live in harness-settings; old scripts are retained temporarily for receipt compatibility until native cutover.
