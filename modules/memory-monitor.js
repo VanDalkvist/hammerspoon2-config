@@ -59,16 +59,20 @@ function format(size) {
 }
 
 const item = hs.menubar.create();
-item.title = "RAM …";
+item.title = "RAM";
+item.show();
+console.log("[Memory monitor] Menu bar item created");
 item.setTooltip("Memory monitor · physical footprint");
 let current = null;
 let sampledAt = null;
 let busy = false;
 let error = null;
+let hasSample = false;
 
 function renderTitle() {
     const largest = current?.apps[0];
-    item.title = largest ? "RAM " + largest.name.slice(0, 18) + " " + format(largest.size) + (error ? " !" : "") : error ? "RAM !" : "RAM …";
+    item.title = largest ? "RAM " + format(largest.size) + (error ? " !" : "") : error ? "RAM !" : "RAM";
+    item.setTooltip(largest ? largest.name + " · " + format(largest.size) : "Memory monitor");
 }
 async function refresh() {
     if (busy) return;
@@ -83,6 +87,9 @@ async function refresh() {
         ]);
         current = snapshot(top.stdout, ps.stdout, apps);
         sampledAt = new Date();
+        if (!current.apps.length) throw new Error("No application groups in process snapshot");
+        if (error || !hasSample) console.log("[Memory monitor] READY: " + current.apps[0].name + " " + format(current.apps[0].size));
+        hasSample = true;
         error = null;
     } catch (err) {
         error = String(err);
@@ -116,7 +123,7 @@ item.setMenu(() => {
     } else {
         rows.push({title:"No memory sample yet",disabled:true});
     }
-    if (error) rows.push({title:"Last refresh failed",tooltip:error,disabled:true});
+    if (error) rows.push({title:"Last refresh failed: " + error,disabled:true});
     rows.push({title:"-"});
     rows.push({title:busy ? "Refreshing…" : "Refresh now",disabled:busy,fn:refresh});
     rows.push({title:"Open Activity Monitor",fn:openActivityMonitor});
