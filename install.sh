@@ -13,20 +13,18 @@ if [ -f "$CONFIG/init.js" ]; then
   cp "$CONFIG/init.js" "$BACKUP/"
 fi
 
-if [ -f "$CONFIG/modules/screenshots.js" ]; then
-  cp "$CONFIG/modules/screenshots.js" "$BACKUP/"
-fi
-
-cp "$ROOT/modules/screenshots.js" \
-   "$CONFIG/modules/screenshots.js"
-
 touch "$CONFIG/init.js"
 
-if ! grep -Fq 'require("./modules/screenshots.js")' \
-  "$CONFIG/init.js"; then
-  printf '\nrequire("./modules/screenshots.js");\n' \
-    >> "$CONFIG/init.js"
-fi
+for module in screenshots memory-monitor; do
+  if [ -f "$CONFIG/modules/$module.js" ]; then
+    cp "$CONFIG/modules/$module.js" "$BACKUP/"
+  fi
+  cp "$ROOT/modules/$module.js" "$CONFIG/modules/$module.js"
+  entry="require(\"./modules/$module.js\")"
+  if ! grep -Fq "$entry" "$CONFIG/init.js"; then
+    printf '\n%s;\n' "$entry" >> "$CONFIG/init.js"
+  fi
+done
 
 defaults write com.apple.screencapture location \
   -string "$HOME/Screenshots"
