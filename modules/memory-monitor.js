@@ -58,9 +58,9 @@ function format(size) {
     return size >= 1024 ** 3 ? (size / 1024 ** 3).toFixed(1) + " GB" : Math.round(size / 1024 ** 2) + " MB";
 }
 
-const item = hs.menubar.create();
+module.exports = function startMemoryMonitor(hs) {
+const item = hs.menubar.create(false);
 item.title = "RAM";
-item.show();
 console.log("[Memory monitor] Menu bar item created");
 item.setTooltip("Memory monitor · physical footprint");
 let current = null;
@@ -85,10 +85,11 @@ async function refresh() {
             hs.task.runAsync("/usr/bin/top", ["-l","1","-n","99999","-stats","pid,ppid,mem"]),
             hs.task.runAsync("/bin/ps", ["-axww","-o","pid=,comm="])
         ]);
-        current = snapshot(top.stdout, ps.stdout, apps);
+        const next = snapshot(top.stdout, ps.stdout, apps);
+        if (!next.apps.length) throw new Error("No application groups in process snapshot");
+        current = next;
         sampledAt = new Date();
-        if (!current.apps.length) throw new Error("No application groups in process snapshot");
-        if (error || !hasSample) console.log("[Memory monitor] READY: " + current.apps[0].name + " " + format(current.apps[0].size));
+        if (error || !hasSample) console.log("[Memory monitor] READY");
         hasSample = true;
         error = null;
     } catch (err) {
@@ -131,3 +132,5 @@ item.setMenu(() => {
 });
 hs.timer.doEvery(30, refresh);
 refresh();
+
+};
