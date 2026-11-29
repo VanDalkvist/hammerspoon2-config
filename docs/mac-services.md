@@ -48,3 +48,14 @@ Plan (bounded read-only diagnostic slice):
 - [ ] Run on Mac and review evidence before migration; preserve all network services and Codex jobs.
 
 Synthetic extraction/redaction and regression fixtures PASS (JavaScript mocked dependencies). Real Mac inspect, independent dual-circuit review NOT_RUN. Read-only inspect uses existing plutil/launchctl print commands and file existence checks; no lifecycle actions. Config existence alone does not establish valid VPN config.
+
+## Follow-up 3: owner-approved startup policy
+
+Owner approved: retire four obsolete Codex launch agents; retain Telegram MCP and GBrain through PM2 login startup; Smart Light on-demand, excluded from startup. Existing PM2 entrypoints/cwd observed present. Mihomo config exists; network migration remains separate. Keystone files have no Label and are not launchd job definitions.
+
+Bounded implementation plan:
+- [ ] Add explicit retire-codex command using exact current inspect labels, disable/unload verification before moving regular plists to private local archive; no arbitrary script execution or token values exposed. Preserve archives and report partial errors.
+- [ ] Add PM2 plan/apply script using official saved-process resurrection and existing login hook. Require matching PM2 home, valid hook, stopped daemon, exact desired saved entries and available paths. Private backup of primary/fallback dumps, atomic filtered replacement, preserve full Smart Light entry locally, verify live status. No arbitrary PM2 jobs or VPN mutation.
+- [ ] Test pure selection, preflight and safety boundaries. Device launchd/PM2 verification pending; independent Arch Loop gates not available. Keep status and docs explicit.
+
+References: https://pm2.keymetrics.io/docs/usage/startup/ ; https://pm2.io/docs/runtime/guide/process-management/ ; https://pm2.keymetrics.io/docs/usage/specifics/ .
