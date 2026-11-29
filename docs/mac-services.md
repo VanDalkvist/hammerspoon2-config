@@ -22,3 +22,14 @@ Scope: owner-approved list only. Source: audit 2026-11-29; actual reports stay p
 
 ## Verification
 Memory monitor synthetic fixture PASS. Service policy and redaction fixture added; real launchctl, sudo, restore and visual acceptance NOT_RUN. Arch Loop canonical source retrieval failed in this session; full independent review NOT_RUN. No credentials, private config or audit report committed.
+
+## Follow-up: device audit results
+
+Owner run: ten verified, two Keystone plists skipped (Label mismatch), Ollama verification failed. Original rollback receipt retained locally. Fix plan:
+- [ ] Report validated actual Label on mismatch; never mutate unknown or shared Google jobs.
+- [ ] Permit `plan` / `apply` with explicit allowlisted label, keep original receipt valid.
+- [ ] Poll verification briefly after bootout, report observed disabled/loaded state on failure; avoid retrying unrelated jobs.
+- [ ] Test selection and verification using controlled observations; run `inspect` separately even if apply exits nonzero.
+- [ ] Device verification pending; no VPN, Codex, PM2 or BTM changes.
+
+Canonical Arch Loop resolved to eeda1921e0cace214c2e04306db4e1dce82bb300. Full dual-circuit gate remains pending; this is bounded remediation of owner-observed failures.
