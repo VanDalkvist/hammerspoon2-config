@@ -31,7 +31,7 @@ Run `./scripts/mac-audit.sh` from the checkout. It creates a private `mac-audit.
 
 ## Local service lifecycle
 
-`node scripts/mac-services.js plan` lists exact audited legacy jobs. `apply` disables and boots out those jobs, with a private rollback receipt; `restore <receipt>` restores previous enablement and loaded state best-effort. `inspect` reports redacted Codex/PM2/VPN metadata without dumping secret values. Freebuff, Gemini and other Background Items require separate System Settings toggles. `node scripts/mac-services.js retire-codex` archives four retired agents locally. `node scripts/mac-pm2.js plan|apply` checks and restores approved PM2 login services using the existing startup hook. See docs/mac-services.md.
+`node scripts/mac-services.js plan` lists exact audited legacy jobs. `apply` disables and boots out those jobs, with a private rollback receipt; `restore <receipt>` restores previous enablement and loaded state best-effort. `inspect` reports redacted Codex/PM2/VPN metadata without dumping secret values. Freebuff, Gemini and other Background Items require separate System Settings toggles. `node scripts/mac-services.js retire-codex` archives four retired agents locally. `node scripts/mac-pm2.js status` delegates to the canonical startup check in `~/Projects/harness-settings`. Service definitions and login selection belong to that repository; the one-time recovery command is retired. See docs/mac-services.md.
 
 ## Verify
 
