@@ -1,0 +1,24 @@
+# Локальное окружение macOS: service lifecycle
+
+Scope: owner-approved list only. Source: audit 2026-11-29; actual reports stay private. Read-only plan, explicit apply, receipt, exact label validation, per-service verify, restore. No blanket glob removal, no plist deletion, no network changes, no resetbtm. Google shared updater is preserved because it may service unrelated apps. No environment values or raw plist output. Inspect reports argument count, executable basename, env variable names and saved PM2 app names/entrypoint basenames only. Review output before sharing. The launchd default (no override) is restored as explicit enable; restoration of previously loaded disabled jobs can fail and is reported. System jobs require sudo. The policy is public generic labels only.
+
+## Decisions
+- Disable Comet/Atlas leftovers, Docker helpers, Steam cleaner, Zoom updater/helper, BB agent, Toolbox and Ollama.
+- Background permission for Freebuff/Gemini/BB/Steam/Comet/Atlas/Zoom/Toolbox: System Settings; can prevent work after quit, may affect sync/updating. No private BTM database edits.
+- PM2: existing launchd registration and saved inventory first; no PM2 CLI during audit. For long-lived services use launchd directly or PM2 managed through launchd; Hammerspoon is presentation/control, not supervisor. Do not start automatically until inventory reviewed.
+- Mihomo: existing system daemon plist observed; inspect before switching, preserve Happ and Cloudflare during diagnosis. Validate routing/DNS and rollback before replacing.
+- macOS 27 overflow: native permanent expansion not verified; Thaw 3 is an open-source alternative with macOS 27 support. No simulated clicks or private preferences without evidence.
+- Status icon alignment: fixed 16-point canvas with centered 14-point symbols for all risk states. Real optical alignment NOT_RUN.
+
+## References
+- https://support.apple.com/guide/deployment/manage-login-items-background-tasks-mac-depdca572563/1/web/1.0
+- https://support.apple.com/guide/terminal/script-management-with-launchd-apdc6c1077b-5d5d-4d35-9c19-60f2397b2369/2.15/mac
+- https://github.com/objective-see/KnockKnock
+- https://github.com/sderosiaux/launchdeck
+- https://github.com/tw93/Mole
+- https://pm2.keymetrics.io/docs/usage/startup/
+- https://github.com/MetaCubeX/metacubexd
+- https://github.com/thaw-app/Thaw
+
+## Verification
+Memory monitor synthetic fixture PASS. Service policy and redaction fixture added; real launchctl, sudo, restore and visual acceptance NOT_RUN. Arch Loop canonical source retrieval failed in this session; full independent review NOT_RUN. No credentials, private config or audit report committed.

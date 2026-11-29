@@ -1,0 +1,43 @@
+{
+  "user": [
+    "ai.perplexity.CometUpdater.wake",
+    "ai.perplexity.keystone.agent",
+    "ai.perplexity.keystone.xpcservice",
+    "com.openai.atlas.update-helper",
+    "com.valvesoftware.steamclean",
+    "com.bb.plugin.agent-proxy",
+    "com.jetbrains.toolbox",
+    "sh.brew.ollama"
+  ],
+  "globalAgent": [
+    "us.zoom.updater.login.check",
+    "us.zoom.updater"
+  ],
+  "system": [
+    "com.docker.socket",
+    "com.docker.vmnetd",
+    "us.zoom.ZoomDaemon"
+  ],
+  "inspect": [
+    "com.codex.n8n-mcp-env",
+    "com.codex.phones-n8n-mcp-env",
+    "com.codex.vanya-n8n-mcp-env",
+    "com.vanya.codex-mcp-env"
+  ],
+  "background": [
+    "Freebuff",
+    "GeminiAppLauncher",
+    "bb",
+    "Steam",
+    "Comet",
+    "ChatGPT Atlas",
+    "JetBrains Toolbox",
+    "Zoom"
+  ],
+  "protected": [
+    "com.cloudflare.cloudflared",
+    "com.happ.happd",
+    "io.github.metacubex.mihomo",
+    "pm2"
+  ]
+}

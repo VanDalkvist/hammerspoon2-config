@@ -1,0 +1,130 @@
+#!/usr/bin/env node
+"use strict";
+const fs=require("node:fs"), os=require("node:os"), path=require("node:path");
+const {spawnSync}=require("node:child_process");
+const policy=require("./mac-services-policy.json");
+function targets(policy,home,uid){
+  return [
+    ...policy.user.map(label=>({label,domain:"gui/"+uid,file:path.join(home,"Library/LaunchAgents",label+".plist")})),
+    ...policy.globalAgent.map(label=>({label,domain:"gui/"+uid,file:"/Library/LaunchAgents/"+label+".plist"})),
+    ...policy.system.map(label=>({label,domain:"system",file:"/Library/LaunchDaemons/"+label+".plist"}))
+  ];
+}
+function disabledValue(output,label){
+  for(const line of output.split("\n")){
+    const m=/^\s*"([^"]+)"\s*=>\s*(disabled|enabled|true|false)\s*,?\s*$/.exec(line);
+    if(m&&m[1]===label)return m[2]==="disabled"||m[2]==="true";
+  }
+  return null;
+}
+function run(bin,args,opts={}){
+  const r=spawnSync(bin,args,{encoding:"utf8",timeout:15000,maxBuffer:4*1024*1024,...opts});
+  return {ok:r.status===0,out:r.stdout||"",err:r.stderr||""};
+}
+function ctl(domain,args,privileged=false){
+  return domain==="system"&&privileged?run("/usr/bin/sudo",["-n","/bin/launchctl",...args]):run("/bin/launchctl",args);
+}
+function readPlist(file){
+  if(!fs.existsSync(file))return null;
+  const r=run("/usr/bin/plutil",["-convert","json","-o","-",file]);
+  if(!r.ok)throw Error("Cannot read plist: "+path.basename(file));
+  return JSON.parse(r.out);
+}
+function serviceState(t){
+  const p=readPlist(t.file);
+  if(!p)return {skip:"missing plist"};
+  if(p.Label!==t.label)return {skip:"Label mismatch"};
+  const d=ctl(t.domain,["print-disabled",t.domain]);
+  if(!d.ok)return {skip:"cannot read disabled state"};
+  const status=ctl(t.domain,["print",t.domain+"/"+t.label]);
+  // A failed print can mean unavailable; only recognize known missing-service diagnostics.
+  if(!status.ok&&!/could not find service|service not found|no such process/i.test(status.err+" "+status.out))return {skip:"cannot establish loaded state"};
+  return {disabled:disabledValue(d.out,t.label),loaded:status.ok};
+}
+function change(t,verb){
+  const r=ctl(t.domain,[verb,t.domain+"/"+t.label],true);
+  if(!r.ok)throw Error(verb+" failed: "+t.label);
+}
+function disable(t,before){
+  change(t,"disable");
+  if(before.loaded)change(t,"bootout");
+  const after=serviceState(t);
+  if(after.skip||after.disabled!==true||after.loaded)throw Error("Verification failed: "+t.label);
+}
+function restore(t,before){
+  const p=readPlist(t.file);
+  if(!p||p.Label!==t.label)throw Error("Missing or changed plist: "+t.label);
+  change(t,before.disabled===true?"disable":"enable");
+  const now=serviceState(t);
+  if(now.skip)throw Error("Cannot establish state: "+t.label);
+  if(before.loaded&&!now.loaded){
+    const r=ctl(t.domain,["bootstrap",t.domain,t.file],true);
+    if(!r.ok)throw Error("bootstrap failed: "+t.label);
+  }else if(!before.loaded&&now.loaded)change(t,"bootout");
+}
+function safeDescription(p){
+  const a=Array.isArray(p.ProgramArguments)?p.ProgramArguments:[];
+  const executable=typeof p.Program==="string"?p.Program:a[0];
+  const joined=a.slice(1).filter(x=>typeof x==="string").join(" ");
+  const envNames=[...new Set([...Object.keys(p.EnvironmentVariables||{}),...Array.from(joined.matchAll(/\bsetenv\s+([A-Za-z_][A-Za-z0-9_]*)\b/g),m=>m[1])])];
+  return {executable:typeof executable==="string"?path.basename(executable):null,
+    argumentCount:a.length,runAtLoad:p.RunAtLoad===true,keepAlive:!!p.KeepAlive,
+    setsLaunchEnvironment:/\bsetenv\b/.test(joined),environmentNames:envNames.sort()};
+}
+function main(){
+  if(process.platform!=="darwin"||process.getuid()===0)throw Error("Run as your normal macOS user (without sudo).");
+  process.umask(0o077);
+  const home=os.homedir(), uid=process.getuid(), mode=process.argv[2]||"plan";
+  const list=targets(policy,home,uid), stateDir=path.join(home,".local/state/hammerspoon2-config");
+  if(mode==="inspect"){
+    for(const label of policy.inspect){
+      try{const t={label,domain:"gui/"+uid,file:path.join(home,"Library/LaunchAgents",label+".plist")};const p=readPlist(t.file);console.log(JSON.stringify({label, ...serviceState(t),...(p?safeDescription(p):{})}));}
+      catch(e){console.log(JSON.stringify({label,error:"plist inspection failed"}));}
+    }
+    for(const [label,file,domain] of [["PM2",path.join(home,"Library/LaunchAgents","pm2."+os.userInfo().username+".plist"),"gui/"+uid],["Mihomo","/Library/LaunchDaemons/io.github.metacubex.mihomo.plist","system"],["Happ","/Library/LaunchDaemons/com.happ.happd.plist","system"],["Cloudflared","/Library/LaunchDaemons/com.cloudflare.cloudflared.plist","system"]]){
+      try{const p=readPlist(file);console.log(JSON.stringify({label, ...(p?{...serviceState({label:p.Label,domain,file}),...safeDescription(p)}:{missing:true})}));}catch(_){console.log(JSON.stringify({label,error:"plist inspection failed"}));}
+    }
+    const pmhome=process.env.PM2_HOME||path.join(home,".pm2");
+    try{const rows=JSON.parse(fs.readFileSync(path.join(pmhome,"dump.pm2"),"utf8"));console.log(JSON.stringify({pm2Saved:Array.isArray(rows)?rows.map(x=>({name:x.name||x.pm2_env?.name,executable:path.basename(x.pm_exec_path||x.pm2_env?.pm_exec_path||""),interpreter:path.basename(x.exec_interpreter||x.pm2_env?.exec_interpreter||"")})):[]}));}catch(_){console.log("PM2 saved inventory unavailable");}
+    return;
+  }
+  if(mode==="plan"){
+    for(const t of list){try{console.log(t.domain+"/"+t.label,JSON.stringify(serviceState(t)));}catch(_){console.log(t.label,"inspection failed");}}
+    console.log("Background Items: manually turn off "+policy.background.join(", ")+" in System Settings > General > Login Items & Extensions.");
+    return;
+  }
+  if(!["apply","restore"].includes(mode))throw Error("Usage: mac-services.js plan|apply|restore <receipt>|inspect");
+  let receipt, records;
+  if(mode==="apply"){
+    records=list.map(t=>{try{return {...t,before:serviceState(t)}}catch(_){return {...t,before:{skip:"inspection failed"}}}});
+    fs.mkdirSync(stateDir,{recursive:true,mode:0o700});
+    receipt=path.join(stateDir,"services-"+Date.now()+".json");
+    fs.writeFileSync(receipt,JSON.stringify({uid,records},null,2),{flag:"wx",mode:0o600});
+    console.log("Rollback receipt: "+receipt);
+  }else{
+    receipt=process.argv[3];
+    if(!receipt)throw Error("Provide the receipt printed by apply.");
+    const saved=JSON.parse(fs.readFileSync(receipt,"utf8"));
+    if(saved.uid!==uid||!Array.isArray(saved.records))throw Error("Receipt does not belong to current user.");
+    records=saved.records.map(r=>{
+      const t=list.find(t=>t.label===r.label&&t.domain===r.domain&&t.file===r.file);
+      if(!t||!r.before||(!r.before.skip&&(typeof r.before.loaded!=="boolean"||![true,false,null].includes(r.before.disabled))))throw Error("Invalid receipt entry");
+      return {...t,before:r.before};
+    });
+  }
+  const eligible=records.filter(r=>!r.before.skip);
+  if(eligible.some(r=>r.domain==="system")){
+    console.log("Administrator authorization for Docker/Zoom system services:");
+    if(!run("/usr/bin/sudo",["-v"],{stdio:"inherit",timeout:120000}).ok)throw Error("Administrator authorization failed; no changes applied.");
+  }
+  let failed=0;
+  for(const t of records){
+    if(t.before.skip){console.log("SKIP",t.label,t.before.skip);continue;}
+    try{if(mode==="apply")disable(t,t.before);else restore(t,t.before);console.log("OK",t.label,mode);}
+    catch(e){failed++;console.log("FAILED",t.label,e.message);}
+  }
+  if(failed)process.exitCode=1;
+  console.log("Background Items still require their own Settings toggles. Google shared updater, VPN, Cloudflare, PM2 and Codex agents unchanged.");
+}
+module.exports={targets,disabledValue,safeDescription};
+if(require.main===module){try{main()}catch(e){console.error(e.message);process.exitCode=1}}

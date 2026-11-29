@@ -1,0 +1,16 @@
+const assert=require("node:assert/strict");
+const {targets,disabledValue,safeDescription}=require("../scripts/mac-services.js");
+const policy=require("../scripts/mac-services-policy.json");
+const t=targets(policy,"/home/example",501);
+assert.equal(t.length,13);
+assert(t.every(x=>!policy.protected.includes(x.label)));
+assert(t.every(x=>!policy.inspect.includes(x.label)));
+assert(t.every(x=>!x.label.startsWith("com.google.")));
+assert.equal(disabledValue('{\n "one" => disabled\n "two" => false\n}',"one"),true);
+assert.equal(disabledValue('{\n "one" => disabled\n "two" => false\n}',"two"),false);
+assert.equal(disabledValue('{\n "one" => disabled\n}',"missing"),null);
+const desc=safeDescription({ProgramArguments:["/bin/sh","-c","launchctl setenv TEST_TOKEN secretvalue"],EnvironmentVariables:{API_KEY:"anothersecret"},RunAtLoad:true});
+assert.deepEqual(desc.environmentNames,["API_KEY","TEST_TOKEN"]);
+assert(!JSON.stringify(desc).includes("secret"));
+assert.equal(desc.executable,"sh");
+console.log("mac-services policy and redaction PASS");

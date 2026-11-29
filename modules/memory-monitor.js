@@ -113,17 +113,16 @@ function statusIcon(name, tone) {
     const base=symbol(name);
     if (!base) return null;
     let image=base;
-    if (tone) {
+    {
         let canvas;
         try {
-            canvas=hs.canvas.create({x:0,y:0,w:18,h:18});
-            canvas.appendElements([
-                {type:"image",image:base,frame:{x:0,y:0,w:18,h:18},imageScaling:"scaleProportionally"},
-                {type:"rectangle",action:"fill",frame:{x:0,y:0,w:18,h:18},fillColor:tone,compositeRule:"sourceIn"}
-            ]);
+            canvas=hs.canvas.create({x:0,y:0,w:16,h:16});
+            const elements=[{type:"image",image:base,frame:{x:1,y:1,w:14,h:14},imageScaling:"scaleProportionally",imageAlignment:"center"}];
+            if(tone)elements.push({type:"rectangle",action:"fill",frame:{x:0,y:0,w:16,h:16},fillColor:tone,compositeRule:"sourceIn"});
+            canvas.appendElements(elements);
             image=canvas.imageFromCanvas();
-            if(!image)return null;
-        } catch (_) { return null; }
+            if(!image)return tone?null:base;
+        } catch (_) { return tone?null:base; }
         finally { if(canvas)canvas.destroy(); }
     }
     image.template=!tone;
