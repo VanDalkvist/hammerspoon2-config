@@ -56,3 +56,9 @@ JS fixture PASS: два элемента, числа без подписей и 
 
 ## RAM priority — 2026-11-30
 RAM is created first inside the resource group and memory-monitor loads first among desktop utilities so the native insertion order favors RAM at the right edge of our items. Existing values, icons, palette and shared menu unchanged. Previous synthetic runtime RED/GREEN (old order fails grouped footprint; new passes), loader order fixture PASS. Actual native position may depend on macOS persisted order and menu managers; verify on reload. User screenshot accepted the existing visual style. No global menu-bar reordering or third-party changes.
+
+## 2026-12-01 · Независимые цвета и оптическое выравнивание (WIP)
+
+План/решение: [x] развести состояние RAM (kernel pressure), SSD (<5 GiB High, <20 GiB Elevated) и Brave (>=8 GiB High, >=4 GiB Elevated — предварительные пороги для текущего 16 GiB Mac); [x] сохранить общий assessRisk для меню и уведомлений; [x] поднять символы на 1 pt внутри прежнего 16×16 canvas; [x] проверять переходы каждой метрики и stale Brave независимо. Кэш по symbol/tone сохраняется, применённый цвет хранится отдельно для каждого item. Новых таймеров и зависимостей нет.
+
+Синтетический RED/GREEN: исходная версия нарушает независимый цвет; обновлённый полный fixture проходит в JS isolate с адаптером assert, включая отдельные переходы RAM/SSD/Brave, geometry, stale/recovery, общий callback и lifecycle canvas. Node/macOS runtime NOT_RUN (локальный clone недоступен, DNS). Визуальный сдвиг и пороги Brave требуют проверки на устройстве. Источник API: https://www.hammerspoon.org/2/main/js/HSMenuBarItem.html ; https://www.hammerspoon.org/2/main/js/canvas-guide.html . База: 4694ed1768a3def9e725218f8ef2f1eb55ab85e5.

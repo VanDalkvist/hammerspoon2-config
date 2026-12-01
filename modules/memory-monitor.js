@@ -89,6 +89,18 @@ function assessRisk(h) {
     if (h.pressure==="Unknown" || h.diskFree===null) return "Unknown";
     return "Normal";
 }
+// Independent indicator states; assessRisk retains the combined warning policy.
+function ramRisk(health) {
+    return health?.pressure === "Critical" ? "High" : health?.pressure === "Elevated" ? "Elevated" : health?.pressure === "Normal" ? "Normal" : "Unknown";
+}
+function diskRisk(size) {
+    const G = 1024**3;
+    return size == null ? "Unknown" : size < 5*G ? "High" : size < 20*G ? "Elevated" : "Normal";
+}
+function braveRisk(size) {
+    const G = 1024**3;
+    return size == null ? "Unknown" : size >= 8*G ? "High" : size >= 4*G ? "Elevated" : "Normal";
+}
 function trend(previous, next, elapsed) {
     if (!previous || elapsed<=0 || elapsed>60) return {growth:null, outRate:null};
     return {growth:previous.swap!==null&&next.swap!==null?(next.swap-previous.swap)*60/elapsed:null,
@@ -106,7 +118,7 @@ braveItem.title = "—";
 function symbol(name) { try { return Image?.fromSymbol(name) || null; } catch (_) { return null; } }
 const palette = {High:"#CF9694",Elevated:"#C7AE83"};
 const iconCache = new Map();
-let appliedTone;
+const appliedTones = new Map();
 function statusIcon(name, tone) {
     const key=name+":"+tone;
     if (iconCache.has(key)) return iconCache.get(key);
@@ -117,7 +129,7 @@ function statusIcon(name, tone) {
         let canvas;
         try {
             canvas=hs.canvas.create({x:0,y:0,w:16,h:16});
-            const elements=[{type:"image",image:base,frame:{x:1,y:1,w:14,h:14},imageScaling:"scaleProportionally",imageAlignment:"center"}];
+            const elements=[{type:"image",image:base,frame:{x:1,y:0,w:14,h:14},imageScaling:"scaleProportionally",imageAlignment:"center"}];
             if(tone)elements.push({type:"rectangle",action:"fill",frame:{x:0,y:0,w:16,h:16},fillColor:tone,compositeRule:"sourceIn"});
             canvas.appendElements(elements);
             image=canvas.imageFromCanvas();
@@ -129,20 +141,21 @@ function statusIcon(name, tone) {
     iconCache.set(key,image);
     return image;
 }
-function applyTone(tone) {
-    if (appliedTone===tone) return;
-    let chip=statusIcon("memorychip",tone), disk=statusIcon("internaldrive",tone), browser=statusIcon("shield.lefthalf.filled",tone);
-    if(tone&&(!chip||!disk||!browser||!Color)){
-        tone=null;chip=statusIcon("memorychip",null);disk=statusIcon("internaldrive",null);browser=statusIcon("shield.lefthalf.filled",null);
+function applyTone(target, name, risk) {
+    let tone = palette[risk] || null;
+    if (appliedTones.has(target) && appliedTones.get(target) === tone) return;
+    let icon = statusIcon(name, tone);
+    if (tone && (!icon || !Color)) {
+        tone = null;
+        icon = statusIcon(name, null);
     }
-    const color=tone?Color.hex(tone):null;
-    if(chip)item.setIcon(chip);
-    if(disk)diskItem.setIcon(disk);
-    if(browser)braveItem.setIcon(browser);
-    item.titleColor=color;diskItem.titleColor=color;braveItem.titleColor=color;
-    appliedTone=tone;
+    if (icon) target.setIcon(icon);
+    target.titleColor = tone ? Color.hex(tone) : null;
+    appliedTones.set(target, tone);
 }
-applyTone(null);
+applyTone(item, "memorychip", "Unknown");
+applyTone(diskItem, "internaldrive", "Unknown");
+applyTone(braveItem, "shield.lefthalf.filled", "Unknown");
 let health = null, healthBusy = false, healthStale = false, healthAt = 0, lastAlert = -Infinity;
 let rates = {growth:null,outRate:null};
 console.log("[Memory monitor] Menu bar item created");
@@ -156,7 +169,6 @@ let error = null;
 let hasSample = false;
 
 function renderTitle() {
-    const risk = health ? assessRisk(health) : "Unknown";
     const unavailable=healthStale||!health;
     item.title = unavailable ? "—" : format(health.available);
     diskItem.title = unavailable ? "—" : format(health.diskFree);
@@ -164,9 +176,14 @@ function renderTitle() {
     const braveTotal = brave?.length ? brave.reduce((total, app)=>total+app.size,0) : null;
     braveItem.title = error ? "—" : format(braveTotal);
     braveItem.setTooltip("Brave · "+(error?"sample stale":!current?"waiting for sample":braveTotal===null?"not running or not observed":"estimated total physical footprint · "+format(braveTotal)));
-    applyTone(unavailable ? null : palette[risk]||null);
-    diskItem.setTooltip("Free SSD space · "+(healthStale?"stale":risk));
-    item.setTooltip("Estimated available RAM · " + (healthStale ? "stale · " : "") + risk + (current?.apps[0] ? " · Top: " + current.apps[0].name + " " + format(current.apps[0].size) : ""));
+    const ramState = ramRisk(unavailable ? null : health);
+    const diskState = diskRisk(unavailable ? null : health.diskFree);
+    const braveState = braveRisk(error ? null : braveTotal);
+    applyTone(item, "memorychip", ramState);
+    applyTone(diskItem, "internaldrive", diskState);
+    applyTone(braveItem, "shield.lefthalf.filled", braveState);
+    diskItem.setTooltip("Free SSD space · "+(healthStale?"stale":diskState));
+    item.setTooltip("Estimated available RAM · " + (healthStale ? "stale · " : "") + ramState + (current?.apps[0] ? " · Top: " + current.apps[0].name + " " + format(current.apps[0].size) : ""));
 }
 async function refreshHealth() {
     if (healthBusy) return;
