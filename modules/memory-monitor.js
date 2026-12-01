@@ -81,25 +81,54 @@ function memoryHealth(vm, pressure, swap, disk = "") {
         compressed:pageSize&&compressed!==null?compressed*Number(pageSize[1]):null,
         swapoutBytes:pageSize&&swapouts!==null?swapouts*Number(pageSize[1]):null};
 }
-function assessRisk(h) {
+const defaultThresholds = Object.freeze({
+    ssdWarningGB: 10,
+    ssdCriticalGB: 5,
+    braveWarningGB: 5,
+    braveCriticalGB: 10,
+    combinedCriticalSSDGB: 10
+});
+function loadThresholds(fs, warn = message => console.error(message)) {
+    if (!fs) return defaultThresholds;
+    try {
+        const path = fs.homeDirectory() + "/.config/Hammerspoon2/memory-monitor.local.json";
+        const exists = typeof fs.exists === "function" ? fs.exists(path) : !!fs.attributes(path);
+        if (!exists) return defaultThresholds;
+        const raw = fs.read(path);
+        const overrides = JSON.parse(raw);
+        if (!overrides || typeof overrides !== "object" || Array.isArray(overrides) ||
+            Object.keys(overrides).some(key => !Object.hasOwn(defaultThresholds, key))) throw Error("unknown setting");
+        const settings = {...defaultThresholds, ...overrides};
+        if (Object.values(settings).some(value => typeof value !== "number" || !Number.isFinite(value) || value <= 0) ||
+            settings.ssdCriticalGB >= settings.ssdWarningGB ||
+            settings.braveWarningGB >= settings.braveCriticalGB ||
+            settings.combinedCriticalSSDGB < settings.ssdCriticalGB) throw Error("invalid threshold");
+        return Object.freeze(settings);
+    } catch (_) {
+        warn("[Memory monitor] Invalid threshold config; using defaults");
+        return defaultThresholds;
+    }
+}
+function assessRisk(h, settings = defaultThresholds) {
     const G=1024**3;
-    if (h.pressure==="Critical" || (h.diskFree!==null && h.diskFree<5*G) ||
-        (h.pressure==="Elevated" && h.diskFree!==null && h.diskFree<10*G)) return "High";
-    if (h.pressure==="Elevated" || (h.diskFree!==null && h.diskFree<20*G)) return "Elevated";
-    if (h.pressure==="Unknown" || h.diskFree===null) return "Unknown";
+    const disk = diskRisk(h.diskFree, settings);
+    if (h.pressure==="Critical" || disk==="High" ||
+        (h.pressure==="Elevated" && h.diskFree!==null && h.diskFree<settings.combinedCriticalSSDGB*G)) return "High";
+    if (h.pressure==="Elevated" || disk==="Elevated") return "Elevated";
+    if (h.pressure==="Unknown" || disk==="Unknown") return "Unknown";
     return "Normal";
 }
 // Independent indicator states; assessRisk retains the combined warning policy.
 function ramRisk(health) {
     return health?.pressure === "Critical" ? "High" : health?.pressure === "Elevated" ? "Elevated" : health?.pressure === "Normal" ? "Normal" : "Unknown";
 }
-function diskRisk(size) {
+function diskRisk(size, settings = defaultThresholds) {
     const G = 1024**3;
-    return size == null ? "Unknown" : size < 5*G ? "High" : size < 20*G ? "Elevated" : "Normal";
+    return size == null ? "Unknown" : size < settings.ssdCriticalGB*G ? "High" : size <= settings.ssdWarningGB*G ? "Elevated" : "Normal";
 }
-function braveRisk(size) {
+function braveRisk(size, settings = defaultThresholds) {
     const G = 1024**3;
-    return size == null ? "Unknown" : size >= 8*G ? "High" : size >= 4*G ? "Elevated" : "Normal";
+    return size == null ? "Unknown" : size >= settings.braveCriticalGB*G ? "High" : size >= settings.braveWarningGB*G ? "Elevated" : "Normal";
 }
 function trend(previous, next, elapsed) {
     if (!previous || elapsed<=0 || elapsed>60) return {growth:null, outRate:null};
@@ -108,6 +137,7 @@ function trend(previous, next, elapsed) {
 }
 
 module.exports = function startMemoryMonitor(hs, Image = typeof HSImage !== "undefined" ? HSImage : null, Color = typeof HSColor !== "undefined" ? HSColor : null) {
+const settings = loadThresholds(hs.fs);
 // macOS places newly created status items to the left of existing ones.
 const item = hs.menubar.create(false); // RAM: first created, rightmost of resource items.
 const diskItem = hs.menubar.create(false);
@@ -142,7 +172,7 @@ function statusIcon(name, tone) {
     return image;
 }
 function applyTone(target, name, risk) {
-    let tone = palette[risk] || null;
+    let tone = risk === "Normal" && target === braveItem ? "#929C91" : palette[risk] || null;
     if (appliedTones.has(target) && appliedTones.get(target) === tone) return;
     let icon = statusIcon(name, tone);
     if (tone && (!icon || !Color)) {
@@ -177,8 +207,8 @@ function renderTitle() {
     braveItem.title = error ? "—" : format(braveTotal);
     braveItem.setTooltip("Brave · "+(error?"sample stale":!current?"waiting for sample":braveTotal===null?"not running or not observed":"estimated total physical footprint · "+format(braveTotal)));
     const ramState = ramRisk(unavailable ? null : health);
-    const diskState = diskRisk(unavailable ? null : health.diskFree);
-    const braveState = braveRisk(error ? null : braveTotal);
+    const diskState = diskRisk(unavailable ? null : health.diskFree, settings);
+    const braveState = braveRisk(error ? null : braveTotal, settings);
     applyTone(item, "memorychip", ramState);
     applyTone(diskItem, "internaldrive", diskState);
     applyTone(braveItem, "shield.lefthalf.filled", braveState);
@@ -193,7 +223,7 @@ async function refreshHealth() {
         const parts = result.stdout.split(/---PRESSURE---|---SWAP---|---DISK---/);
         const next = memoryHealth(parts[0] || "", parts[1] || "", parts[2] || "", parts[3] || "");
         if (next.available === null) throw Error("vm_stat unavailable");
-        const now=Date.now(), risk=assessRisk(next), previousRisk=health?assessRisk(health):"Unknown";
+        const now=Date.now(), risk=assessRisk(next, settings), previousRisk=health?assessRisk(health, settings):"Unknown";
         rates=trend(health,next,(now-healthAt)/1000);
         health = next; healthAt=now; healthStale = false;
         if (risk==="High" && previousRisk!=="High" && now-lastAlert>=300000) {
@@ -239,7 +269,7 @@ function activate(pid) {
 function menu() {
     const rows = [];
     if (health) {
-        const risk=assessRisk(health);
+        const risk=assessRisk(health, settings);
         rows.push({title:"Risk  ·  "+risk+(healthStale?" (stale)":""), disabled:true, icon:symbol("shield"), ...(risk==="High"?{color:"#CF9694"}:risk==="Elevated"?{color:"#C7AE83"}:{})});
         rows.push({title:"Reclaimable RAM  ·  ≈ " + format(health.available), disabled:true, icon:symbol("memorychip")});
         rows.push({title:"SSD free  ·  "+format(health.diskFree),disabled:true,icon:symbol("internaldrive")});
@@ -288,3 +318,7 @@ module.exports.memoryHealth = memoryHealth;
 
 module.exports.assessRisk = assessRisk;
 module.exports.trend = trend;
+
+module.exports.loadThresholds = loadThresholds;
+module.exports.diskRisk = diskRisk;
+module.exports.braveRisk = braveRisk;

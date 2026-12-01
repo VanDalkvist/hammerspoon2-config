@@ -62,3 +62,13 @@ RAM is created first inside the resource group and memory-monitor loads first am
 План/решение: [x] развести состояние RAM (kernel pressure), SSD (<5 GiB High, <20 GiB Elevated) и Brave (>=8 GiB High, >=4 GiB Elevated — предварительные пороги для текущего 16 GiB Mac); [x] сохранить общий assessRisk для меню и уведомлений; [x] поднять символы на 1 pt внутри прежнего 16×16 canvas; [x] проверять переходы каждой метрики и stale Brave независимо. Кэш по symbol/tone сохраняется, применённый цвет хранится отдельно для каждого item. Новых таймеров и зависимостей нет.
 
 Синтетический RED/GREEN: исходная версия нарушает независимый цвет; обновлённый полный fixture проходит в JS isolate с адаптером assert, включая отдельные переходы RAM/SSD/Brave, geometry, stale/recovery, общий callback и lifecycle canvas. Node/macOS runtime NOT_RUN (локальный clone недоступен, DNS). Визуальный сдвиг и пороги Brave требуют проверки на устройстве. Источник API: https://www.hammerspoon.org/2/main/js/HSMenuBarItem.html ; https://www.hammerspoon.org/2/main/js/canvas-guide.html . База: 4694ed1768a3def9e725218f8ef2f1eb55ab85e5.
+
+## 2026-12-01 · Настраиваемые пороги (WIP)
+
+По указанию владельца: SSD yellow при 5–10 GiB включительно, red ниже 5; Brave green ниже 5, yellow от 5 до 10 (10 исключено), red от 10. RAM — системный pressure. Общая сводка использует тот же SSD warning; комбинированный высокий риск сохраняет свой отдельный порог и существующую задержку уведомлений. Normal Brave имеет приглушённый зелёный #929C91; неизвестный/устаревший — системный цвет. Считывание при Reload Config, без нового polling. Локальный файл `~/.config/Hammerspoon2/memory-monitor.local.json` вне Git; частичные overrides допустимы, некорректные настройки целиком заменяются встроенными с предупреждением без содержимого файла.
+
+```json
+{"ssdWarningGB":10,"ssdCriticalGB":5,"braveWarningGB":5,"braveCriticalGB":10,"combinedCriticalSSDGB":10}
+```
+
+Значения в GiB (как существующий UI GB). Пороги положительные и конечные; critical SSD < warning SSD, warning Brave < critical Brave, combined SSD >= critical SSD. Пример частичного override: `{"braveWarningGB":6}`. API hs.fs.read: https://www.hammerspoon.org/2/main/js/hs.fs.html. RED/GREEN в JS isolate с assert adapter: независимые цвета, точные границы SSD/Brave, общий риск, валидные/невалидные/частичные override. macOS NOT_RUN. Вертикальное выравнивание оставлено для отдельной итерации.
