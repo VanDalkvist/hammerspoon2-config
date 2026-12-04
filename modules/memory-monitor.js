@@ -202,6 +202,7 @@ item.setTooltip("Estimated reclaimable RAM");
 diskItem.setTooltip("Free SSD space");
 braveItem.setTooltip("Brave · estimated total physical footprint");
 let current = null;
+let nativeApps = new Map();
 let sampledAt = null;
 let busy = false;
 let error = null;
@@ -248,7 +249,8 @@ async function refresh() {
     if (busy) return;
     busy = true;
     try {
-        const apps = hs.application.runningApplications()
+        const observed = hs.application.runningApplications();
+        const apps = observed
             .filter(app => app.kind === "standard" || app.kind === "accessory")
             .map(app => ({pid:app.pid,name:app.name || "PID " + app.pid,bundlePath:app.bundlePath,bundleID:app.bundleID}));
         const [top, ps] = await Promise.all([
@@ -258,6 +260,7 @@ async function refresh() {
         const next = snapshot(top.stdout, ps.stdout, apps);
         if (!next.apps.length) throw new Error("No application groups in process snapshot");
         current = next;
+        nativeApps = new Map(observed.map(a=>[a.pid,a]));
         sampledAt = new Date();
         if (error || !hasSample) console.log("[Memory monitor] READY");
         hasSample = true;
@@ -276,6 +279,31 @@ function openActivityMonitor() {
 function activate(pid) {
     const app = hs.application.runningApplications().find(app => app.pid === pid);
     if (app) app.activate();
+}
+function eligibleApp(app){
+    return !!app&&app.kind==="standard"&&app.isRunning===true&&
+        Number.isInteger(app.pid)&&app.pid>1&&typeof app.bundleID==="string"&&app.bundleID.length>0&&
+        !/^(?:com\.apple\.|org\.hammerspoon\.|com\.hammerspoon\.)/i.test(app.bundleID)&&
+        typeof app.bundlePath==="string"&&/^\/Applications\/[^/]+\.app$/.test(app.bundlePath)&&
+        !/hammerspoon/i.test(app.bundlePath)&&typeof app.kill==="function";
+}
+function quitAction(group){
+    const target=nativeApps.get(group.pid);
+    if(!eligibleApp(target)||typeof hs.ui?.dialog!=="function"||typeof hs.ui?.alert!=="function")return undefined;
+    const identity={pid:target.pid,bundleID:target.bundleID,bundlePath:target.bundlePath};
+    const same=a=>eligibleApp(a)&&a.pid===identity.pid&&a.bundleID===identity.bundleID&&a.bundlePath===identity.bundlePath;
+    const valid=()=>!error&&same(target)&&hs.application.runningApplications().some(same);
+    const alert=message=>hs.ui.alert(message).duration(3).show();
+    return {label:"Quit "+group.name,run(){
+        if(!valid()){alert("Application is no longer available");return "Application changed";}
+        hs.ui.dialog("Quit "+group.name+"?").informativeText("The app may ask you to save changes. It will be asked to quit normally.")
+            .buttons(["Cancel","Quit"]).style("warning").onButton(index=>{
+                if(index!==1)return;
+                if(!valid()){alert("Application is no longer available");return;}
+                try{alert(target.kill()?"Quit requested":"Quit request refused");}catch(_){alert("Quit request failed");}
+            }).show();
+        return "Confirmation opened · reopen panel to retry";
+    }};
 }
 function panelModel(kind){
     const h=healthStale?null:health,apps=error?[]:(current?.apps||[]);
@@ -301,7 +329,7 @@ function panelModel(kind){
     const max=apps[0]?.size||0;
     return {title:"Memory",state:state(risk),height:510,
         summary:[{label:"Reclaimable",value:format(h?.available??null)},{label:"Pressure",value:h?.pressure||"—"},{label:"Swap used",value:format(h?.swap??null)}],
-        sections:[{title:"Top applications",note:error?"Process sample stale":!current?"Waiting for process sample":"Bars relative to largest reported footprint",rows:apps.slice(0,5).map(a=>({label:a.name,value:format(a.size),ratio:max>0?a.size/max:null,detail:a.count+" processes"}))},
+        sections:[{title:"Top applications",note:error?"Process sample stale":!current?"Waiting for process sample":"Bars relative to largest reported footprint",rows:apps.slice(0,5).map(a=>({label:a.name,value:format(a.size),ratio:max>0?a.size/max:null,detail:a.count+" processes",action:quitAction(a)}))},
             {title:"Memory pressure",rows:[{label:"Compressed RAM",value:format(h?.compressed??null)},{label:"Swap-out rate",value:!h||rates.outRate===null?"—":format(rates.outRate)+"/s"}]}],
         footer:(healthStale?"Health sample stale · ":!h?"Waiting for health sample · ":"")+footer};
 }

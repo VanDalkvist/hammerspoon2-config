@@ -7,7 +7,7 @@ const rect=panelFrame({x:-800,y:25,w:800,h:600},{x:-5},420);assert.equal(rect.x,
 let windows=[],webs=[],native=0;
 const makeItem=()=>({setClickCallback(fn){this.click=fn},popUpMenu(rows){native++;assert.equal(rows[0].title,"Native")}});
 const hs={mouse:{getCurrentScreen:()=>({frame:{x:0,y:25,w:1200,h:700}}),absolutePosition:()=>({x:1000,y:10})},ui:{
-    webview(){const w={loadHTML(s){this.html=s;return this},destroy(){this.destroyed=true}};webs.push(w);return w},
+    webview(){const w={onMessage(name,fn){this.handler=fn;this.handlerName=name;return this},loadHTML(s){this.html=s;return this},destroy(){this.destroyed=true}};webs.push(w);return w},
     window(frame){const w={frame,destroyed:false,show(){this.shown=true;return this},destroy(){this.destroyed=true;if(this.web)this.web.destroy()},webview(wv){this.web=wv;return this},onHide(fn){this.hide=fn;return this}};for(const key of ["titled","windowTitle","closable","miniaturizable","allowResize","level"])w[key]=()=>w;windows.push(w);return w}
 }};
 const p=createPanel(hs),a=makeItem(),b=makeItem(),menu=()=>[{title:"Native"}];let count=1;
@@ -16,4 +16,9 @@ a.click("left");assert.equal(windows.length,1);assert.equal(windows[0].shown,tru
 count=2;a.click("left");assert.ok(webs[1].html.includes(">2</div>"));b.click("left");assert.equal(windows[1].destroyed,true);assert.equal(windows[2].shown,true);b.click("right");assert.equal(windows[2].destroyed,true);assert.equal(native,1);
 a.click("left");windows[3].hide();assert.equal(windows[3].destroyed,true);
 const c=makeItem();assert.equal(p.bind(c,menu,()=>{throw Error("fixture")}),true);c.click("left");assert.equal(native,2);assert.equal(createPanel({}).bind(c,menu,()=>sample),false);
+let dispatched=0;const d=makeItem();p.bind(d,menu,()=>({...sample,sections:[{title:"Apps",rows:[{label:"Fixture",value:"1 MB",action:{label:"Quit fixture",run(){dispatched++;return "Confirm"}}}]}]}));d.click("left");
+const actionWeb=webs.at(-1);assert.ok(actionWeb.html.includes('data-action="a0"'));assert.ok(actionWeb.html.includes("nonce-panel-actions"));assert.equal(actionWeb.handler("42"),"Action unavailable");assert.equal(dispatched,0);
+assert.equal(actionWeb.handler("a0"),"Confirm");assert.equal(dispatched,1);assert.equal(actionWeb.handler("a0"),"Action unavailable");
+d.click("left");assert.equal(actionWeb.handler("a0"),"Action unavailable");
+d.click("left");const expired=webs.at(-1);d.click("left");assert.equal(expired.handler("a0"),"Action unavailable");assert.equal(dispatched,1);
 console.log("Menu panels checks PASS");
