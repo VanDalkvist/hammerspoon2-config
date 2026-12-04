@@ -1,0 +1,3 @@
+# Cycle 14 — PM2 menu readability
+
+Device screenshot confirms previous service list and compact ratio. Finding: informational rows disabled and grey. Bounded native fix removes disabled flags from informational rows, no action callbacks, no color overrides. [Plan](../superpowers/plans/2026-12-05-pm2-menu-readability.md). RED/GREEN PASS with loading, live, stale, empty and transport regression. Device rendering, independent S9 reviewers, local gitleaks NOT_RUN. Lesson: NSMenu with autoenablesItems=false permits enabled informational rows with no action; avoid disabled styling for primary information. WIP pending visual device acceptance.

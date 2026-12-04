@@ -8,15 +8,16 @@ const hs={menubar:{create:()=>item},timer:{doAfter:(n,fn)=>{assert.equal(n,8);ti
 }}};
 const answer=(job,data)=>{job.stream("stdout",JSON.stringify(data));job.finish(0)};
 const Image={fromSymbol:name=>({name})};
-start(hs,Image);assert.equal(commands.length,1);assert.equal(item.title,"—");assert.equal(item.icon.name,"questionmark.circle");
-answer(jobs[0],rows);assert.equal(item.title,"3/3");assert.equal(item.icon.name,"server.rack");assert.equal(item.icon.template,true);assert.equal(item.titleColor,null);
+function readableRows(){for(const r of item.rows.filter(r=>r.title!=="-"&&r.title!=="Refresh services")){assert.ok(r.disabled!==true);assert.equal(r.fn,undefined);assert.equal(r.menu,undefined);}}
+start(hs,Image);assert.equal(commands.length,1);assert.equal(item.title,"—");assert.equal(item.icon.name,"questionmark.circle");readableRows();assert.equal(item.rows.at(-1).disabled,true);
+answer(jobs[0],rows);assert.equal(item.title,"3/3");assert.equal(item.icon.name,"server.rack");assert.equal(item.icon.template,true);assert.equal(item.titleColor,null);readableRows();assert.equal(item.rows.at(-1).disabled,false);
 for(const row of rows)assert.ok(item.rows.some(r=>r.title.includes(row.name)&&r.title.includes("1 MB")&&r.title.includes("0%")&&r.title.includes("↻ 1")&&!r.menu));
 assert.ok(commands[0].includes("getMonitorData"));assert.ok(!commands[0].includes("pm2 jlist"));
 ticks[0]();ticks[0]();assert.equal(jobs.length,2);
 answer(jobs[1],[rows[0],{...rows[1],pm2_env:{status:"stopped"}},rows[2]]);assert.equal(item.title,"2/3");assert.equal(item.icon.name,"exclamationmark.triangle");assert.ok(item.rows[1].title.startsWith("! stopped  telegram-mcp"));
-ticks[0]();timeouts[2]();assert.equal(item.title,"—");assert.equal(jobs[2].killed,true);assert.ok(item.rows.some(r=>r.title.includes("stale")));
+ticks[0]();timeouts[2]();assert.equal(item.title,"—");assert.equal(jobs[2].killed,true);assert.ok(item.rows.some(r=>r.title.includes("stale")));readableRows();
 answer(jobs[2],rows);assert.equal(item.title,"—");
-ticks[0]();answer(jobs[3],[]);assert.equal(item.title,"0/0");assert.equal(item.icon.name,"minus.circle");assert.ok(item.rows.some(r=>r.title==="No registered services"));
+ticks[0]();answer(jobs[3],[]);assert.equal(item.title,"0/0");assert.equal(item.icon.name,"minus.circle");assert.ok(item.rows.some(r=>r.title==="No registered services"));readableRows();
 ticks[0]();jobs[4].finish(45);assert.equal(item.title,"—");assert.equal(item.icon.name,"questionmark.circle");
 const fallback={...hs,menubar:{create:()=>item}};start(fallback,{fromSymbol:()=>null});answer(jobs[5],rows);assert.equal(item.title,"PM2 3/3");assert.equal(item.icon,null);
 function helper({version="7.0.4",socket=true,error=false,uid=501,hook=false}={}){

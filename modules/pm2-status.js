@@ -78,16 +78,16 @@ module.exports=function startPM2(hs, Image=typeof HSImage!=="undefined"?HSImage:
         item.title=(image?"":"PM2 ")+(fresh?online+"/"+total:"—");
         item.titleColor=null;
         item.setTooltip("PM2 · "+status);
-        const rows=[{title:fresh?"PM2  ·  "+online+"/"+total+" online":"PM2  ·  "+status,disabled:true}];
+        const rows=[{title:fresh?"PM2  ·  "+online+"/"+total+" online":"PM2  ·  "+status}];
         if(processes!==null){
-            if(!fresh)rows.push({title:"Last successful snapshot · stale",disabled:true});
-            if(processes.length===0)rows.push({title:"No registered services",disabled:true});
+            if(!fresh)rows.push({title:"Last successful snapshot · stale"});
+            if(processes.length===0)rows.push({title:"No registered services"});
             const ordered=[...processes].sort((a,b)=>Number(a.status==="online")-Number(b.status==="online")||a.name.localeCompare(b.name));
             for(const p of ordered){
                 const cpu=p.cpu===null?"—":p.cpu+"%";
                 const ram=p.memory===null?"—":Math.round(p.memory/1048576)+" MB";
                 const state=p.status==="online"?"✓":"! "+p.status;
-                rows.push({title:state+"  "+p.name+"  ·  "+ram+"  ·  "+cpu+"  ·  ↻ "+(p.restarts??"—"),disabled:true});
+                rows.push({title:state+"  "+p.name+"  ·  "+ram+"  ·  "+cpu+"  ·  ↻ "+(p.restarts??"—")});
             }
         }
         rows.push({title:"-"},{title:"Refresh services",disabled:!!active,fn:refresh});
