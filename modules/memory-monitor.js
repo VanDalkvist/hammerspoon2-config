@@ -280,21 +280,38 @@ function activate(pid) {
     const app = hs.application.runningApplications().find(app => app.pid === pid);
     if (app) app.activate();
 }
-function eligibleApp(app){
-    return !!app&&app.kind==="standard"&&app.isRunning===true&&
-        Number.isInteger(app.pid)&&app.pid>1&&typeof app.bundleID==="string"&&app.bundleID.length>0&&
-        !/^(?:com\.apple\.|org\.hammerspoon\.|com\.hammerspoon\.)/i.test(app.bundleID)&&
-        typeof app.bundlePath==="string"&&/^\/Applications\/[^/]+\.app$/.test(app.bundlePath)&&
-        !/hammerspoon/i.test(app.bundlePath)&&typeof app.kill==="function";
+function appPathAllowed(path){
+    if(typeof path!=="string")return false;
+    const clean=path.replace(/\/+$/,"");
+    const home=hs.fs?.homeDirectory?.();
+    const roots=["/Applications/",...(typeof home==="string"?[home+"/Applications/"]:[])];
+    const root=roots.find(r=>clean.startsWith(r));
+    if(!root)return false;
+    const parts=clean.slice(root.length).split("/");
+    return parts.length>0&&parts.every(p=>p&&p!=="."&&p!=="..")&&
+        /\.app$/i.test(parts.at(-1))&&parts.slice(0,-1).every(p=>!/\.app$/i.test(p));
 }
+function appUnavailable(app){
+    if(!app)return "App identity unavailable";
+    if(app.kind!=="standard")return "Background or accessory app";
+    if(app.isRunning!==true)return "Running state unavailable";
+    if(!Number.isInteger(app.pid)||app.pid<=1||typeof app.bundleID!=="string"||!app.bundleID)return "App identity unavailable";
+    if(/^(?:com\.apple\.|org\.hammerspoon\.|com\.hammerspoon\.)/i.test(app.bundleID)||/hammerspoon/i.test(app.bundlePath||""))return "Protected app";
+    if(!appPathAllowed(app.bundlePath))return "Outside Applications folder";
+    if(typeof app.kill!=="function")return "Quit API unavailable";
+    return null;
+}
+function eligibleApp(app){return appUnavailable(app)===null;}
 function quitAction(group){
-    const target=nativeApps.get(group.pid);
-    if(!eligibleApp(target)||typeof hs.ui?.dialog!=="function"||typeof hs.ui?.alert!=="function")return undefined;
+    const label="Quit "+group.name,target=nativeApps.get(group.pid);
+    const reason=appUnavailable(target);
+    if(reason)return {label,reason};
+    if(typeof hs.ui?.dialog!=="function"||typeof hs.ui?.alert!=="function")return {label,reason:"Native confirmation unavailable"};
     const identity={pid:target.pid,bundleID:target.bundleID,bundlePath:target.bundlePath};
     const same=a=>eligibleApp(a)&&a.pid===identity.pid&&a.bundleID===identity.bundleID&&a.bundlePath===identity.bundlePath;
     const valid=()=>!error&&same(target)&&hs.application.runningApplications().some(same);
     const alert=message=>hs.ui.alert(message).duration(3).show();
-    return {label:"Quit "+group.name,run(){
+    return {label,run(){
         if(!valid()){alert("Application is no longer available");return "Application changed";}
         hs.ui.dialog("Quit "+group.name+"?").informativeText("The app may ask you to save changes. It will be asked to quit normally.")
             .buttons(["Cancel","Quit"]).style("warning").onButton(index=>{
@@ -329,7 +346,7 @@ function panelModel(kind){
     const max=apps[0]?.size||0;
     return {title:"Memory",state:state(risk),height:510,
         summary:[{label:"Reclaimable",value:format(h?.available??null)},{label:"Pressure",value:h?.pressure||"—"},{label:"Swap used",value:format(h?.swap??null)}],
-        sections:[{title:"Top applications",note:error?"Process sample stale":!current?"Waiting for process sample":"Bars relative to largest reported footprint",rows:apps.slice(0,5).map(a=>({label:a.name,value:format(a.size),ratio:max>0?a.size/max:null,detail:a.count+" processes",action:quitAction(a)}))},
+        sections:[{title:"Top applications",note:error?"Process sample stale":!current?"Waiting for process sample":"Bars relative to largest reported footprint · × to quit",rows:apps.slice(0,5).map(a=>({label:a.name,value:format(a.size),ratio:max>0?a.size/max:null,detail:a.count+" processes",action:quitAction(a)}))},
             {title:"Memory pressure",rows:[{label:"Compressed RAM",value:format(h?.compressed??null)},{label:"Swap-out rate",value:!h||rates.outRate===null?"—":format(rates.outRate)+"/s"}]}],
         footer:(healthStale?"Health sample stale · ":!h?"Waiting for health sample · ":"")+footer};
 }
@@ -357,6 +374,10 @@ function menu() {
         const appRow = app => ({title:app.name + "  ·  " + format(app.size),tooltip:app.count + " processes", ...(app.bundleID && Image ? {icon:Image.fromAppBundle(app.bundleID)} : {}),fn:() => activate(app.pid)});
         rows.push(...current.apps.slice(0,10).map(appRow));
         if(current.apps.length>10) rows.push({title:"Other applications ("+(current.apps.length-10)+")",menu:current.apps.slice(10).map(appRow)});
+        if(!error){
+            const quitRows=current.apps.map(a=>quitAction(a)).filter(a=>typeof a.run==="function").map(a=>({title:a.label,fn:()=>a.run()}));
+            if(quitRows.length)rows.push({title:"Quit applications…",menu:quitRows});
+        }
         if (current.other.length) {
             rows.push({title:"-"});
             rows.push({title:"Background processes",menu:current.other.slice(0,15).map(p => ({title:p.name + "  ·  " + format(p.size)}))});

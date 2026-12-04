@@ -21,4 +21,8 @@ const actionWeb=webs.at(-1);assert.ok(actionWeb.html.includes('data-action="a0"'
 assert.equal(actionWeb.handler("a0"),"Confirm");assert.equal(dispatched,1);assert.equal(actionWeb.handler("a0"),"Action unavailable");
 d.click("left");assert.equal(actionWeb.handler("a0"),"Action unavailable");
 d.click("left");const expired=webs.at(-1);d.click("left");assert.equal(expired.handler("a0"),"Action unavailable");assert.equal(dispatched,1);
+const blocked=makeItem();p.bind(blocked,menu,()=>({...sample,sections:[{title:"Apps",rows:[{label:"Protected",value:"1 MB",action:{label:"Quit Protected",reason:"Protected app"}}]}]}));blocked.click("left");
+assert.ok(webs.at(-1).html.includes('disabled aria-disabled="true"'));assert.ok(webs.at(-1).html.includes("Protected app"));blocked.click("left");
+const original=hs.ui.webview;hs.ui.webview=()=>{const w=original();delete w.onMessage;return w};d.click("left");
+assert.ok(webs.at(-1).html.includes('disabled aria-disabled="true"'));assert.ok(webs.at(-1).html.includes("WebView actions unavailable"));assert.ok(!webs.at(-1).html.includes('data-action="a0"'));d.click("left");
 console.log("Menu panels checks PASS");
