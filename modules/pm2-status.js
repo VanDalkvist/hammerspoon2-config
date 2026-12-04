@@ -57,9 +57,10 @@ function queryPM2(proc,load,delay){
 const shellQuote=s=>"'"+s.replace(/'/g,"'\\''")+"'";
 const command='export PATH="$HOME/.local/bin:$HOME/.bun/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:$PATH"; exec node -e '+shellQuote("("+queryPM2.toString()+")(process,require,setTimeout)");
 
-module.exports=function startPM2(hs, Image=typeof HSImage!=="undefined"?HSImage:null){
+module.exports=function startPM2(hs, Image=typeof HSImage!=="undefined"?HSImage:null, panel=null){
     const item=hs.menubar.create(false);
-    let status="Loading",active=null,processes=null,fresh=false;
+    let status="Loading",active=null,processes=null,fresh=false,sampledAt=null,nativeRows=[];
+    let panelBound=false;
     const icons=new Map();
     let appliedIcon;
     function symbol(name){
@@ -91,7 +92,22 @@ module.exports=function startPM2(hs, Image=typeof HSImage!=="undefined"?HSImage:
             }
         }
         rows.push({title:"-"},{title:"Refresh services",disabled:!!active,fn:refresh});
-        item.setMenu(rows);
+        nativeRows=rows;
+        if(!panelBound)item.setMenu(rows);
+    }
+    function panelModel(){
+        const data=processes||[],known=processes!==null;
+        const online=data.filter(p=>p.status==="online").length;
+        const sum=key=>known&&data.every(p=>Number.isFinite(p[key]))?data.reduce((n,p)=>n+p[key],0):null;
+        const ram=sum("memory"),cpu=sum("cpu");
+        const sorted=[...data].sort((a,b)=>Number(a.status==="online")-Number(b.status==="online")||(b.memory??-1)-(a.memory??-1)||a.name.localeCompare(b.name));
+        const max=Math.max(0,...data.map(p=>p.memory??0));
+        const state=!fresh?{label:known?"Stale":"Unavailable",tone:"unknown"}:data.length===0?{label:"Empty",tone:"unknown"}:online===data.length?{label:"Online",tone:"normal"}:{label:"Attention",tone:"warning"};
+        return {title:"Services",state,height:Math.min(540,260+Math.min(data.length,8)*45),
+            summary:[{label:"Online",value:known?online+"/"+data.length:"—"},{label:"Total RAM",value:ram===null?"—":Math.round(ram/1048576)+" MB"},{label:"Total CPU",value:cpu===null?"—":cpu.toFixed(1)+"%"}],
+            sections:[{title:"PM2 processes",note:known?(data.length>8?"Top 8; full list in right-click menu · ":"")+"Bars relative to largest reported footprint":"No snapshot available",
+                rows:sorted.slice(0,8).map(p=>({label:p.name,value:p.memory===null?"—":Math.round(p.memory/1048576)+" MB",ratio:max>0&&p.memory!==null?p.memory/max:null,tone:!fresh?"unknown":p.status==="online"?"normal":"warning",detail:p.status+" · CPU "+(p.cpu===null?"—":p.cpu+"%")+" · Restarts "+(p.restarts??"—")}))}],
+            footer:(sampledAt?"Sample "+sampledAt.toLocaleTimeString():"No successful sample")+" · snapshot at open · right-click for menu"};
     }
     function refresh(){
         if(active)return;
@@ -103,7 +119,7 @@ module.exports=function startPM2(hs, Image=typeof HSImage!=="undefined"?HSImage:
             try{
                 if(overflow)throw Error("Too much output");
                 if(code===0){
-                    processes=summarizePM2(output);fresh=true;
+                    processes=summarizePM2(output);fresh=true;sampledAt=new Date();
                     status="PM2 services · "+processes.filter(p=>p.status==="online").length+"/"+processes.length+" online";
                 }else{
                     fresh=false;
@@ -122,6 +138,7 @@ module.exports=function startPM2(hs, Image=typeof HSImage!=="undefined"?HSImage:
             task.start();task.closeInput();render();
         }catch(_){finish(43);}
     }
+    panelBound=panel?.bind?.(item,()=>nativeRows,panelModel)===true;
     render();refresh();hs.timer.doEvery(30,refresh);
     console.log("[PM2] READY");
 };

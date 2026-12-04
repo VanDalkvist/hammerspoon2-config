@@ -10,6 +10,10 @@ Modular JavaScript macOS automation.
 
 - RAM monitor: menu bar shows estimated reclaimable RAM, free SSD and Brave's grouped footprint; health every 5 seconds, app footprints every 30 seconds. Heuristic risk uses kernel memory pressure and disk headroom; high-risk notification on entry, manual Force Quit shortcut, swap rates. Disable via `~/.config/Hammerspoon2/memory-monitor.disabled`.
 
+## Menu panels
+
+Left-click PM2, RAM, SSD or Brave for a compact local graphical snapshot. Click the same item again or close the native title bar to release the window. Right-click preserves the original native menu and actions. One lazy WebView across all panels; no remote content, JavaScript bridge, background web views or additional sampling. Theme follows WebKit system appearance. Snapshot refreshed on reopen; unavailable UI or insufficient screen space uses the native menu. Clipboard picker and shortcuts are unchanged. Requires the Hammerspoon 2 beta.4 WebView API on macOS 26+; device acceptance pending.
+
 ## Install
 
 Install Hammerspoon 2: `brew install --cask hammerspoon/tap/hammerspoon2`.
@@ -35,7 +39,7 @@ Run `./scripts/mac-audit.sh` from the checkout. It creates a private `mac-audit.
 
 ## Verify
 
-Run `node tests/hot-reload.test.js && node tests/desktop-logic.test.js && node tests/pm2-status.test.js && node tests/clipboard-images.test.js && node tests/memory-monitor.test.js && node tests/mac-services.test.js` (synthetic checks; Node is only needed for testing). Reload Config and verify screenshot paste. For live checkout, touch `modules/screenshots.js` and confirm the hot reload log. The installer prints a backup directory containing prior files.
+Run `node tests/hot-reload.test.js && node tests/desktop-logic.test.js && node tests/menu-ui.test.js && node tests/pm2-status.test.js && node tests/clipboard-images.test.js && node tests/memory-monitor.test.js && node tests/mac-services.test.js` (synthetic checks; Node is only needed for testing). Reload Config and verify screenshot paste. For live checkout, touch `modules/screenshots.js` and confirm the hot reload log. The installer prints a backup directory containing prior files.
 
 ## Module development
 

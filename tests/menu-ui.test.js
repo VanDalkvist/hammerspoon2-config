@@ -1,0 +1,19 @@
+const assert=require("node:assert/strict");
+const {renderPanel,panelFrame,createPanel}=require("../modules/menu-ui.js");
+const sample={title:"<script>alert(1)</script>",state:{label:"Online",tone:"normal"},summary:[{label:"RAM",value:"36 MB"}],sections:[{title:"Services",rows:[{label:"A & B",value:"1 MB",ratio:2,tone:"critical",detail:"0%"}]}]};
+const html=renderPanel(sample);
+assert.ok(html.includes("&lt;script&gt;")&&!html.includes("<script>"));assert.ok(html.includes("A &amp; B"));assert.ok(html.includes("width:100%"));assert.ok(html.includes("prefers-color-scheme:dark"));assert.ok(html.includes("default-src 'none'"));assert.ok(html.includes("36 MB"));
+const rect=panelFrame({x:-800,y:25,w:800,h:600},{x:-5},420);assert.equal(rect.x,-378);assert.equal(rect.y,33);assert.equal(rect.h,420);assert.equal(panelFrame({x:0,y:0,w:200,h:200},{x:1},400),null);
+let windows=[],webs=[],native=0;
+const makeItem=()=>({setClickCallback(fn){this.click=fn},popUpMenu(rows){native++;assert.equal(rows[0].title,"Native")}});
+const hs={mouse:{getCurrentScreen:()=>({frame:{x:0,y:25,w:1200,h:700}}),absolutePosition:()=>({x:1000,y:10})},ui:{
+    webview(){const w={loadHTML(s){this.html=s;return this},destroy(){this.destroyed=true}};webs.push(w);return w},
+    window(frame){const w={frame,destroyed:false,show(){this.shown=true;return this},destroy(){this.destroyed=true;if(this.web)this.web.destroy()},webview(wv){this.web=wv;return this},onHide(fn){this.hide=fn;return this}};for(const key of ["titled","windowTitle","closable","miniaturizable","allowResize","level"])w[key]=()=>w;windows.push(w);return w}
+}};
+const p=createPanel(hs),a=makeItem(),b=makeItem(),menu=()=>[{title:"Native"}];let count=1;
+assert.equal(p.bind(a,menu,()=>({...sample,summary:[{label:"Count",value:String(count)}]})),true);assert.equal(p.bind(b,menu,()=>sample),true);assert.equal(windows.length,0);
+a.click("left");assert.equal(windows.length,1);assert.equal(windows[0].shown,true);assert.ok(webs[0].html.includes(">1</div>"));a.click("left");assert.equal(windows[0].destroyed,true);assert.equal(webs[0].destroyed,true);
+count=2;a.click("left");assert.ok(webs[1].html.includes(">2</div>"));b.click("left");assert.equal(windows[1].destroyed,true);assert.equal(windows[2].shown,true);b.click("right");assert.equal(windows[2].destroyed,true);assert.equal(native,1);
+a.click("left");windows[3].hide();assert.equal(windows[3].destroyed,true);
+const c=makeItem();assert.equal(p.bind(c,menu,()=>{throw Error("fixture")}),true);c.click("left");assert.equal(native,2);assert.equal(createPanel({}).bind(c,menu,()=>sample),false);
+console.log("Menu panels checks PASS");

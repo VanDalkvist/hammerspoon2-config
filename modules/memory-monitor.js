@@ -136,7 +136,7 @@ function trend(previous, next, elapsed) {
         outRate:previous.swapoutBytes!==null&&next.swapoutBytes!==null&&next.swapoutBytes>=previous.swapoutBytes?(next.swapoutBytes-previous.swapoutBytes)/elapsed:null};
 }
 
-module.exports = function startMemoryMonitor(hs, Image = typeof HSImage !== "undefined" ? HSImage : null) {
+module.exports = function startMemoryMonitor(hs, Image = typeof HSImage !== "undefined" ? HSImage : null, panel=null) {
 const settings = loadThresholds(hs.fs);
 // macOS places newly created status items to the left of existing ones.
 const item = hs.menubar.create(false); // RAM: first created, rightmost of resource items.
@@ -277,47 +277,75 @@ function activate(pid) {
     const app = hs.application.runningApplications().find(app => app.pid === pid);
     if (app) app.activate();
 }
+function panelModel(kind){
+    const h=healthStale?null:health,apps=error?[]:(current?.apps||[]);
+    const G=1024**3;
+    const brave=apps.filter(app=>/^com\.brave\.Browser(?:\.(?:beta|nightly|dev))?$/i.test(app.bundleID||""));
+    const braveTotal=brave.length?brave.reduce((n,a)=>n+a.size,0):null;
+    const state=risk=>({label:risk,tone:({Normal:"normal",Elevated:"warning",High:"critical",Unknown:"unknown"})[risk]||"unknown"});
+    const footer="Snapshot at open · right-click for actions";
+    const risk=kind==="ssd"?diskRisk(h?.diskFree,settings):kind==="brave"?braveRisk(braveTotal,settings):ramRisk(h);
+    if(kind==="ssd"){
+        const free=h?.diskFree??null;
+        return {title:"SSD headroom",state:state(risk),height:310,
+            summary:[{label:"Free space",value:format(free)},{label:"Warning at",value:settings.ssdWarningGB+" GB"}],
+            sections:[{title:"Free-space reserve",note:"Full bar = warning threshold ("+settings.ssdWarningGB+" GB)",rows:[{label:"Available",value:format(free),ratio:free===null?null:free/(settings.ssdWarningGB*G),tone:state(risk).tone,detail:"Critical below "+settings.ssdCriticalGB+" GB"}]}],
+            footer:(healthStale?"Health sample stale · ":!h?"Waiting for health sample · ":"")+footer};
+    }
+    if(kind==="brave"){
+        return {title:"Brave footprint",state:state(risk),height:330,
+            summary:[{label:"Grouped RAM",value:format(braveTotal)},{label:"Processes",value:brave.length?brave.reduce((n,a)=>n+a.count,0):"—"}],
+            sections:[{title:"Browser memory",note:"Full bar = critical threshold ("+settings.braveCriticalGB+" GB)",rows:[{label:"Physical footprint",value:format(braveTotal),ratio:braveTotal===null?null:braveTotal/(settings.braveCriticalGB*G),tone:state(risk).tone,detail:"Warning from "+settings.braveWarningGB+" GB"}]}],
+            footer:(error?"Process sample stale · ":!current?"Waiting for process sample · ":braveTotal===null?"Browser not observed · ":"")+footer};
+    }
+    const max=apps[0]?.size||0;
+    return {title:"Memory",state:state(risk),height:510,
+        summary:[{label:"Reclaimable",value:format(h?.available??null)},{label:"Pressure",value:h?.pressure||"—"},{label:"Swap used",value:format(h?.swap??null)}],
+        sections:[{title:"Top applications",note:error?"Process sample stale":!current?"Waiting for process sample":"Bars relative to largest reported footprint",rows:apps.slice(0,5).map(a=>({label:a.name,value:format(a.size),ratio:max>0?a.size/max:null,detail:a.count+" processes"}))},
+            {title:"Memory pressure",rows:[{label:"Compressed RAM",value:format(h?.compressed??null)},{label:"Swap-out rate",value:!h||rates.outRate===null?"—":format(rates.outRate)+"/s"}]}],
+        footer:(healthStale?"Health sample stale · ":!h?"Waiting for health sample · ":"")+footer};
+}
 function menu() {
     const rows = [];
     if (health) {
         const risk=assessRisk(health, settings);
-        rows.push({title:"Risk  ·  "+risk+(healthStale?" (stale)":""), disabled:true, icon:symbol("shield")});
-        rows.push({title:"Reclaimable RAM  ·  ≈ " + format(health.available), disabled:true, icon:symbol("memorychip")});
-        rows.push({title:"SSD free  ·  "+format(health.diskFree),disabled:true,icon:symbol("internaldrive")});
-        rows.push({title:"Memory pressure  ·  " + health.pressure, disabled:true, icon:symbol("waveform.path.ecg")});
-        rows.push({title:"Swap used  ·  " + format(health.swap), disabled:true});
-        rows.push({title:"Swap allocated free  ·  "+format(health.swapFree),disabled:true});
-        rows.push({title:"Swap growth  ·  "+(rates.growth===null?"—":(rates.growth<0?"−":"+")+format(Math.abs(rates.growth))+"/min"),disabled:true});
-        rows.push({title:"Swap-out rate  ·  "+(rates.outRate===null?"—":format(rates.outRate)+"/s"),disabled:true});
-        rows.push({title:"Compressed RAM  ·  "+format(health.compressed),disabled:true});
+        rows.push({title:"Risk  ·  "+risk+(healthStale?" (stale)":""), icon:symbol("shield")});
+        rows.push({title:"Reclaimable RAM  ·  ≈ " + format(health.available), icon:symbol("memorychip")});
+        rows.push({title:"SSD free  ·  "+format(health.diskFree),icon:symbol("internaldrive")});
+        rows.push({title:"Memory pressure  ·  " + health.pressure, icon:symbol("waveform.path.ecg")});
+        rows.push({title:"Swap used  ·  " + format(health.swap)});
+        rows.push({title:"Swap allocated free  ·  "+format(health.swapFree)});
+        rows.push({title:"Swap growth  ·  "+(rates.growth===null?"—":(rates.growth<0?"−":"+")+format(Math.abs(rates.growth))+"/min")});
+        rows.push({title:"Swap-out rate  ·  "+(rates.outRate===null?"—":format(rates.outRate)+"/s")});
+        rows.push({title:"Compressed RAM  ·  "+format(health.compressed)});
         rows.push({title:"-"});
-    } else rows.push({title:"Memory health unavailable", disabled:true});
+    } else rows.push({title:"Memory health unavailable"});
     if (current) {
-        rows.push({title:"Physical memory used: " + format(current.used),disabled:true});
+        rows.push({title:"Physical memory used: " + format(current.used)});
 
-        rows.push({title:"Updated " + sampledAt.toLocaleTimeString() + (error ? " · stale" : ""),disabled:true});
+        rows.push({title:"Updated " + sampledAt.toLocaleTimeString() + (error ? " · stale" : "")});
         rows.push({title:"-"});
-        rows.push({title:"Applications · by memory",disabled:true});
+        rows.push({title:"Applications · by memory"});
         const appRow = app => ({title:app.name + "  ·  " + format(app.size),tooltip:app.count + " processes", ...(app.bundleID && Image ? {icon:Image.fromAppBundle(app.bundleID)} : {}),fn:() => activate(app.pid)});
         rows.push(...current.apps.slice(0,10).map(appRow));
         if(current.apps.length>10) rows.push({title:"Other applications ("+(current.apps.length-10)+")",menu:current.apps.slice(10).map(appRow)});
         if (current.other.length) {
             rows.push({title:"-"});
-            rows.push({title:"Background processes",menu:current.other.slice(0,15).map(p => ({title:p.name + "  ·  " + format(p.size),disabled:true}))});
+            rows.push({title:"Background processes",menu:current.other.slice(0,15).map(p => ({title:p.name + "  ·  " + format(p.size)}))});
         }
     } else {
-        rows.push({title:"No memory sample yet",disabled:true});
+        rows.push({title:"No memory sample yet"});
     }
-    if (error) rows.push({title:"Last refresh failed: " + error,disabled:true});
+    if (error) rows.push({title:"Last refresh failed: " + error});
     rows.push({title:"-"});
     rows.push({title:busy ? "Refreshing…" : "Refresh now",disabled:busy || healthBusy,fn:()=>{refreshHealth();refresh();}});
     rows.push({title:"Force Quit Applications…", icon:symbol("xmark.circle"), fn:()=>hs.timer.doAfter(0.2,()=>hs.eventtap.keyStroke(["alt","cmd"],"escape"))});
     rows.push({title:"Open Activity Monitor",fn:openActivityMonitor});
     return rows;
 }
-item.setMenu(menu);
-diskItem.setMenu(menu);
-braveItem.setMenu(menu);
+for(const [target,kind] of [[item,"ram"],[diskItem,"ssd"],[braveItem,"brave"]]){
+    if(panel?.bind?.(target,menu,()=>panelModel(kind))!==true)target.setMenu(menu);
+}
 hs.timer.doEvery(30, refresh);
 hs.timer.doEvery(5, refreshHealth);
 refreshHealth();
