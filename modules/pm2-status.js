@@ -1,56 +1,110 @@
 const {summarizePM2}=require("./desktop-logic.js");
 
-// Periodic observation is OS-only. Native PM2 queries are explicit user actions.
-const probe='home="${PM2_HOME:-$HOME/.pm2}"; [ -S "$home/rpc.sock" ] && [ -r "$home/pm2.pid" ] || exit 42; pid=$(/bin/cat "$home/pm2.pid"); case "$pid" in ""|*[!0-9]*) exit 43;; esac; [ "$pid" -gt 0 ] 2>/dev/null || exit 43; uid=$(/usr/bin/id -u); identity=$(/bin/ps -p "$pid" -o uid= -o command=) || exit 43; printf "%s\\n" "$identity" | /usr/bin/awk -v u="$uid" \'$1 == u && $2 == "PM2" && /God Daemon/ {ok=1} END {exit !ok}\' || exit 43; /bin/ps -ax -o ppid=,uid= | /usr/bin/awk -v p="$pid" -v u="$uid" \'$1 == p && $2 == u {n++} END {print n+0}\'';
-const detail=probe.split("; /bin/ps -ax")[0]+'; export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:$PATH"; command -v pm2 >/dev/null 2>&1 || exit 41; exec pm2 jlist';
+// Executed in a short-lived Node process, using the installed PM2 transport only.
+// Never import PM2's CLI, Client constructor or daemon startup path.
+function queryPM2(proc,load,delay){
+    let settled=false;
+    const finish=(code,rows)=>{
+        if(settled)return;settled=true;
+        if(code!==0){proc.exit(code);return;}
+        proc.stdout.write(JSON.stringify(rows),()=>proc.exit(0));
+    };
+    delay(()=>finish(44),5000);
+    try{
+        const fs=load("node:fs"),os=load("node:os"),path=load("node:path"),cp=load("node:child_process");
+        const read=(bin,args)=>cp.execFileSync(bin,args,{encoding:"utf8",timeout:1500,maxBuffer:262144}).trim();
+        const home=os.homedir(),user=os.userInfo().username;
+        let pmhome=proc.env.PM2_HOME||path.join(home,".pm2"),bin=null;
+        const plist=path.join(home,"Library/LaunchAgents","pm2."+user+".plist");
+        if(fs.existsSync(plist)){
+            const p=JSON.parse(read("/usr/bin/plutil",["-convert","json","-o","-",plist]));
+            const a=p.ProgramArguments, h=p.EnvironmentVariables?.PM2_HOME;
+            const m=Array.isArray(a)&&a.length===3&&a[0]==="/bin/sh"&&a[1]==="-c"&&/^(?:"(\/[^"\r\n]+)"|'(\/[^'\r\n]+)'|(\/[A-Za-z0-9_./@+-]+))\s+resurrect\s*$/.exec(a[2]);
+            if(!["com.PM2","pm2."+user].includes(p.Label)||!m||typeof h!=="string"||!path.isAbsolute(h)||(proc.env.PM2_HOME&&proc.env.PM2_HOME!==h))return finish(43);
+            bin=m[1]||m[2]||m[3];pmhome=h;
+            if(path.basename(bin)!=="pm2")return finish(43);
+        }else bin=read("/usr/bin/which",["pm2"]);
+        const socket=path.join(pmhome,"rpc.sock"),pidfile=path.join(pmhome,"pm2.pid");
+        if(!fs.existsSync(socket)||!fs.existsSync(pidfile)||!fs.statSync(socket).isSocket())return finish(42);
+        const pid=fs.readFileSync(pidfile,"utf8").trim();
+        if(!/^[1-9]\d*$/.test(pid)||!Number.isSafeInteger(Number(pid)))return finish(43);
+        const identity=read("/bin/ps",["-p",pid,"-o","uid=","-o","command="]);
+        const match=/^(\d+)\s+PM2\b.*God Daemon\b/.exec(identity);
+        if(!match||Number(match[1])!==proc.getuid())return finish(43);
+        const root=path.dirname(path.dirname(fs.realpathSync(bin)));
+        if(!path.isAbsolute(root))return finish(43);
+        const pkg=JSON.parse(fs.readFileSync(path.join(root,"package.json"),"utf8"));
+        if(pkg.name!=="pm2"||pkg.version!=="7.0.4")return finish(45);
+        const axon=load(path.join(root,"modules/pm2-axon")),rpc=load(path.join(root,"modules/pm2-axon-rpc"));
+        const req=axon.socket("req"),client=new rpc.Client(req);
+        req.once("error",()=>finish(44));
+        req.once("connect",()=>{
+            client.call("getMonitorData",{},(error,rows)=>{
+                if(error||!Array.isArray(rows)||rows.length>1000)return finish(44);
+                try{
+                    const number=x=>typeof x==="number"&&Number.isFinite(x)&&x>=0?x:null;
+                    const projected=rows.map(p=>{
+                        if(typeof p?.name!=="string"||typeof p.pm2_env?.status!=="string")throw Error("invalid row");
+                        return {name:p.name.replace(/[\r\n\t]/g," ").slice(0,100),pm2_env:{status:p.pm2_env.status.replace(/[^a-z_-]/gi,"").slice(0,24)||"unknown",restart_time:number(p.pm2_env.restart_time)},monit:{cpu:number(p.monit?.cpu),memory:number(p.monit?.memory)}};
+                    });
+                    finish(0,projected);
+                }catch(_){finish(44);}
+            });
+        });
+        req.connect(socket);
+    }catch(_){finish(43);}
+}
+const shellQuote=s=>"'"+s.replace(/'/g,"'\\''")+"'";
+const command='export PATH="$HOME/.local/bin:$HOME/.bun/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:$PATH"; exec node -e '+shellQuote("("+queryPM2.toString()+")(process,require,setTimeout)");
 
 module.exports=function startPM2(hs){
     const item=hs.menubar.create(false);
-    let count=null,status="Loading",active=null,processes=null;
+    let status="Loading",active=null,processes=null,fresh=false;
     function render(){
-        item.title=count===null?"PM2 ?":"PM2 "+count;
+        item.title=fresh?"PM2 "+processes.length:"PM2 ?";
         item.setTooltip("PM2 · "+status);
         const rows=[{title:status,disabled:true}];
         if(processes!==null){
-            rows.push({title:"Last explicit PM2 query",disabled:true});
+            rows.push({title:fresh?"Services · live snapshot":"Last successful snapshot · stale",disabled:true});
             for(const p of processes){
                 const cpu=p.cpu===null?"—":p.cpu+"%";
                 const ram=p.memory===null?"—":Math.round(p.memory/1048576)+" MB";
                 rows.push({title:p.name+" · "+p.status,menu:[{title:"CPU "+cpu+" · RAM "+ram,disabled:true},{title:"Restarts: "+(p.restarts??"—"),disabled:true}]});
             }
         }
-        rows.push({title:"-"},{title:"Refresh observation",disabled:!!active,fn:()=>refresh(false)},{title:"Query PM2 details (may start daemon)",disabled:!!active||count===null,fn:()=>refresh(true)});
+        rows.push({title:"-"},{title:"Refresh services",disabled:!!active,fn:refresh});
         item.setMenu(rows);
     }
-    function refresh(explicit){
+    function refresh(){
         if(active)return;
-        let output="",overflow=false,timer=null,task=null;
+        let output="",overflow=false,timer=null,task=null,settled=false;
         const finish=code=>{
+            if(settled)return;settled=true;
             if(timer)timer.stop();
             active=null;
             try{
                 if(overflow)throw Error("Too much output");
-                if(code===42){status="PM2 socket or PID unavailable";count=null;processes=null;}
-                else if(code!==0){status="PM2 observation unavailable";count=null;processes=null;}
-                else if(explicit){processes=summarizePM2(output);}
-                else {
-                    if(!/^\d+$/.test(output.trim()))throw Error("Invalid process count");
-                    count=Number(output.trim());status="Observed child processes · "+count+" (not readiness)";
-                    // Detailed sample is deliberately labelled historical.
+                if(code===0){
+                    processes=summarizePM2(output);fresh=true;
+                    status="PM2 services · "+processes.filter(p=>p.status==="online").length+"/"+processes.length+" online";
+                }else{
+                    fresh=false;
+                    status=code===42?"PM2 socket or PID unavailable":code===45?"Unsupported PM2 transport version":code===44?"PM2 RPC unavailable":"PM2 observation unavailable";
                 }
-            }catch(_){status="PM2 response unavailable";count=null;processes=null;}
+            }catch(_){fresh=false;status="PM2 response unavailable";}
             output="";render();
         };
         try{
-            task=hs.task.create("/bin/sh",["-c",explicit?detail:probe],finish,null,(stream,data)=>{
-                if(stream!=="stdout"||overflow)return;
-                if(output.length+data.length>4000000){overflow=true;output="";return;}
+            task=hs.task.create("/bin/sh",["-c",command],finish,null,(stream,data)=>{
+                if(settled||stream!=="stdout"||overflow)return;
+                if(output.length+data.length>1000000){overflow=true;output="";return;}
                 output+=data;
             });
-            active=task;timer=hs.timer.doAfter(8,()=>{if(active===task)task.kill9();});
+            active=task;timer=hs.timer.doAfter(8,()=>{if(active===task){finish(44);try{task.kill9();}catch(_){}}});
             task.start();task.closeInput();render();
-        }catch(_){if(timer)timer.stop();active=null;status="PM2 observation unavailable";count=null;processes=null;render();}
+        }catch(_){finish(43);}
     }
-    render();refresh(false);hs.timer.doEvery(30,()=>refresh(false));
+    render();refresh();hs.timer.doEvery(30,refresh);
     console.log("[PM2] READY");
 };
+module.exports.queryPM2=queryPM2;

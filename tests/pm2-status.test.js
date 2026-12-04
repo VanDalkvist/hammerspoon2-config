@@ -1,19 +1,40 @@
 const assert=require("node:assert/strict");
 const start=require("../modules/pm2-status.js");
-function verify(start,assert){
-    const commands=[],timers=[],item={setTooltip(){},setMenu(rows){this.rows=rows}};
-    const hs={menubar:{create:()=>item},timer:{doAfter:()=>({stop(){}}),doEvery:(n,fn)=>timers.push(fn)},task:{create(bin,args,finish,unused,stream){
-        commands.push(args[1]);
-        return {start(){stream("stdout","2\n");finish(0)},closeInput(){},kill9(){},isRunning:false};
-    }}};
-    start(hs);
-    assert.equal(commands.length,1);
-    assert.ok(!commands[0].includes("jlist"));
-    assert.ok(commands[0].includes("/bin/ps"));
-    assert.equal(item.title,"PM2 2");
-    timers[0]();
-    assert.ok(!commands[1].includes("jlist"));
-    assert.equal(item.title,"PM2 2");
+const rows=["pm2-logrotate","telegram-mcp","gbrain-serve"].map(name=>({name,pm2_env:{status:"online",restart_time:1,env:{PRIVATE:"fixture"}},monit:{cpu:0,memory:1048576}}));
+const commands=[],ticks=[],timeouts=[],jobs=[],item={setTooltip(){},setMenu(rows){this.rows=rows}};
+const hs={menubar:{create:()=>item},timer:{doAfter:(n,fn)=>{assert.equal(n,8);timeouts.push(fn);return {stop(){}}},doEvery:(n,fn)=>{assert.equal(n,30);ticks.push(fn)}},task:{create(bin,args,finish,unused,stream){
+    commands.push(args[1]);const job={finish,stream,killed:false};jobs.push(job);
+    return {start(){},closeInput(){},kill9(){job.killed=true}};
+}}};
+const answer=(job,data)=>{job.stream("stdout",JSON.stringify(data));job.finish(0)};
+start(hs);assert.equal(commands.length,1);assert.equal(item.title,"PM2 ?");
+answer(jobs[0],rows);assert.equal(item.title,"PM2 3");
+for(const row of rows)assert.ok(item.rows.some(r=>r.title===row.name+" · online"));
+assert.ok(commands[0].includes("getMonitorData"));assert.ok(!commands[0].includes("pm2 jlist"));
+ticks[0]();ticks[0]();assert.equal(jobs.length,2);
+answer(jobs[1],[{...rows[1],pm2_env:{status:"stopped"}}]);assert.equal(item.title,"PM2 1");assert.ok(item.rows.some(r=>r.title==="telegram-mcp · stopped"));
+ticks[0]();timeouts[2]();assert.equal(item.title,"PM2 ?");assert.equal(jobs[2].killed,true);assert.ok(item.rows.some(r=>r.title.includes("stale")));
+answer(jobs[2],rows);assert.equal(item.title,"PM2 ?");
+ticks[0]();answer(jobs[3],[]);assert.equal(item.title,"PM2 0");
+ticks[0]();jobs[4].finish(45);assert.equal(item.title,"PM2 ?");
+function helper({version="7.0.4",socket=true,error=false,uid=501,hook=false}={}){
+    let exit,output,method,endpoint,imports=[],calls=[];
+    const home="/fixture",pmhome=hook?"/fixture/custom":"/fixture/.pm2";
+    const path={join:(...p)=>p.join("/"),dirname:p=>p.slice(0,p.lastIndexOf("/")),basename:p=>p.split("/").pop(),isAbsolute:p=>p.startsWith("/")};
+    const fs={existsSync:p=>p.endsWith(".plist")?hook:true,statSync:()=>({isSocket:()=>socket}),realpathSync:()=>"/pkg/bin/pm2",readFileSync:p=>p.endsWith("pm2.pid")?"123":JSON.stringify({name:"pm2",version})};
+    const proc={env:{},getuid:()=>501,exit:c=>{exit=c},stdout:{write:(s,cb)=>{output=s;cb()}}};
+    const req={events:{},once(n,fn){this.events[n]=fn},connect(p){endpoint=p;this.events.connect()}};
+    const load=n=>{imports.push(n);if(n==="node:fs")return fs;if(n==="node:os")return {homedir:()=>home,userInfo:()=>({username:"fixture"})};if(n==="node:path")return path;
+        if(n==="node:child_process")return {execFileSync:(bin,args)=>{calls.push([bin,args]);if(bin==="/usr/bin/plutil")return JSON.stringify({Label:"com.PM2",ProgramArguments:["/bin/sh","-c","/pkg/bin/pm2 resurrect"],EnvironmentVariables:{PM2_HOME:pmhome}});return bin==="/usr/bin/which"?"/pkg/bin/pm2":uid+" PM2 v7.0.4: God Daemon"}};
+        if(n.endsWith("/pm2-axon"))return {socket:()=>req};
+        if(n.endsWith("/pm2-axon-rpc"))return {Client:function(){this.call=(m,args,cb)=>{method=m;cb(error?Error("down"):null,rows)}}};throw Error(n);
+    };
+    start.queryPM2(proc,load,()=>{});
+    return {exit,output,method,endpoint,imports,calls};
 }
-verify(start,assert);
-console.log("PM2 passive menu checks PASS");
+let result=helper();assert.equal(result.exit,0);assert.equal(result.method,"getMonitorData");assert.equal(result.endpoint,"/fixture/.pm2/rpc.sock");
+assert.ok(!result.output.includes("PRIVATE"));assert.equal(JSON.parse(result.output).length,3);
+assert.ok(result.calls.every(([bin])=>["/usr/bin/which","/bin/ps"].includes(bin)));
+result=helper({hook:true});assert.equal(result.exit,0);assert.equal(result.endpoint,"/fixture/custom/rpc.sock");
+assert.equal(helper({version:"8.0.0"}).exit,45);assert.equal(helper({socket:false}).exit,42);assert.equal(helper({uid:502}).exit,43);assert.equal(helper({error:true}).exit,44);
+console.log("PM2 live menu checks PASS");
