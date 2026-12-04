@@ -2,13 +2,13 @@
 const escape=value=>String(value??"—").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const tone=value=>["normal","warning","critical","unknown"].includes(value)?value:"unknown";
 const percent=value=>Number.isFinite(value)?Math.round(Math.max(0,Math.min(1,value))*100):null;
-function prepareActions(model,enabled){
+function prepareActions(model,enabled,start=0){
     const actions=new Map();
     const sections=(model.sections||[]).map(s=>({...s,rows:(s.rows||[]).map(r=>{
         const {action,...view}=r;
         if(typeof action?.label!=="string")return view;
         if(!enabled||typeof action.run!=="function")return {...view,actionLabel:action.label,actionUnavailable:action.reason||"WebView actions unavailable · use right-click menu"};
-        const key="a"+actions.size;actions.set(key,action.run);
+        const key="a"+(start+actions.size);actions.set(key,action.run);
         return {...view,actionKey:key,actionLabel:action.label};
     })}));
     return {model:{...model,sections},actions};
@@ -42,10 +42,24 @@ function panelFrame(screen,point,height){
     return {x:Math.max(screen.x+8,Math.min(point.x-w/2,screen.x+screen.w-w-8)),y:screen.y+8,w,h};
 }
 function createPanel(hs){
-    let active=null;
+    let active=null,nextAction=0;
     function close(){
         const prior=active;active=null;
         if(prior)try{prior.window.destroy();}catch(_){}
+    }
+    function paint(session,model){
+        const signature=renderPanel(prepareActions(model,session.enabled).model);
+        if(signature===session.signature)return false;
+        const prepared=prepareActions(model,session.enabled,nextAction);
+        nextAction+=prepared.actions.size;
+        session.actions=prepared.actions;
+        try{session.wv.loadHTML(renderPanel(prepared.model));session.signature=signature;return true;}
+        catch(error){session.actions.clear();throw error;}
+    }
+    function update(item){
+        const session=active;
+        if(!session||session.item!==item)return false;
+        try{return paint(session,session.getModel());}catch(_){close();return false;}
     }
     function bind(item,getMenu,getModel){
         if(typeof hs.ui?.window!=="function"||typeof hs.ui?.webview!=="function"||
@@ -62,18 +76,18 @@ function createPanel(hs){
                     const frame=panelFrame(hs.mouse.getCurrentScreen()?.frame,hs.mouse.absolutePosition(),model.height);
                     if(!frame)throw Error("panel frame unavailable");
                     wv=hs.ui.webview();
-                    const prepared=prepareActions(model,typeof wv.onMessage==="function");
-                    if(prepared.actions.size){
+                    const session={item,window:null,wv,getModel,actions:new Map(),signature:null,enabled:typeof wv.onMessage==="function"};
+                    if(session.enabled){
                         wv.onMessage("panelAction",key=>{
-                            if(active?.window!==win||typeof key!=="string"||!prepared.actions.has(key))return "Action unavailable";
-                            const run=prepared.actions.get(key);prepared.actions.delete(key);
+                            if(active!==session||typeof key!=="string"||!session.actions.has(key))return "Action unavailable";
+                            const run=session.actions.get(key);session.actions.delete(key);
                             try{return String(run()||"Action requested");}catch(_){return "Action unavailable";}
                         });
                     }
-                    wv.loadHTML(renderPanel(prepared.model));
+                    paint(session,model);
                     win=hs.ui.window(frame).titled(true).windowTitle(model.title).closable(true).miniaturizable(false).allowResize(false).level("floating");
                     win.webview(wv);attached=true;
-                    active={item,window:win};
+                    session.window=win;active=session;
                     win.onHide(()=>{if(active?.window===win)close();}).show();
                 }catch(_){
                     if(active?.window===win)close();else if(win)try{win.destroy();}catch(_){}
@@ -84,6 +98,6 @@ function createPanel(hs){
             return true;
         }catch(_){return false;}
     }
-    return {bind,close};
+    return {bind,close,update};
 }
 module.exports={createPanel,renderPanel,panelFrame};

@@ -9,10 +9,10 @@ const hs={menubar:{create:()=>item},timer:{doAfter:(n,fn)=>{assert.equal(n,8);ti
 const answer=(job,data)=>{job.stream("stdout",JSON.stringify(data));job.finish(0)};
 const Image={fromSymbol:name=>({name})};
 function readableRows(){for(const r of item.rows.filter(r=>r.title!=="-"&&r.title!=="Refresh services")){assert.ok(r.disabled!==true);assert.equal(r.fn,undefined);assert.equal(r.menu,undefined);}}
-let panelModel;const panel={bind(target,menu,model){assert.equal(target,item);panelModel=model;return false;}};
+let panelModel,updates=0;const panel={bind(target,menu,model){assert.equal(target,item);panelModel=model;return false;},update(target){assert.equal(target,item);updates++;}};
 start(hs,Image,panel);assert.equal(commands.length,1);assert.equal(item.title,"—");assert.equal(item.icon.name,"questionmark.circle");readableRows();assert.equal(item.rows.at(-1).disabled,true);
 answer(jobs[0],rows);assert.equal(item.title,"3/3");assert.equal(item.icon.name,"server.rack");assert.equal(item.icon.template,true);assert.equal(item.titleColor,null);readableRows();assert.equal(item.rows.at(-1).disabled,false);
-assert.equal(panelModel().summary[0].value,"3/3");assert.equal(panelModel().summary[1].value,"3 MB");assert.equal(panelModel().summary[2].value,"0.0%");assert.equal(panelModel().sections[0].rows[0].ratio,1);
+assert.equal(updates,1);assert.equal(panelModel().summary[0].value,"3/3");assert.equal(panelModel().summary[1].value,"3 MB");assert.equal(panelModel().summary[2].value,"0.0%");assert.equal(panelModel().sections[0].rows[0].ratio,1);
 for(const row of rows)assert.ok(item.rows.some(r=>r.title.includes(row.name)&&r.title.includes("1 MB")&&r.title.includes("0%")&&r.title.includes("↻ 1")&&!r.menu));
 assert.ok(commands[0].includes("getMonitorData"));assert.ok(!commands[0].includes("pm2 jlist"));
 ticks[0]();ticks[0]();assert.equal(jobs.length,2);

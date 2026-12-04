@@ -204,7 +204,7 @@ braveItem.setTooltip("Brave · estimated total physical footprint");
 let current = null;
 let nativeApps = new Map();
 let sampledAt = null;
-let busy = false;
+let busy = false,refreshQueued=false,terminationWatcher=false;
 let error = null;
 let hasSample = false;
 
@@ -225,6 +225,7 @@ function renderTitle() {
     applyTone(braveItem, "shield.lefthalf.filled", braveState);
     diskItem.setTooltip("Free SSD space · "+(healthStale?"stale":diskState));
     item.setTooltip("Estimated available RAM · " + (healthStale ? "stale · " : "") + ramState + (current?.apps[0] ? " · Top: " + current.apps[0].name + " " + format(current.apps[0].size) : ""));
+    for(const target of [item,diskItem,braveItem])panel?.update?.(target);
 }
 async function refreshHealth() {
     if (healthBusy) return;
@@ -271,7 +272,12 @@ async function refresh() {
     } finally {
         busy = false;
         renderTitle();
+        if(refreshQueued){refreshQueued=false;refresh();}
     }
+}
+function refreshAfterTermination(){
+    if(busy)refreshQueued=true;else refresh();
+    refreshHealth();
 }
 function openActivityMonitor() {
     hs.task.runAsync("/usr/bin/open", ["-a", "Activity Monitor"]).catch(err => console.error("[Memory monitor] " + err));
@@ -317,9 +323,13 @@ function quitAction(group){
             .buttons(["Cancel","Quit"]).style("warning").onButton(index=>{
                 if(index!==1)return;
                 if(!valid()){alert("Application is no longer available");return;}
-                try{alert(target.kill()?"Quit requested":"Quit request refused");}catch(_){alert("Quit request failed");}
+                try{
+                    const accepted=target.kill();
+                    alert(accepted?"Quit requested":"Quit request refused");
+                    if(accepted&&!terminationWatcher&&typeof hs.timer.doAfter==="function")hs.timer.doAfter(1,refreshAfterTermination);
+                }catch(_){alert("Quit request failed");}
             }).show();
-        return "Confirmation opened · reopen panel to retry";
+        return "Confirmation opened";
     }};
 }
 function panelModel(kind){
@@ -328,7 +338,7 @@ function panelModel(kind){
     const brave=apps.filter(app=>/^com\.brave\.Browser(?:\.(?:beta|nightly|dev))?$/i.test(app.bundleID||""));
     const braveTotal=brave.length?brave.reduce((n,a)=>n+a.size,0):null;
     const state=risk=>({label:risk,tone:({Normal:"normal",Elevated:"warning",High:"critical",Unknown:"unknown"})[risk]||"unknown"});
-    const footer="Snapshot at open · right-click for actions";
+    const footer="Live samples · right-click for actions";
     const risk=kind==="ssd"?diskRisk(h?.diskFree,settings):kind==="brave"?braveRisk(braveTotal,settings):ramRisk(h);
     if(kind==="ssd"){
         const free=h?.diskFree??null;
@@ -395,6 +405,14 @@ function menu() {
 for(const [target,kind] of [[item,"ram"],[diskItem,"ssd"],[braveItem,"brave"]]){
     if(panel?.bind?.(target,menu,()=>panelModel(kind))!==true)target.setMenu(menu);
 }
+try{
+    if(typeof hs.application.on==="function"){
+        hs.application.on("didTerminate",app=>{
+            if(app&&nativeApps.has(app.pid)&&current?.apps.some(row=>row.pid===app.pid))refreshAfterTermination();
+        });
+        terminationWatcher=true;
+    }
+}catch(_){}
 hs.timer.doEvery(30, refresh);
 hs.timer.doEvery(5, refreshHealth);
 refreshHealth();
