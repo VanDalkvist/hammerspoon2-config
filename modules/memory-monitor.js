@@ -308,6 +308,7 @@ function appUnavailable(app){
     return null;
 }
 function eligibleApp(app){return appUnavailable(app)===null;}
+let pendingQuitDialog=null;
 function quitAction(group){
     const label="Quit "+group.name,target=nativeApps.get(group.pid);
     const reason=appUnavailable(target);
@@ -319,8 +320,11 @@ function quitAction(group){
     const alert=message=>hs.ui.alert(message).duration(3).show();
     return {label,run(){
         if(!valid()){alert("Application is no longer available");return "Application changed";}
-        hs.ui.dialog("Quit "+group.name+"?").informativeText("The app may ask you to save changes. It will be asked to quit normally.")
+        if(pendingQuitDialog){try{pendingQuitDialog.close();}catch(_){}pendingQuitDialog=null;}
+        const dialog=hs.ui.dialog("Quit "+group.name+"?").informativeText("The app may ask you to save changes. It will be asked to quit normally.")
             .buttons(["Cancel","Quit"]).style("warning").onButton(index=>{
+                if(pendingQuitDialog!==dialog)return;
+                pendingQuitDialog=null;
                 if(index!==1)return;
                 if(!valid()){alert("Application is no longer available");return;}
                 try{
@@ -328,7 +332,9 @@ function quitAction(group){
                     alert(accepted?"Quit requested":"Quit request refused");
                     if(accepted&&!terminationWatcher&&typeof hs.timer.doAfter==="function")hs.timer.doAfter(1,refreshAfterTermination);
                 }catch(_){alert("Quit request failed");}
-            }).show();
+            });
+        pendingQuitDialog=dialog;
+        try{dialog.show();}catch(error){pendingQuitDialog=null;throw error;}
         return "Confirmation opened";
     }};
 }
