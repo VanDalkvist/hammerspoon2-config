@@ -1,22 +1,24 @@
 const assert=require("node:assert/strict");
 const start=require("../modules/pm2-status.js");
 const rows=["pm2-logrotate","telegram-mcp","gbrain-serve"].map(name=>({name,pm2_env:{status:"online",restart_time:1,env:{PRIVATE:"fixture"}},monit:{cpu:0,memory:1048576}}));
-const commands=[],ticks=[],timeouts=[],jobs=[],item={setTooltip(){},setMenu(rows){this.rows=rows}};
+const commands=[],ticks=[],timeouts=[],jobs=[],item={setTooltip(){},setIcon(icon){this.icon=icon},setMenu(rows){this.rows=rows}};
 const hs={menubar:{create:()=>item},timer:{doAfter:(n,fn)=>{assert.equal(n,8);timeouts.push(fn);return {stop(){}}},doEvery:(n,fn)=>{assert.equal(n,30);ticks.push(fn)}},task:{create(bin,args,finish,unused,stream){
     commands.push(args[1]);const job={finish,stream,killed:false};jobs.push(job);
     return {start(){},closeInput(){},kill9(){job.killed=true}};
 }}};
 const answer=(job,data)=>{job.stream("stdout",JSON.stringify(data));job.finish(0)};
-start(hs);assert.equal(commands.length,1);assert.equal(item.title,"PM2 ?");
-answer(jobs[0],rows);assert.equal(item.title,"PM2 3");
-for(const row of rows)assert.ok(item.rows.some(r=>r.title===row.name+" · online"));
+const Image={fromSymbol:name=>({name})};
+start(hs,Image);assert.equal(commands.length,1);assert.equal(item.title,"—");assert.equal(item.icon.name,"questionmark.circle");
+answer(jobs[0],rows);assert.equal(item.title,"3/3");assert.equal(item.icon.name,"server.rack");assert.equal(item.icon.template,true);assert.equal(item.titleColor,null);
+for(const row of rows)assert.ok(item.rows.some(r=>r.title.includes(row.name)&&r.title.includes("1 MB")&&r.title.includes("0%")&&r.title.includes("↻ 1")&&!r.menu));
 assert.ok(commands[0].includes("getMonitorData"));assert.ok(!commands[0].includes("pm2 jlist"));
 ticks[0]();ticks[0]();assert.equal(jobs.length,2);
-answer(jobs[1],[{...rows[1],pm2_env:{status:"stopped"}}]);assert.equal(item.title,"PM2 1");assert.ok(item.rows.some(r=>r.title==="telegram-mcp · stopped"));
-ticks[0]();timeouts[2]();assert.equal(item.title,"PM2 ?");assert.equal(jobs[2].killed,true);assert.ok(item.rows.some(r=>r.title.includes("stale")));
-answer(jobs[2],rows);assert.equal(item.title,"PM2 ?");
-ticks[0]();answer(jobs[3],[]);assert.equal(item.title,"PM2 0");
-ticks[0]();jobs[4].finish(45);assert.equal(item.title,"PM2 ?");
+answer(jobs[1],[rows[0],{...rows[1],pm2_env:{status:"stopped"}},rows[2]]);assert.equal(item.title,"2/3");assert.equal(item.icon.name,"exclamationmark.triangle");assert.ok(item.rows[1].title.startsWith("! stopped  telegram-mcp"));
+ticks[0]();timeouts[2]();assert.equal(item.title,"—");assert.equal(jobs[2].killed,true);assert.ok(item.rows.some(r=>r.title.includes("stale")));
+answer(jobs[2],rows);assert.equal(item.title,"—");
+ticks[0]();answer(jobs[3],[]);assert.equal(item.title,"0/0");assert.equal(item.icon.name,"minus.circle");assert.ok(item.rows.some(r=>r.title==="No registered services"));
+ticks[0]();jobs[4].finish(45);assert.equal(item.title,"—");assert.equal(item.icon.name,"questionmark.circle");
+const fallback={...hs,menubar:{create:()=>item}};start(fallback,{fromSymbol:()=>null});answer(jobs[5],rows);assert.equal(item.title,"PM2 3/3");assert.equal(item.icon,null);
 function helper({version="7.0.4",socket=true,error=false,uid=501,hook=false}={}){
     let exit,output,method,endpoint,imports=[],calls=[];
     const home="/fixture",pmhome=hook?"/fixture/custom":"/fixture/.pm2";

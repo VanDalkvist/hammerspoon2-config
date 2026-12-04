@@ -57,19 +57,37 @@ function queryPM2(proc,load,delay){
 const shellQuote=s=>"'"+s.replace(/'/g,"'\\''")+"'";
 const command='export PATH="$HOME/.local/bin:$HOME/.bun/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:$PATH"; exec node -e '+shellQuote("("+queryPM2.toString()+")(process,require,setTimeout)");
 
-module.exports=function startPM2(hs){
+module.exports=function startPM2(hs, Image=typeof HSImage!=="undefined"?HSImage:null){
     const item=hs.menubar.create(false);
     let status="Loading",active=null,processes=null,fresh=false;
+    const icons=new Map();
+    let appliedIcon;
+    function symbol(name){
+        if(icons.has(name))return icons.get(name);
+        let image=null;
+        try{image=Image?.fromSymbol(name)||null;if(image)image.template=true;}catch(_){image=null;}
+        icons.set(name,image);
+        return image;
+    }
     function render(){
-        item.title=fresh?"PM2 "+processes.length:"PM2 ?";
+        const online=fresh?processes.filter(p=>p.status==="online").length:null;
+        const total=fresh?processes.length:null;
+        const kind=!fresh?"questionmark.circle":total===0?"minus.circle":online<total?"exclamationmark.triangle":"server.rack";
+        const image=symbol(kind);
+        if(appliedIcon!==image){item.setIcon(image);appliedIcon=image;}
+        item.title=(image?"":"PM2 ")+(fresh?online+"/"+total:"—");
+        item.titleColor=null;
         item.setTooltip("PM2 · "+status);
-        const rows=[{title:status,disabled:true}];
+        const rows=[{title:fresh?"PM2  ·  "+online+"/"+total+" online":"PM2  ·  "+status,disabled:true}];
         if(processes!==null){
-            rows.push({title:fresh?"Services · live snapshot":"Last successful snapshot · stale",disabled:true});
-            for(const p of processes){
+            if(!fresh)rows.push({title:"Last successful snapshot · stale",disabled:true});
+            if(processes.length===0)rows.push({title:"No registered services",disabled:true});
+            const ordered=[...processes].sort((a,b)=>Number(a.status==="online")-Number(b.status==="online")||a.name.localeCompare(b.name));
+            for(const p of ordered){
                 const cpu=p.cpu===null?"—":p.cpu+"%";
                 const ram=p.memory===null?"—":Math.round(p.memory/1048576)+" MB";
-                rows.push({title:p.name+" · "+p.status,menu:[{title:"CPU "+cpu+" · RAM "+ram,disabled:true},{title:"Restarts: "+(p.restarts??"—"),disabled:true}]});
+                const state=p.status==="online"?"✓":"! "+p.status;
+                rows.push({title:state+"  "+p.name+"  ·  "+ram+"  ·  "+cpu+"  ·  ↻ "+(p.restarts??"—"),disabled:true});
             }
         }
         rows.push({title:"-"},{title:"Refresh services",disabled:!!active,fn:refresh});
