@@ -136,7 +136,7 @@ function trend(previous, next, elapsed) {
         outRate:previous.swapoutBytes!==null&&next.swapoutBytes!==null&&next.swapoutBytes>=previous.swapoutBytes?(next.swapoutBytes-previous.swapoutBytes)/elapsed:null};
 }
 
-module.exports = function startMemoryMonitor(hs, Image = typeof HSImage !== "undefined" ? HSImage : null, Color = typeof HSColor !== "undefined" ? HSColor : null) {
+module.exports = function startMemoryMonitor(hs, Image = typeof HSImage !== "undefined" ? HSImage : null) {
 const settings = loadThresholds(hs.fs);
 // macOS places newly created status items to the left of existing ones.
 const item = hs.menubar.create(false); // RAM: first created, rightmost of resource items.
@@ -146,7 +146,15 @@ item.title = "—";
 diskItem.title = "—";
 braveItem.title = "—";
 function symbol(name) { try { return Image?.fromSymbol(name) || null; } catch (_) { return null; } }
-const palette = {High:"#CF9694",Elevated:"#C7AE83"};
+const palettes = {
+    light:{High:"#9B3835",Elevated:"#77510C",Normal:"#406044"},
+    dark:{High:"#F0A6A2",Elevated:"#E6C17E",Normal:"#A4C6A4"}
+};
+let appearance = null;
+function readAppearance(value) {
+    const style = value?.trim().toLowerCase();
+    return style === "light" || style === "dark" ? style : null;
+}
 const iconCache = new Map();
 const appliedTones = new Map();
 function statusIcon(name, tone) {
@@ -172,15 +180,16 @@ function statusIcon(name, tone) {
     return image;
 }
 function applyTone(target, name, risk) {
-    let tone = risk === "Normal" && target === braveItem ? "#929C91" : palette[risk] || null;
+    let tone = (risk !== "Normal" || target === braveItem) && appearance ? palettes[appearance][risk] || null : null;
     if (appliedTones.has(target) && appliedTones.get(target) === tone) return;
     let icon = statusIcon(name, tone);
-    if (tone && (!icon || !Color)) {
+    if (tone && !icon) {
         tone = null;
         icon = statusIcon(name, null);
     }
     if (icon) target.setIcon(icon);
-    target.titleColor = tone ? Color.hex(tone) : null;
+    // Native foreground follows the actual status bar, including wallpaper tint.
+    target.titleColor = null;
     appliedTones.set(target, tone);
 }
 applyTone(item, "memorychip", "Unknown");
@@ -209,6 +218,7 @@ function renderTitle() {
     const ramState = ramRisk(unavailable ? null : health);
     const diskState = diskRisk(unavailable ? null : health.diskFree, settings);
     const braveState = braveRisk(error ? null : braveTotal, settings);
+    if (!error && braveTotal !== null) braveItem.setTooltip("Brave · "+braveState+" · estimated total physical footprint · "+format(braveTotal));
     applyTone(item, "memorychip", ramState);
     applyTone(diskItem, "internaldrive", diskState);
     applyTone(braveItem, "shield.lefthalf.filled", braveState);
@@ -219,8 +229,9 @@ async function refreshHealth() {
     if (healthBusy) return;
     healthBusy = true;
     try {
-        const result = await hs.task.runAsync("/bin/sh", ["-c", "LC_ALL=C /usr/bin/vm_stat; printf '\\n---PRESSURE---\\n'; /usr/sbin/sysctl -n kern.memorystatus_vm_pressure_level 2>/dev/null; printf '\\n---SWAP---\\n'; LC_ALL=C /usr/sbin/sysctl -n vm.swapusage 2>/dev/null; printf '\\n---DISK---\\n'; LC_ALL=C /bin/df -k /System/Volumes/Data 2>/dev/null"]);
-        const parts = result.stdout.split(/---PRESSURE---|---SWAP---|---DISK---/);
+        const result = await hs.task.runAsync("/bin/sh", ["-c", "LC_ALL=C /usr/bin/vm_stat; printf '\\n---PRESSURE---\\n'; /usr/sbin/sysctl -n kern.memorystatus_vm_pressure_level 2>/dev/null; printf '\\n---SWAP---\\n'; LC_ALL=C /usr/sbin/sysctl -n vm.swapusage 2>/dev/null; printf '\\n---DISK---\\n'; LC_ALL=C /bin/df -k /System/Volumes/Data 2>/dev/null; printf '\\n---APPEARANCE---\\n'; /usr/bin/defaults read -g AppleInterfaceStyle 2>/dev/null || printf Light"]);
+        const parts = result.stdout.split(/---PRESSURE---|---SWAP---|---DISK---|---APPEARANCE---/);
+        appearance = readAppearance(parts[4]);
         const next = memoryHealth(parts[0] || "", parts[1] || "", parts[2] || "", parts[3] || "");
         if (next.available === null) throw Error("vm_stat unavailable");
         const now=Date.now(), risk=assessRisk(next, settings), previousRisk=health?assessRisk(health, settings):"Unknown";
@@ -230,7 +241,7 @@ async function refreshHealth() {
             lastAlert=now;
             try { hs.notify.show("Memory warning", "High risk · RAM ≈ "+format(next.available)+" · SSD "+format(next.diskFree)+". Save work; close unused apps."); } catch (_) {}
         }
-    } catch (_) { healthStale = true; }
+    } catch (_) { healthStale = true; appearance = null; }
     finally { healthBusy = false; renderTitle(); }
 }
 async function refresh() {
@@ -270,10 +281,10 @@ function menu() {
     const rows = [];
     if (health) {
         const risk=assessRisk(health, settings);
-        rows.push({title:"Risk  ·  "+risk+(healthStale?" (stale)":""), disabled:true, icon:symbol("shield"), ...(risk==="High"?{color:"#CF9694"}:risk==="Elevated"?{color:"#C7AE83"}:{})});
+        rows.push({title:"Risk  ·  "+risk+(healthStale?" (stale)":""), disabled:true, icon:symbol("shield")});
         rows.push({title:"Reclaimable RAM  ·  ≈ " + format(health.available), disabled:true, icon:symbol("memorychip")});
         rows.push({title:"SSD free  ·  "+format(health.diskFree),disabled:true,icon:symbol("internaldrive")});
-        rows.push({title:"Memory pressure  ·  " + health.pressure, disabled:true, icon:symbol("waveform.path.ecg"), ...(health.pressure==="Critical"?{color:"#CF9694"}:health.pressure==="Elevated"?{color:"#C7AE83"}:{})});
+        rows.push({title:"Memory pressure  ·  " + health.pressure, disabled:true, icon:symbol("waveform.path.ecg")});
         rows.push({title:"Swap used  ·  " + format(health.swap), disabled:true});
         rows.push({title:"Swap allocated free  ·  "+format(health.swapFree),disabled:true});
         rows.push({title:"Swap growth  ·  "+(rates.growth===null?"—":(rates.growth<0?"−":"+")+format(Math.abs(rates.growth))+"/min"),disabled:true});

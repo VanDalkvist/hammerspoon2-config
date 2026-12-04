@@ -72,3 +72,9 @@ RAM is created first inside the resource group and memory-monitor loads first am
 ```
 
 Значения в GiB (как существующий UI GB). Пороги положительные и конечные; critical SSD < warning SSD, warning Brave < critical Brave, combined SSD >= critical SSD. Пример частичного override: `{"braveWarningGB":6}`. API hs.fs.read: https://www.hammerspoon.org/2/main/js/hs.fs.html. RED/GREEN в JS isolate с assert adapter: независимые цвета, точные границы SSD/Brave, общий риск, валидные/невалидные/частичные override. macOS NOT_RUN. Вертикальное выравнивание оставлено для отдельной итерации.
+
+## 2026-12-04 · Адаптивная читаемость menu bar (INC-HS-001, WIP)
+
+Числа используют системный foreground (titleColor=null), SF Symbols сохраняют независимую индикацию риска. Светлая палитра: #9B3835 / #77510C / #406044; тёмная: #F0A6A2 / #E6C17E / #A4C6A4. AppleInterfaceStyle читается внутри существующего 5s health sample, отсутствие ключа трактуется как Light; неизвестное значение или ошибка health — native template. Изменение темы перерисовывает иконки даже при неизменном риске; кэш переиспользует образы. Пороги и частота прежние. Цвет меню убран, текстовые состояния сохранены. Глобальная тема может отличаться от фона menu bar из-за обоев; числовой foreground передан macOS. Источник: https://github.com/Hammerspoon/Hammerspoon2/blob/1.0.0-beta.4/Hammerspoon%202/Modules/hs.menubar/HSMenuBarItem.swift .
+
+Synthetic fixture RED: Error: Brave normal independently; GREEN: PASS в JS isolate, включая тему, unknown, восстановление, кэш, прежние пороги и stale. Контраст расчетный на #D8D8D8 / #222222: [{"bg":"#D8D8D8","ratios":[4.89,4.97,4.95]},{"bg":"#222222","ratios":[8.09,9.31,8.48]}]. Реальный macOS, независимые S9 reviewers и local gitleaks NOT_RUN. Публичный diff ограничен логикой, fixture и документацией; приватные значения не добавлены. Статус WIP, incident awaiting device verification.

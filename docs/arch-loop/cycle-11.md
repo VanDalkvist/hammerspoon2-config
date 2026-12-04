@@ -1,0 +1,3 @@
+# Cycle 11 — Menu bar contrast (INC-HS-001)
+
+Finding: fixed pastel title and icon colors on light menu bar. Bounded fix in memory-monitor presentation, no dependency or threshold changes. Saved plan: [menu bar contrast](../superpowers/plans/2026-12-04-menu-bar-contrast.md). Synthetic RED/GREEN and representative contrast calculations recorded in [memory monitor](../memory-monitor.md). macOS device verification and independent S9 circuits NOT_RUN; WIP pending device evidence. Lesson: use native status bar text and semantic icon tint; theme preference is not guaranteed to match wallpaper-dependent bar appearance.
