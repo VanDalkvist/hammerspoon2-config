@@ -12,19 +12,20 @@ function parseStatus(raw,id){
         const s=JSON.parse(raw);
         if(s.version!==1||s.job!==id||!Object.hasOwn(statusNames,s.status)||n(s.updatedAt)===null||n(s.nextAt)===null||n(s.intervalMinutes)===null||s.intervalMinutes===0||!s.counts||typeof s.counts!=="object")return null;
         return {status:s.status,phase:safe(s.phase),reason:safe(s.reason),intervalMinutes:s.intervalMinutes,
-            updatedAt:s.updatedAt,nextAt:s.nextAt,finishedAt:n(s.finishedAt),cooldownUntil:n(s.cooldownUntil),hold:s.hold===true,
+            manualReady:typeof s.manualToken==="string"&&/^[a-f0-9]{16}$/.test(s.manualToken),updatedAt:s.updatedAt,nextAt:s.nextAt,finishedAt:n(s.finishedAt),cooldownUntil:n(s.cooldownUntil),hold:s.hold===true,
             counts:Object.fromEntries(counts.map(k=>[k,n(s.counts[k])]))};
     }catch(_){return null;}
 }
 function clock(t){return new Date(t).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});}
-function projectJobs(read,processes,fresh,now=Date.now()){
+function projectJobs(read,processes,fresh,now=Date.now(),action=null){
     const rows=jobs.map(([id,label])=>{
+        const button=reason=>action?{action:action(id,reason)}:{};
         const process=processes.find(p=>p.name==="ferma-"+id);
         let s=null;try{s=parseStatus(read(id),id);}catch(_){}
-        if(!fresh)return {label,value:"PM2 unknown",tone:"unknown",detail:s?"Last recorded: "+statusNames[s.status]:"No verified supervisor observation"};
-        if(!process||process.status!=="online")return {label,value:process?"Offline":"Not installed",tone:process?"warning":"unknown",detail:s?"Last recorded: "+statusNames[s.status]:"No active scheduler"};
-        if(!s)return {label,value:"Status unavailable",tone:"unknown",detail:"Supervisor online · no valid receipt"};
-        if(now>s.nextAt+90000)return {label,value:"Status stale",tone:"warning",detail:"Supervisor online · last recorded "+statusNames[s.status]};
+        if(!fresh)return {...button("PM2 status unavailable"),label,value:"PM2 unknown",tone:"unknown",detail:s?"Last recorded: "+statusNames[s.status]:"No verified supervisor observation"};
+        if(!process||process.status!=="online")return {...button("Scheduler offline"),label,value:process?"Offline":"Not installed",tone:process?"warning":"unknown",detail:s?"Last recorded: "+statusNames[s.status]:"No active scheduler"};
+        if(!s)return {...button("Scheduler receipt unavailable"),label,value:"Status unavailable",tone:"unknown",detail:"Supervisor online · no valid receipt"};
+        if(now>s.nextAt+90000)return {...button("Scheduler receipt stale"),label,value:"Status stale",tone:"warning",detail:"Supervisor online · last recorded "+statusNames[s.status]};
         const c=s.counts;
         const tone=s.hold||["failed","interrupted"].includes(s.status)?"critical":["paused","deferred","review"].includes(s.status)?"warning":s.status==="waiting"?"unknown":"normal";
         let value=s.hold?"On hold":statusNames[s.status],ratio=null;
@@ -50,14 +51,14 @@ function projectJobs(read,processes,fresh,now=Date.now()){
         if(s.hold)parts.push("Reconcile before resume");
         else if(s.cooldownUntil!==null&&s.cooldownUntil>now)parts.push("Cooldown until "+clock(s.cooldownUntil));
         else parts.push("Next slot "+clock(s.nextAt));
-        return {label,value,tone,ratio,detail:parts.join(" · ")};
+        return {...button(!s.manualReady?"Update scheduler":s.status==="running"?"Already running":s.hold?"Reconcile before resume":s.cooldownUntil>now?"Quota cooldown":null),label,value,tone,ratio,detail:parts.join(" · ")};
     });
     return {title:"Ferma pipelines",note:"Independent schedules · actual worker receipts",rows};
 }
-function createFermaJobSection(fs){
+function createFermaJobSection(fs,action=null){
     return (processes,fresh)=>projectJobs(id=>{
         if(typeof fs?.read!=="function"||typeof fs?.homeDirectory!=="function")return null;
-        return fs.read(fs.homeDirectory()+"/.local/state/harness-settings/ferma-jobs/"+id+".json");
-    },processes,fresh);
+        return fs.read(fs.homeDirectory()+"/.local/state/harness-settings/ferma-jobs/"+id+".json",0,16385);
+    },processes,fresh,Date.now(),action);
 }
 module.exports={parseStatus,projectJobs,createFermaJobSection};

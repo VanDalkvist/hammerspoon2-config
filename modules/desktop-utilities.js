@@ -8,9 +8,11 @@ for(const name of ["memory-monitor","clipboard-history","pm2-status","browser-ur
         const start=require("./"+name+".js");
         if(name==="memory-monitor")start(hs,undefined,panel);
         else if(name==="pm2-status"){
-            const project=require("./ferma-jobs.js").createFermaJobSection(hs.fs);
-            const backup=require("./backup-job.js").createBackupSection(hs.fs);
-            start(hs,undefined,panel,(data,fresh)=>[project(data,fresh),backup(data,fresh)]);
+            let update=()=>{};
+            const controls=require("./job-actions.js").createJobActions(hs,()=>update());
+            const project=require("./ferma-jobs.js").createFermaJobSection(hs.fs,controls.action);
+            const backup=require("./backup-job.js").createBackupSection(hs.fs,controls.action);
+            start(hs,undefined,panel,(data,fresh,refresh)=>{update=refresh;return [controls.decorate(project(data,fresh),["import","enrich","publish"]),controls.decorate(backup(data,fresh),["backup"])]});
         }
         else start(hs);
         console.log("[Desktop utilities] "+name+" LOADED");

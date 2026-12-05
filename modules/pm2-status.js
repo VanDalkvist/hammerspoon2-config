@@ -103,7 +103,7 @@ module.exports=function startPM2(hs, Image=typeof HSImage!=="undefined"?HSImage:
         const sorted=[...data].sort((a,b)=>Number(a.status==="online")-Number(b.status==="online")||(b.memory??-1)-(a.memory??-1)||a.name.localeCompare(b.name));
         const max=Math.max(0,...data.map(p=>p.memory??0));
         const state=!fresh?{label:known?"Stale":"Unavailable",tone:"unknown"}:data.length===0?{label:"Empty",tone:"unknown"}:online===data.length?{label:"Online",tone:"normal"}:{label:"Attention",tone:"warning"};
-        const extra=typeof sections==="function"?sections(data,fresh):[];
+        const extra=typeof sections==="function"?sections(data,fresh,()=>panel?.update?.(item)):[];
         return {title:"Services",state,height:Math.min(extra.length?720:540,260+Math.min(data.length,8)*45+(extra.length?260:0)),
             summary:[{label:"Online",value:known?online+"/"+data.length:"—"},{label:"Total RAM",value:ram===null?"—":Math.round(ram/1048576)+" MB"},{label:"Total CPU",value:cpu===null?"—":cpu.toFixed(1)+"%"}],
             sections:[...extra,{title:"PM2 processes",note:known?(data.length>8?"Top 8; full list in right-click menu · ":"")+"Bars relative to largest reported footprint":"No snapshot available",
@@ -141,6 +141,7 @@ module.exports=function startPM2(hs, Image=typeof HSImage!=="undefined"?HSImage:
     }
     panelBound=panel?.bind?.(item,()=>nativeRows,panelModel)===true;
     render();refresh();hs.timer.doEvery(30,refresh);
+    if(panelBound)hs.timer.doEvery(2,()=>panel.update(item));
     console.log("[PM2] READY");
 };
 module.exports.queryPM2=queryPM2;

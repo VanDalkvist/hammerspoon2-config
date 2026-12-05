@@ -28,3 +28,5 @@ value="4 MB";p.update(d);d.click("left");w.apply();assert.equal(w.handler(curren
 const blocked=makeItem();p.bind(blocked,menu,()=>({...sample,sections:[{title:"Apps",rows:[{label:"Protected",value:"1 MB",action:{label:"Quit Protected",reason:"Protected app"}}]}]}));blocked.click("left");assert.ok(webs.at(-1).html.includes('disabled aria-disabled="true"'));assert.ok(webs.at(-1).html.includes("Protected app"));blocked.click("left");
 const original=hs.ui.webview;hs.ui.webview=()=>{const w=original();delete w.onMessage;return w};d.click("left");assert.ok(webs.at(-1).html.includes("WebView actions unavailable"));assert.ok(webs.at(-1).html.includes("static snapshot"));d.click("left");
 console.log("Menu panels async checks PASS");
+
+assert.ok(renderPanel({...sample,sections:[{title:"Jobs",rows:[{label:"Enrich",value:"Scheduled",actionKind:"run",actionLabel:"Run enrich",actionKey:"a1"}]}]}).includes('>▶</button>'));

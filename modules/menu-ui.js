@@ -6,10 +6,11 @@ function prepareActions(model,enabled,start=0){
     const actions=new Map();
     const sections=(model.sections||[]).map(s=>({...s,rows:(s.rows||[]).map(r=>{
         const {action,...view}=r;
+        const actionKind=action?.kind==="run"?"run":"quit";
         if(typeof action?.label!=="string")return view;
-        if(!enabled||typeof action.run!=="function")return {...view,actionLabel:action.label,actionUnavailable:action.reason||"WebView actions unavailable · use right-click menu"};
+        if(!enabled||typeof action.run!=="function")return {...view,actionKind,actionLabel:action.label,actionUnavailable:action.reason||"WebView actions unavailable · use right-click menu"};
         const key="a"+(start+actions.size);actions.set(key,action.run);
-        return {...view,actionKey:key,actionLabel:action.label};
+        return {...view,actionKind,actionKey:key,actionLabel:action.label};
     })}));
     return {model:{...model,sections},actions};
 }
@@ -20,7 +21,7 @@ function renderContent(model){
     const metric=m=>'<div class="metric"><div class="label">'+e(m.label)+'</div><div class="number">'+e(m.value)+'</div></div>';
     const row=r=>{
         const width=percent(r.ratio);
-        return '<div class="row"><div class="line"><span class="name">'+(r.tone?'<i class="dot '+tone(r.tone)+'"></i>':"")+e(r.label)+'</span><span class="value">'+e(r.value)+'</span>'+(r.actionLabel?'<button type="button" class="row-action" '+(r.actionUnavailable?'disabled aria-disabled="true"':'data-action="'+e(r.actionKey)+'"')+' aria-label="'+e(r.actionLabel)+'" title="'+e(r.actionUnavailable||r.actionLabel)+'">×</button>':'')+'</div>'+
+        return '<div class="row"><div class="line"><span class="name">'+(r.tone?'<i class="dot '+tone(r.tone)+'"></i>':"")+e(r.label)+'</span><span class="value">'+e(r.value)+'</span>'+(r.actionLabel?'<button type="button" class="row-action '+(r.actionKind==="run"?"run-action":"")+'" '+(r.actionUnavailable?'disabled aria-disabled="true"':'data-action="'+e(r.actionKey)+'"')+' aria-label="'+e(r.actionLabel)+'" title="'+e(r.actionUnavailable||r.actionLabel)+'">'+(r.actionKind==="run"?"▶":"×")+'</button>':'')+'</div>'+
             (width===null?"":'<div class="track"><div class="fill '+tone(r.tone||"normal")+'" style="width:'+width+'%"></div></div>')+
             (r.detail||r.actionUnavailable?'<div class="detail">'+e([r.detail,r.actionUnavailable].filter(Boolean).join(" · "))+'</div>':"")+'</div>';
     };
@@ -36,7 +37,7 @@ function renderPanel(model,bridge=false){
         '@media(prefers-color-scheme:dark){:root{--paper:#222624;--card:#2d3230;--ink:#f0f2ef;--muted:#acb6af;--line:#404842;--track:#414a43;--normal:#8db79a;--warning:#dbb171;--critical:#e49a94;--unknown:#a3afa6}}'+
         '*{box-sizing:border-box}html,body{margin:0;min-height:100%;background:var(--paper);color:var(--ink);font:13px -apple-system,BlinkMacSystemFont,sans-serif;font-variant-numeric:tabular-nums}body{padding:16px}header{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}h1{font-size:20px;font-weight:650;margin:0;letter-spacing:-.5px}.state{font-size:11px;font-weight:600;display:flex;align-items:center;gap:5px;white-space:nowrap}.state i,.dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:currentColor;flex:none}.normal{color:var(--normal)}.warning{color:var(--warning)}.critical{color:var(--critical)}.unknown{color:var(--unknown)}'+
         '.summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(85px,1fr));gap:6px;margin-bottom:12px}.metric{background:var(--card);border:1px solid var(--line);border-radius:9px;padding:9px 10px;min-width:0}.label{color:var(--muted);font-size:11px;line-height:1.3}.number{font-size:19px;line-height:1.25;font-weight:620;letter-spacing:-.5px;margin-top:5px;overflow-wrap:anywhere}section{margin:10px 0;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:11px 12px}.section-title{font-weight:600;font-size:12px}.note,.detail,footer{color:var(--muted);font-size:11px;line-height:1.4}.note{margin-top:3px}.row{padding:8px 0;border-bottom:1px solid var(--line)}.row:last-child{border-bottom:0;padding-bottom:1px}.line{display:flex;align-items:center;justify-content:space-between;gap:8px}.name{display:flex;align-items:center;gap:6px;min-width:0;overflow-wrap:anywhere}.value{font-weight:600;white-space:nowrap}.track{height:4px;border-radius:8px;background:var(--track);margin-top:6px;overflow:hidden}.fill{height:100%;border-radius:8px;background:currentColor}.detail{margin-top:4px}footer{margin-top:10px}'+
-        '.row-action{flex:none;border:1px solid var(--line);border-radius:6px;background:transparent;color:var(--critical);font:18px -apple-system,sans-serif;width:24px;height:24px;line-height:20px;cursor:pointer;padding:0}.row-action:hover,.row-action:focus-visible{color:var(--critical);border-color:var(--critical)}.row-action:disabled{cursor:default;color:var(--muted);opacity:.65}'+'</style></head><body><main id="panel-content">'+renderContent(model)+'</main>'+(interactive?'<script nonce="panel-actions">'+actionScript+'</script>':'')+'</body></html>';
+        '.row-action{flex:none;border:1px solid var(--line);border-radius:6px;background:transparent;color:var(--critical);font:18px -apple-system,sans-serif;width:24px;height:24px;line-height:20px;cursor:pointer;padding:0}.row-action:hover,.row-action:focus-visible{color:var(--critical);border-color:var(--critical)}.row-action.run-action{color:var(--normal);font-size:13px}.row-action.run-action:hover,.row-action.run-action:focus-visible{border-color:var(--normal)}.row-action:disabled{cursor:default;color:var(--muted);opacity:.65}'+'</style></head><body><main id="panel-content">'+renderContent(model)+'</main>'+(interactive?'<script nonce="panel-actions">'+actionScript+'</script>':'')+'</body></html>';
 }
 function panelFrame(screen,point,height){
     if(!screen||!point||![screen.x,screen.y,screen.w,screen.h,point.x].every(Number.isFinite))return null;

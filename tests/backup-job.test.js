@@ -12,3 +12,5 @@ assert.equal(projectBackup(read(base,null),[],true,now).rows[0].value,"Not insta
 assert.equal(projectBackup(read(base,null),process,false,now).rows[0].value,"PM2 unknown");
 assert.equal(projectBackup(read(base,null),process,true,base.nextAt+91000).rows[0].value,"Status stale");
 console.log("Backup presentation PASS");
+
+const manual=(id,reason)=>({id,reason});assert.equal(projectBackup(read({...base,status:"complete",manualToken:"1234567890abcdef"},null),process,true,now,manual).rows[0].action.reason,null);assert.equal(projectBackup(read({...base,manualToken:"1234567890abcdef"},null),process,true,now,manual).rows[0].action.reason,"Already running");

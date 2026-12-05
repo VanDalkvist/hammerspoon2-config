@@ -1,0 +1,39 @@
+// Native task adapter; fixed operation names only. Scheduler decides admission.
+const names=new Set(["import","enrich","publish","backup"]);
+const labels={accepted:"Run accepted",busy:"Already running",hold:"Reconcile before resume",cooldown:"Quota cooldown",stopping:"Scheduler stopping",failed:"Launch failed",unavailable:"Run unconfirmed · inspect status before retry"};
+function createJobActions(hs,onChange=()=>{}){
+ const pending=new Map(),feedback=new Map();
+ function action(id,reason){
+  const base={kind:"run",label:"Run "+id};
+  if(!names.has(id))return {...base,reason:"Unknown operation"};
+  if(pending.has(id))return {...base,reason:"Requesting launch"};
+  if(reason)return {...base,reason};
+  return {...base,run:()=>launch(id)};
+ }
+ function launch(id){
+  if(!names.has(id)||pending.has(id))return "Action unavailable";
+  let output="",task,timer,settled=false;
+  const finish=code=>{
+   if(settled)return;settled=true;if(timer)timer.stop();pending.delete(id);
+   let status="unavailable";
+   try{if(code===0&&output.length<=512){const r=JSON.parse(output);if(Object.hasOwn(labels,r.status))status=r.status;}}catch(_){}
+   feedback.set(id,labels[status]);onChange();
+  };
+  try{
+   task=hs.task.create("/bin/sh",["-c",'export PATH="$HOME/.local/bin:$HOME/.bun/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:$PATH"; exec node "$HOME/Projects/harness-settings/scripts/run-job.cjs" "$1"',"run-job",id],finish,null,(stream,data)=>{
+    if(stream==="stdout"&&!settled){if(output.length+data.length>512)output="!".repeat(513);else output+=data;}
+   });
+   pending.set(id,task);feedback.delete(id);
+   timer=hs.timer.doAfter(6,()=>{finish(1);try{task.kill9();}catch(_){}});
+   task.start();task.closeInput();onChange();return "Requesting launch";
+  }catch(_){finish(1);return "Action unavailable";}
+ }
+ function decorate(section,ids){
+  return {...section,rows:section.rows.map((row,i)=>{
+   const id=ids[i],message=feedback.get(id);
+   return message?{...row,detail:[row.detail,message].filter(Boolean).join(" · ")}:row;
+  })};
+ }
+ return {action,decorate};
+}
+module.exports={createJobActions};

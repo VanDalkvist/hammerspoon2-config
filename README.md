@@ -41,7 +41,7 @@ Run `./scripts/mac-audit.sh` from the checkout. It creates a private `mac-audit.
 
 ## Verify
 
-Run `node tests/hot-reload.test.js && node tests/desktop-logic.test.js && node tests/menu-ui.test.js && node tests/pm2-status.test.js && node tests/ferma-jobs.test.js && node tests/backup-job.test.js && node tests/clipboard-images.test.js && node tests/memory-monitor.test.js && node tests/mac-services.test.js` (synthetic checks; Node is only needed for testing). Reload Config and verify screenshot paste. For live checkout, touch `modules/screenshots.js` and confirm the hot reload log. The installer prints a backup directory containing prior files.
+Run `node tests/hot-reload.test.js && node tests/desktop-logic.test.js && node tests/menu-ui.test.js && node tests/pm2-status.test.js && node tests/ferma-jobs.test.js && node tests/backup-job.test.js && node tests/job-actions.test.js && node tests/clipboard-images.test.js && node tests/memory-monitor.test.js && node tests/mac-services.test.js` (synthetic checks; Node is only needed for testing). Reload Config and verify screenshot paste. For live checkout, touch `modules/screenshots.js` and confirm the hot reload log. The installer prints a backup directory containing prior files.
 
 ## Module development
 
@@ -52,3 +52,5 @@ Hammerspoon 2 API: https://www.hammerspoon.org/2/
 Global Option+1/2 shortcuts reserve the corresponding special-character input combinations while enabled. Disable the modules if those keys are needed for typing.
 
 PM2 Backup section reads only bounded local status and receipt counts; scheduling is in harness-settings and backup behavior is in the vArc backup module. No backup execution or iii connection in Hammerspoon.
+
+Manual run buttons (▶) for import/enrich/publish/backup dispatch fixed operation names to harness-settings run-job.cjs, which addresses the existing scheduler instance. Busy, hold, cooldown, missing status and old scheduler disable actions. Result of request shown separately from worker receipt. Existing memory quit remains unchanged. Scheduler update is required; native WebView and PM2 acceptance pending.

@@ -13,3 +13,5 @@ assert.equal(projectJobs(id=>map[id],all,false,at).rows[0].value,"PM2 unknown");
 assert.equal(parseStatus("broken","import"),null);assert.equal(parseStatus(state("enrich","running"),"import"),null);assert.equal(parseStatus(state("import","running",{commits:-1},{phase:"<script>"}),"import").phase,null);
 const read=[];createFermaJobSection({homeDirectory:()=>"/fixture",read:p=>{read.push(p);return null}})(all,true);assert.equal(read.length,3);
 console.log("Ferma job view projection PASS");
+
+map.import=state("import","waiting",{},{manualToken:"1234567890abcdef"});const manual=(id,reason)=>({id,reason});let buttons=projectJobs(id=>map[id],all,true,at,manual);assert.equal(buttons.rows[0].action.reason,null);assert.equal(buttons.rows[1].action.reason,"Update scheduler");map.enrich=state("enrich","paused",{},{manualToken:"1234567890abcdef",cooldownUntil:at+600000});buttons=projectJobs(id=>map[id],all,true,at,manual);assert.equal(buttons.rows[1].action.reason,"Quota cooldown");assert.equal(projectJobs(id=>map[id],all,false,at,manual).rows[0].action.reason,"PM2 status unavailable");
