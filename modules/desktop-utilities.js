@@ -9,7 +9,8 @@ for(const name of ["memory-monitor","clipboard-history","pm2-status","browser-ur
         if(name==="memory-monitor")start(hs,undefined,panel);
         else if(name==="pm2-status"){
             const project=require("./ferma-jobs.js").createFermaJobSection(hs.fs);
-            start(hs,undefined,panel,(data,fresh)=>[project(data,fresh)]);
+            const backup=require("./backup-job.js").createBackupSection(hs.fs);
+            start(hs,undefined,panel,(data,fresh)=>[project(data,fresh),backup(data,fresh)]);
         }
         else start(hs);
         console.log("[Desktop utilities] "+name+" LOADED");
