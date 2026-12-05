@@ -30,3 +30,5 @@ const original=hs.ui.webview;hs.ui.webview=()=>{const w=original();delete w.onMe
 console.log("Menu panels async checks PASS");
 
 assert.ok(renderPanel({...sample,sections:[{title:"Jobs",rows:[{label:"Enrich",value:"Scheduled",actionKind:"run",actionLabel:"Run enrich",actionKey:"a1"}]}]}).includes('>▶</button>'));
+
+assert.ok(renderPanel(sample,true).includes('id="action-feedback"'));assert.ok(renderPanel(sample,true).includes('WebView bridge unavailable · use right-click menu'));

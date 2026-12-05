@@ -54,3 +54,5 @@ Global Option+1/2 shortcuts reserve the corresponding special-character input co
 PM2 Backup section reads only bounded local status and receipt counts; scheduling is in harness-settings and backup behavior is in the vArc backup module. No backup execution or iii connection in Hammerspoon.
 
 Manual run buttons (▶) for import/enrich/publish/backup dispatch fixed operation names to harness-settings run-job.cjs, which addresses the existing scheduler instance. Busy, hold, cooldown, missing status and old scheduler disable actions. Result of request shown separately from worker receipt. Existing memory quit remains unchanged. Scheduler update is required; native WebView and PM2 acceptance pending.
+
+Manual controls: immediate WebView request feedback, sanitized helper failure reasons and native right-click fallback. Incident INC-MANUAL-JOBS-001 tracked in harness-settings. Device clicks not verified.

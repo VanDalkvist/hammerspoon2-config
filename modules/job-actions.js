@@ -1,6 +1,7 @@
 // Native task adapter; fixed operation names only. Scheduler decides admission.
 const names=new Set(["import","enrich","publish","backup"]);
 const labels={accepted:"Run accepted",busy:"Already running",hold:"Reconcile before resume",cooldown:"Quota cooldown",stopping:"Scheduler stopping",failed:"Launch failed",unavailable:"Run unconfirmed · inspect status before retry"};
+const reasons={scheduler_update_required:"Update scheduler before launch",receipt_missing:"Scheduler receipt missing",invalid_receipt:"Invalid scheduler receipt",unsafe_receipt:"Unsafe scheduler receipt",socket_or_ack_unavailable:"Scheduler socket or acknowledgement unavailable · inspect status",preflight_failed:"Launch preflight failed"};
 function createJobActions(hs,onChange=()=>{}){
  const pending=new Map(),feedback=new Map();
  function action(id,reason){
@@ -15,9 +16,9 @@ function createJobActions(hs,onChange=()=>{}){
   let output="",task,timer,settled=false;
   const finish=code=>{
    if(settled)return;settled=true;if(timer)timer.stop();pending.delete(id);
-   let status="unavailable";
-   try{if(code===0&&output.length<=512){const r=JSON.parse(output);if(Object.hasOwn(labels,r.status))status=r.status;}}catch(_){}
-   feedback.set(id,labels[status]);onChange();
+   let status="unavailable",reason=null;
+   try{if(code===0&&output.length<=512){const r=JSON.parse(output);if(Object.hasOwn(labels,r.status))status=r.status;if(Object.hasOwn(reasons,r.reason))reason=reasons[r.reason];}}catch(_){}
+   feedback.set(id,reason||labels[status]);onChange();
   };
   try{
    task=hs.task.create("/bin/sh",["-c",'export PATH="$HOME/.local/bin:$HOME/.bun/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:$PATH"; exec node "$HOME/Projects/harness-settings/scripts/run-job.cjs" "$1"',"run-job",id],finish,null,(stream,data)=>{

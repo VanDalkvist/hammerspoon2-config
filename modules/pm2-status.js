@@ -93,7 +93,15 @@ module.exports=function startPM2(hs, Image=typeof HSImage!=="undefined"?HSImage:
         }
         rows.push({title:"-"},{title:"Refresh services",disabled:!!active,fn:refresh});
         nativeRows=rows;
-        if(!panelBound)item.setMenu(rows);
+        if(!panelBound)item.setMenu(nativeMenu());
+    }
+    function nativeMenu(){
+        const extra=typeof sections==="function"?sections(processes||[],fresh,()=>panel?.update?.(item)):[];
+        const jobs=extra.flatMap(s=>(s.rows||[]).filter(r=>r.action?.kind==="run").map(r=>{
+            const a=r.action,enabled=typeof a.run==="function";
+            return {title:"▶ "+a.label+(enabled?"":" · "+(a.reason||"Unavailable")),disabled:!enabled,...(enabled?{fn:()=>{a.run();}}:{})};
+        }));
+        return jobs.length?[...nativeRows,{title:"-"},...jobs]:nativeRows;
     }
     function panelModel(){
         const data=processes||[],known=processes!==null;
@@ -139,7 +147,7 @@ module.exports=function startPM2(hs, Image=typeof HSImage!=="undefined"?HSImage:
             task.start();task.closeInput();render();
         }catch(_){finish(43);}
     }
-    panelBound=panel?.bind?.(item,()=>nativeRows,panelModel)===true;
+    panelBound=panel?.bind?.(item,nativeMenu,panelModel)===true;
     render();refresh();hs.timer.doEvery(30,refresh);
     if(panelBound)hs.timer.doEvery(2,()=>panel.update(item));
     console.log("[PM2] READY");

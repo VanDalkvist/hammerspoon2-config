@@ -43,3 +43,5 @@ assert.ok(result.calls.every(([bin])=>["/usr/bin/which","/bin/ps"].includes(bin)
 result=helper({hook:true});assert.equal(result.exit,0);assert.equal(result.endpoint,"/fixture/custom/rpc.sock");
 assert.equal(helper({version:"8.0.0"}).exit,45);assert.equal(helper({socket:false}).exit,42);assert.equal(helper({uid:502}).exit,43);assert.equal(helper({error:true}).exit,44);
 console.log("PM2 live menu checks PASS");
+
+let run=0,menuFn;const fallbackPanel={bind(target,menu){menuFn=menu;return false;},update(){}};start(hs,Image,fallbackPanel,()=>[{rows:[{action:{kind:"run",label:"Run import",run(){run++;}}},{action:{kind:"run",label:"Run enrich",reason:"Already running"}}]}]);const manualRows=menuFn().filter(r=>r.title.startsWith("▶"));assert.equal(manualRows.length,2);assert.equal(manualRows[1].disabled,true);manualRows[0].fn();assert.equal(run,1);

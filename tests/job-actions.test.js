@@ -12,3 +12,5 @@ tasks[0].output("stdout",'{"status":"accepted"}');tasks[0].finish(0);
 assert.ok(controls.decorate({rows:[{detail:"waiting"}]},["enrich"]).rows[0].detail.includes("Run accepted"));
 assert.ok(changes>=2);
 console.log("Manual action adapter PASS");
+
+const again=controls.action("enrich",null);again.run();tasks[1].output("stdout",'{"status":"unavailable","reason":"scheduler_update_required"}');tasks[1].finish(0);assert.ok(controls.decorate({rows:[{}]},["enrich"]).rows[0].detail.includes("Update scheduler before launch"));
