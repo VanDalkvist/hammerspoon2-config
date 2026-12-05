@@ -1,0 +1,14 @@
+const assert=require("node:assert/strict");
+const {parseStatus,projectJobs,createFermaJobSection}=require("../modules/ferma-jobs.js");
+const at=1700000000000;
+const state=(job,status,counts={},rest={})=>JSON.stringify({version:1,job,status,counts,updatedAt:at,nextAt:at+60000,intervalMinutes:15,...rest});
+const all=["import","enrich","publish"].map(id=>({name:"ferma-"+id,status:"online"}));
+const map={import:state("import","running",{completed:150,expected:200,commits:250}),enrich:state("enrich","running",{verified:100,pending:800,ready:200}),publish:state("publish","running",{},{phase:"r2_publish"})};
+let section=projectJobs(id=>map[id],all,true,at);assert.equal(section.rows[0].ratio,.75);assert.ok(section.rows[0].value.includes("150/200"));assert.equal(section.rows[1].ratio,.125);assert.ok(section.rows[1].detail.includes("100 verified"));assert.ok(section.rows[1].detail.includes("pending at start"));assert.equal(section.rows[2].ratio,null);assert.ok(section.rows[2].detail.includes("r2 publish"));
+map.enrich=state("enrich","paused",{pending:700,ready:300},{reason:"codex_usage_limit_reached",cooldownUntil:at+600000});
+section=projectJobs(id=>map[id],all,true,at);assert.equal(section.rows[1].tone,"warning");assert.ok(section.rows[1].detail.includes("Cooldown until"));assert.equal(section.rows[1].ratio,.3);
+map.publish=state("publish","failed",{},{hold:true,reason:"missing_or_mismatched_receipt"});section=projectJobs(id=>map[id],all,true,at);assert.equal(section.rows[2].value,"On hold");assert.ok(section.rows[2].detail.includes("Reconcile"));
+assert.equal(projectJobs(id=>map[id],all,false,at).rows[0].value,"PM2 unknown");assert.equal(projectJobs(id=>map[id],[],true,at).rows[0].value,"Not installed");assert.equal(projectJobs(id=>map[id],all,true,at+200000).rows[0].value,"Status stale");
+assert.equal(parseStatus("broken","import"),null);assert.equal(parseStatus(state("enrich","running"),"import"),null);assert.equal(parseStatus(state("import","running",{commits:-1},{phase:"<script>"}),"import").phase,null);
+const read=[];createFermaJobSection({homeDirectory:()=>"/fixture",read:p=>{read.push(p);return null}})(all,true);assert.equal(read.length,3);
+console.log("Ferma job view projection PASS");

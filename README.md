@@ -12,6 +12,8 @@ Modular JavaScript macOS automation.
 
 ## Menu panels
 
+PM2 includes a Ferma pipelines section reading the three independent schedule receipts from the local `~/.local/state/harness-settings/ferma-jobs` directory. Supervisor availability, actual run state, import repo progress, verified/pending/ready counts, snapshot phase, cooldown, hold and next slot are distinct. Missing/stale data are explicit. Uses the existing PM2 30-second refresh and existing shared panel renderer. Schedule configuration and activation live in harness-settings.
+
 Left-click PM2, RAM, SSD or Brave for a compact local graphical snapshot. Click the same item again or close the native title bar to release the window. Right-click preserves the original native menu and actions. One lazy WebView across all panels; no remote content, JavaScript bridge, background web views or additional sampling. Theme follows WebKit system appearance. RAM top-app rows expose a confirmed graceful Quit action for regular third-party apps directly under /Applications. System/helper/background apps and Hammerspoon are excluded; no forced kill. A quit request is followed by observed termination; the open panel updates on fresh samples. Open panels update from existing samples; native application termination triggers a fresh memory sample. unavailable UI or insufficient screen space uses the native menu. Clipboard picker and shortcuts are unchanged. Requires the Hammerspoon 2 beta.4 WebView API on macOS 26+; device acceptance pending.
 
 ## Install
@@ -39,7 +41,7 @@ Run `./scripts/mac-audit.sh` from the checkout. It creates a private `mac-audit.
 
 ## Verify
 
-Run `node tests/hot-reload.test.js && node tests/desktop-logic.test.js && node tests/menu-ui.test.js && node tests/pm2-status.test.js && node tests/clipboard-images.test.js && node tests/memory-monitor.test.js && node tests/mac-services.test.js` (synthetic checks; Node is only needed for testing). Reload Config and verify screenshot paste. For live checkout, touch `modules/screenshots.js` and confirm the hot reload log. The installer prints a backup directory containing prior files.
+Run `node tests/hot-reload.test.js && node tests/desktop-logic.test.js && node tests/menu-ui.test.js && node tests/pm2-status.test.js && node tests/ferma-jobs.test.js && node tests/clipboard-images.test.js && node tests/memory-monitor.test.js && node tests/mac-services.test.js` (synthetic checks; Node is only needed for testing). Reload Config and verify screenshot paste. For live checkout, touch `modules/screenshots.js` and confirm the hot reload log. The installer prints a backup directory containing prior files.
 
 ## Module development
 

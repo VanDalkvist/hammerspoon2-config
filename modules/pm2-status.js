@@ -57,7 +57,7 @@ function queryPM2(proc,load,delay){
 const shellQuote=s=>"'"+s.replace(/'/g,"'\\''")+"'";
 const command='export PATH="$HOME/.local/bin:$HOME/.bun/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:$PATH"; exec node -e '+shellQuote("("+queryPM2.toString()+")(process,require,setTimeout)");
 
-module.exports=function startPM2(hs, Image=typeof HSImage!=="undefined"?HSImage:null, panel=null){
+module.exports=function startPM2(hs, Image=typeof HSImage!=="undefined"?HSImage:null, panel=null, sections=null){
     const item=hs.menubar.create(false);
     let status="Loading",active=null,processes=null,fresh=false,sampledAt=null,nativeRows=[];
     let panelBound=false;
@@ -103,9 +103,10 @@ module.exports=function startPM2(hs, Image=typeof HSImage!=="undefined"?HSImage:
         const sorted=[...data].sort((a,b)=>Number(a.status==="online")-Number(b.status==="online")||(b.memory??-1)-(a.memory??-1)||a.name.localeCompare(b.name));
         const max=Math.max(0,...data.map(p=>p.memory??0));
         const state=!fresh?{label:known?"Stale":"Unavailable",tone:"unknown"}:data.length===0?{label:"Empty",tone:"unknown"}:online===data.length?{label:"Online",tone:"normal"}:{label:"Attention",tone:"warning"};
-        return {title:"Services",state,height:Math.min(540,260+Math.min(data.length,8)*45),
+        const extra=typeof sections==="function"?sections(data,fresh):[];
+        return {title:"Services",state,height:Math.min(extra.length?720:540,260+Math.min(data.length,8)*45+(extra.length?260:0)),
             summary:[{label:"Online",value:known?online+"/"+data.length:"—"},{label:"Total RAM",value:ram===null?"—":Math.round(ram/1048576)+" MB"},{label:"Total CPU",value:cpu===null?"—":cpu.toFixed(1)+"%"}],
-            sections:[{title:"PM2 processes",note:known?(data.length>8?"Top 8; full list in right-click menu · ":"")+"Bars relative to largest reported footprint":"No snapshot available",
+            sections:[...extra,{title:"PM2 processes",note:known?(data.length>8?"Top 8; full list in right-click menu · ":"")+"Bars relative to largest reported footprint":"No snapshot available",
                 rows:sorted.slice(0,8).map(p=>({label:p.name,value:p.memory===null?"—":Math.round(p.memory/1048576)+" MB",ratio:max>0&&p.memory!==null?p.memory/max:null,tone:!fresh?"unknown":p.status==="online"?"normal":"warning",detail:p.status+" · CPU "+(p.cpu===null?"—":p.cpu+"%")+" · Restarts "+(p.restarts??"—")}))}],
             footer:(sampledAt?"Sample "+sampledAt.toLocaleTimeString():"No successful sample")+" · live samples · right-click for menu"};
     }
