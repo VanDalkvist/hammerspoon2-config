@@ -1,5 +1,5 @@
 const assert=require("node:assert/strict");
-const {parseStatus,projectJobs,createFermaJobSection}=require("../modules/ferma-jobs.js");
+const {parseStatus,projectJobs,createFermaJobSection,createLogCopy}=require("../modules/ferma-jobs.js");
 const at=1700000000000;
 const state=(job,status,counts={},rest={})=>JSON.stringify({version:1,job,status,counts,updatedAt:at,nextAt:at+60000,intervalMinutes:15,...rest});
 const all=["import","enrich","publish"].map(id=>({name:"ferma-"+id,status:"online"}));
@@ -15,3 +15,10 @@ const read=[];createFermaJobSection({homeDirectory:()=>"/fixture",read:p=>{read.
 console.log("Ferma job view projection PASS");
 
 map.import=state("import","waiting",{},{manualToken:"1234567890abcdef"});const manual=(id,reason)=>({id,reason});let buttons=projectJobs(id=>map[id],all,true,at,manual);assert.equal(buttons.rows[0].action.reason,null);assert.equal(buttons.rows[1].action.reason,"Update scheduler");map.enrich=state("enrich","paused",{},{manualToken:"1234567890abcdef",cooldownUntil:at+600000});buttons=projectJobs(id=>map[id],all,true,at,manual);assert.equal(buttons.rows[1].action.reason,"Quota cooldown");assert.equal(projectJobs(id=>map[id],all,false,at,manual).rows[0].action.reason,"PM2 status unavailable");
+
+map.enrich=state("enrich","running",{budget:500,runVerified:13,runSelected:25,batchNumber:2,batchSelected:50,batchDone:1,batchVerified:1});
+section=projectJobs(id=>map[id],all,true,at);assert.equal(section.rows[1].value,"Run 13/500");assert.equal(section.rows[1].ratio,13/500);
+let copied=null;const lines=[{version:1,job:"enrich",event:"job_started",at:at},{version:1,job:"enrich",event:"job_finished",at:at+1,exitCode:2}].map(JSON.stringify).join("\n")+"\n";
+const actionCopy=createLogCopy({homeDirectory:()=>"/fixture",read:p=>{assert(p.endsWith("enrich.last.jsonl"));return lines;}},{writeString:s=>{copied=s;return true;}},"enrich");
+assert.equal(actionCopy.run(),"Copied 2 JSON events");assert.equal(copied,lines);
+assert.equal(createLogCopy({homeDirectory:()=>"/fixture",read:()=>lines.slice(0,-1)},{writeString:()=>assert.fail()},"enrich").run(),"Log incomplete · try again");

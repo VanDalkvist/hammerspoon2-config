@@ -1,7 +1,7 @@
 // Read-only projection of scheduler status files. No Ferma execution or credentials.
 const jobs=[["import","Import"],["enrich","Enrichment"],["publish","Publish"]];
 const statusNames={waiting:"Scheduled",running:"Running",complete:"Complete",idle:"Unchanged",progress:"Batch complete",deferred:"Deferred",review:"Needs review",paused:"Paused",failed:"Failed",interrupted:"Interrupted"};
-const counts=["expected","completed","remaining","commits","failed","verified","pending","ready","claimed","active","batches","modelCalls","batchNumber","batchSelected","batchDone","batchVerified"];
+const counts=["expected","completed","remaining","commits","failed","verified","pending","ready","claimed","active","batches","modelCalls","batchNumber","batchSelected","batchDone","batchVerified","budget","selected","remainingBudget","runSelected","runVerified"];
 const n=v=>Number.isSafeInteger(v)&&v>=0?v:null;
 const f=v=>v===null?"—":String(v);
 const safe=v=>typeof v==="string"&&/^[a-z][a-z0-9_]{0,79}$/.test(v)?v:null;
@@ -17,9 +17,9 @@ function parseStatus(raw,id){
     }catch(_){return null;}
 }
 function clock(t){return new Date(t).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});}
-function projectJobs(read,processes,fresh,now=Date.now(),action=null){
+function projectJobs(read,processes,fresh,now=Date.now(),action=null,copy=null){
     const rows=jobs.map(([id,label])=>{
-        const button=reason=>action?{action:action(id,reason)}:{};
+        const button=reason=>({...action?{action:action(id,reason)}:{},...copy?{copyAction:copy(id)}:{}});
         const process=processes.find(p=>p.name==="ferma-"+id);
         let s=null;try{s=parseStatus(read(id),id);}catch(_){}
         if(!fresh)return {...button("PM2 status unavailable"),label,value:"PM2 unknown",tone:"unknown",detail:s?"Last recorded: "+statusNames[s.status]:"No verified supervisor observation"};
@@ -39,11 +39,15 @@ function projectJobs(read,processes,fresh,now=Date.now(),action=null){
             if(c.verified!==null)parts.push(f(c.verified)+" verified this run");
             if(c.pending!==null)parts.push(f(c.pending)+(s.status==="running"?" pending at start":" pending"));
             if(c.ready!==null)parts.push(f(c.ready)+(s.status==="running"?" ready at start":" ready"));
+            if(c.modelCalls!==null)parts.push(f(c.modelCalls)+" Codex calls");
+            const runVerified=c.runVerified??c.verified;
+            const budget=s.status==="running"&&c.budget>0&&runVerified!==null&&runVerified<=c.budget;
             const batch=s.status==="running"&&c.batchNumber>0&&c.batchSelected>0&&c.batchDone!==null&&c.batchDone<=c.batchSelected;
-            if(batch){ratio=c.batchDone/c.batchSelected;value="Batch "+c.batchNumber+" · "+c.batchDone+"/"+c.batchSelected;parts.push("Current batch · "+f(c.batchVerified)+" verified");}
+            if(budget){ratio=runVerified/c.budget;value="Run "+runVerified+"/"+c.budget;parts.push("Selected "+f(c.runSelected??c.selected)+"/"+c.budget);if(batch)parts.push("Repo batch "+c.batchNumber+" · "+c.batchDone+"/"+c.batchSelected);}
+            else if(batch){ratio=c.batchDone/c.batchSelected;value="Batch "+c.batchNumber+" · "+c.batchDone+"/"+c.batchSelected;parts.push("Current batch · "+f(c.batchVerified)+" verified");}
             else if(s.status==="running"&&c.pending>0&&c.verified!==null&&c.verified<=c.pending)ratio=c.verified/c.pending;
             if(s.status!=="running"&&c.ready!==null&&c.pending!==null&&c.ready+c.pending>0)ratio=c.ready/(c.ready+c.pending);
-            if(ratio!==null&&!batch)parts.push(s.status==="running"?"Verified / initial pending":"Ready / (ready + pending)");
+            if(ratio!==null&&!batch&&!budget)parts.push(s.status==="running"?"Verified / initial pending":"Ready / (ready + pending)");
         }
         if(s.status==="running"&&s.phase)parts.push(human(s.phase));
         else if(s.reason)parts.push(human(s.reason));
@@ -55,10 +59,26 @@ function projectJobs(read,processes,fresh,now=Date.now(),action=null){
     });
     return {title:"Ferma pipelines",note:"Independent schedules · actual worker receipts",rows};
 }
-function createFermaJobSection(fs,action=null){
+function createFermaJobSection(fs,action=null,clipboard=null){
+    const copy=clipboard?id=>createLogCopy(fs,clipboard,id):null;
     return (processes,fresh)=>projectJobs(id=>{
         if(typeof fs?.read!=="function"||typeof fs?.homeDirectory!=="function")return null;
         return fs.read(fs.homeDirectory()+"/.local/state/harness-settings/ferma-jobs/"+id+".json",0,16385);
-    },processes,fresh,Date.now(),action);
+    },processes,fresh,Date.now(),action,copy);
 }
-module.exports={parseStatus,projectJobs,createFermaJobSection};
+const MAX_LOG=4*1024*1024;
+function createLogCopy(fs,clipboard,id){
+ const base={kind:"copy",label:"Copy latest "+id+" log"};
+ if(!jobs.some(([key])=>key===id)||typeof fs?.read!=="function"||typeof clipboard?.writeString!=="function")return {...base,reason:"Log copy unavailable"};
+ return {...base,run(){
+  try{
+   const raw=fs.read(fs.homeDirectory()+"/.local/state/harness-settings/ferma-jobs/"+id+".last.jsonl",0,MAX_LOG+1);
+   if(typeof raw!=="string"||!raw.length)return "No captured job log yet";
+   if(raw.length>MAX_LOG||!raw.endsWith("\n"))return "Log incomplete · try again";
+   const rows=raw.trimEnd().split("\n").map(JSON.parse);
+   if(!rows.length||rows[0].event!=="job_started"||rows.some(e=>e.version!==1||e.job!==id||!Number.isSafeInteger(e.at)||typeof e.event!=="string"))return "Invalid job log";
+   return clipboard.writeString(raw)===true?"Copied "+rows.length+" JSON events"+(rows.at(-1).truncated?" · truncated":""):"Clipboard write failed";
+  }catch(_){return "Job log unavailable";}
+ }};
+}
+module.exports={parseStatus,projectJobs,createFermaJobSection,createLogCopy};

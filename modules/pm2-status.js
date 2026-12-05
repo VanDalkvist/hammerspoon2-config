@@ -97,9 +97,9 @@ module.exports=function startPM2(hs, Image=typeof HSImage!=="undefined"?HSImage:
     }
     function nativeMenu(){
         const extra=typeof sections==="function"?sections(processes||[],fresh,()=>panel?.update?.(item)):[];
-        const jobs=extra.flatMap(s=>(s.rows||[]).filter(r=>r.action?.kind==="run").map(r=>{
-            const a=r.action,enabled=typeof a.run==="function";
-            return {title:"▶ "+a.label+(enabled?"":" · "+(a.reason||"Unavailable")),disabled:!enabled,...(enabled?{fn:()=>{a.run();}}:{})};
+        const jobs=extra.flatMap(s=>(s.rows||[]).flatMap(r=>[r.action,r.copyAction].filter(a=>a?.kind==="run"||a?.kind==="copy")).map(a=>{
+            const enabled=typeof a.run==="function";
+            return {title:(a.kind==="copy"?"⧉ ":"▶ ")+a.label+(enabled?"":" · "+(a.reason||"Unavailable")),disabled:!enabled,...(enabled?{fn:()=>{a.run();}}:{})};
         }));
         return jobs.length?[...nativeRows,{title:"-"},...jobs]:nativeRows;
     }

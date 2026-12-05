@@ -32,3 +32,5 @@ console.log("Menu panels async checks PASS");
 assert.ok(renderPanel({...sample,sections:[{title:"Jobs",rows:[{label:"Enrich",value:"Scheduled",actionKind:"run",actionLabel:"Run enrich",actionKey:"a1"}]}]}).includes('>▶</button>'));
 
 assert.ok(renderPanel(sample,true).includes('id="action-feedback"'));assert.ok(renderPanel(sample,true).includes('WebView bridge unavailable · use right-click menu'));
+
+assert.ok(renderPanel({...sample,sections:[{title:"Jobs",rows:[{label:"Enrich",value:"Running",actionKind:"run",actionLabel:"Run enrich",actionKey:"a1",copyActionKind:"copy",copyActionLabel:"Copy latest enrich log",copyActionKey:"a2"}]}]}).includes('aria-label="Copy latest enrich log"'));

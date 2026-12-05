@@ -10,7 +10,7 @@ for(const name of ["memory-monitor","clipboard-history","pm2-status","browser-ur
         else if(name==="pm2-status"){
             let update=()=>{};
             const controls=require("./job-actions.js").createJobActions(hs,()=>update());
-            const project=require("./ferma-jobs.js").createFermaJobSection(hs.fs,controls.action);
+            const project=require("./ferma-jobs.js").createFermaJobSection(hs.fs,controls.action,hs.pasteboard);
             const backup=require("./backup-job.js").createBackupSection(hs.fs,controls.action);
             start(hs,undefined,panel,(data,fresh,refresh)=>{update=refresh;return [controls.decorate(project(data,fresh),["import","enrich","publish"]),controls.decorate(backup(data,fresh),["backup"])]});
         }
