@@ -22,8 +22,8 @@ function projectBackup(read,processes,fresh,now=Date.now(),action=null){
  const value=!fresh?"PM2 unknown":!process?"Not installed":!active?"Offline":!schedule?"Status unavailable":now>schedule.nextAt+90000?"Status stale":statuses[schedule.status];
  const tone=!active||!schedule?"unknown":now>schedule.nextAt+90000?"warning":["failed","interrupted","blocked"].includes(schedule.status)?"critical":["review","busy"].includes(schedule.status)?"warning":schedule.status==="waiting"?"unknown":"normal";
  const reason=!fresh?"PM2 status unavailable":!active?"Scheduler offline":!schedule?"Scheduler receipt unavailable":now>schedule.nextAt+90000?"Scheduler receipt stale":schedule.status==="running"?"Already running":!(/^[a-f0-9]{16}$/.test(schedule.manualToken||""))?"Update scheduler":null;
+ if(schedule){const last=n(schedule.finishedAt);if(last!==null)details.push("Last "+clock(last));details.push("Next "+clock(schedule.nextAt));}
  const rows=[{label:"GitHub → GitLab",value,tone,detail:details.join(" · "),...(action?{action:action("backup",reason)}:{})}];
- if(schedule){const last=n(schedule.finishedAt);rows.push({label:"Next backup",value:clock(schedule.nextAt),tone:active?"normal":"unknown",detail:last===null?"Daily · 02:00 UTC":"Last finish "+clock(last)});}
  return {title:"Backup",note:"Verified refs · daily PM2 schedule",rows};
 }
 function createBackupSection(fs,action=null){

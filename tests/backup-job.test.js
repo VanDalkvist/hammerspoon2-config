@@ -7,7 +7,7 @@ const read=(s,w)=>kind=>JSON.stringify(kind==="schedule"?s:w);
 let p=projectBackup(read(base,{startedAt:new Date(now).toISOString(),phase:"transfer_verify",counts:{examined:20,matched:12,pending:8}}),process,true,now);
 assert.equal(p.rows[0].value,"Running");assert.ok(p.rows[0].detail.includes("8 pending"));assert.ok(p.rows[0].detail.includes("transfer verify"));
 p=projectBackup(read({...base,status:"complete",counts:{verified:8,pending:0}},null),process,true,now);
-assert.equal(p.rows[0].value,"Verified");assert.ok(p.rows[0].detail.includes("8 verified"));assert.equal(p.rows.length,2);
+assert.equal(p.rows[0].value,"Verified");assert.ok(p.rows[0].detail.includes("8 verified"));assert.equal(p.rows.length,1);assert.ok(p.rows[0].detail.includes("Next "));
 assert.equal(projectBackup(read(base,null),[],true,now).rows[0].value,"Not installed");
 assert.equal(projectBackup(read(base,null),process,false,now).rows[0].value,"PM2 unknown");
 assert.equal(projectBackup(read(base,null),process,true,base.nextAt+91000).rows[0].value,"Status stale");

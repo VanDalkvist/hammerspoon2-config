@@ -112,9 +112,9 @@ module.exports=function startPM2(hs, Image=typeof HSImage!=="undefined"?HSImage:
         const max=Math.max(0,...data.map(p=>p.memory??0));
         const state=!fresh?{label:known?"Stale":"Unavailable",tone:"unknown"}:data.length===0?{label:"Empty",tone:"unknown"}:online===data.length?{label:"Online",tone:"normal"}:{label:"Attention",tone:"warning"};
         const extra=typeof sections==="function"?sections(data,fresh,()=>panel?.update?.(item)):[];
-        return {title:"Services",state,height:Math.min(extra.length?720:540,260+Math.min(data.length,8)*45+(extra.length?260:0)),
+        return {title:"Services",state,height:Math.min(720,180+(extra.length?extra.reduce((n,s)=>n+34+(s.rows||[]).length*60,0):Math.min(data.length,8)*45)),
             summary:[{label:"Online",value:known?online+"/"+data.length:"—"},{label:"Total RAM",value:ram===null?"—":Math.round(ram/1048576)+" MB"},{label:"Total CPU",value:cpu===null?"—":cpu.toFixed(1)+"%"}],
-            sections:[...extra,{title:"PM2 processes",note:known?(data.length>8?"Top 8; full list in right-click menu · ":"")+"Bars relative to largest reported footprint":"No snapshot available",
+            layout:"services",sections:typeof sections==="function"?extra:[{title:"PM2 processes",note:known?(data.length>8?"Top 8; full list in right-click menu · ":"")+"Bars relative to largest reported footprint":"No snapshot available",
                 rows:sorted.slice(0,8).map(p=>({label:p.name,value:p.memory===null?"—":Math.round(p.memory/1048576)+" MB",ratio:max>0&&p.memory!==null?p.memory/max:null,tone:!fresh?"unknown":p.status==="online"?"normal":"warning",detail:p.status+" · CPU "+(p.cpu===null?"—":p.cpu+"%")+" · Restarts "+(p.restarts??"—")}))}],
             footer:(sampledAt?"Sample "+sampledAt.toLocaleTimeString():"No successful sample")+" · live samples · right-click for menu"};
     }

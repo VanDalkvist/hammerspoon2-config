@@ -1,0 +1,3 @@
+# PM2 section composition
+
+Owner requests clean expandable real sections. Current source 62eecdec. Pure section registry with explicit memberships, independent domain projectors injected at desktop composition; duplicate membership rejected. One row per service projection, no repeated generic process list; unknown registrations remain visible in Other. Compact counts are PM2 supervisor observations, not job success. No PM2/config/product mutations. Tests: registry, backup, menu/action lifecycle, PM2 observation and native fallback PASS in isolated V8 fixtures. Real Hammerspoon appearance/device click and independent S9 pending. WIP main.

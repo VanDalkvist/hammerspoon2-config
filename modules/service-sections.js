@@ -1,0 +1,34 @@
+// PM2 presentation groups. Pure projection; no task, filesystem or PM2 calls.
+// Extend this list with another service group or inject a dedicated projector.
+const groups=[
+ {id:"ferma",title:"Ferma",services:[["ferma-import","Import"],["ferma-enrich","Enrichment"],["ferma-publish","Publish"]]},
+ {id:"telegram",title:"Telegram",services:[["telegram-mcp","Telegram MCP"]]},
+ {id:"brain",title:"Brain",services:[["gbrain-serve","GBrain"]]},
+ {id:"backup",title:"Backup",services:[["varc-backup","GitHub → GitLab"]]},
+ {id:"maintenance",title:"Maintenance",services:[["pm2-logrotate","Logrotate"]]},
+];
+function serviceRow(name,label,processes,fresh){
+ const p=processes.find(x=>x.name===name);
+ const value=!fresh?"Unknown":!p?"Not installed":p.status==="online"?(Number.isFinite(p.memory)?Math.round(p.memory/1048576)+" MB":"Online"):p.status;
+ const tone=!fresh||!p?"unknown":p.status==="online"?"normal":"warning";
+ const detail=p&&p.status!=="online"&&fresh?"CPU "+(p.cpu??"—")+"% · Restarts "+(p.restarts??"—"):null;
+ return {label,value,tone,detail};
+}
+function projectSections(processes,fresh,projectors={},definitions=groups){
+ const used=new Set(),ids=new Set();
+ const sections=definitions.map(g=>{
+  if(ids.has(g.id))throw Error("Duplicate service group");
+  ids.add(g.id);
+  const names=g.services.map(([name])=>name);
+  for(const name of names){if(used.has(name))throw Error("Duplicate service membership");used.add(name);}
+  const members=processes.filter(p=>names.includes(p.name));
+  const online=names.filter(name=>members.some(p=>p.name===name&&p.status==="online")).length;
+  const own=projectors[g.id];
+  const rows=typeof own==="function"?own(members,fresh).rows:g.services.map(([name,label])=>serviceRow(name,label,members,fresh));
+  return {id:g.id,title:g.title,headingStatus:fresh?online+"/"+names.length:"—",headingTone:!fresh?"unknown":online===names.length?"normal":"warning",rows};
+ });
+ const unassigned=processes.filter(p=>!used.has(p.name));
+ if(unassigned.length)sections.push({id:"other",title:"Other",headingStatus:String(unassigned.length),headingTone:"warning",rows:unassigned.map(p=>serviceRow(p.name,p.name,unassigned,fresh))});
+ return sections;
+}
+module.exports={groups,projectSections};

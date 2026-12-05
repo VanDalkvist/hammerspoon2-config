@@ -12,7 +12,12 @@ for(const name of ["memory-monitor","clipboard-history","pm2-status","browser-ur
             const controls=require("./job-actions.js").createJobActions(hs,()=>update());
             const project=require("./ferma-jobs.js").createFermaJobSection(hs.fs,controls.action,hs.pasteboard);
             const backup=require("./backup-job.js").createBackupSection(hs.fs,controls.action);
-            start(hs,undefined,panel,(data,fresh,refresh)=>{update=refresh;return [controls.decorate(project(data,fresh),["import","enrich","publish"]),controls.decorate(backup(data,fresh),["backup"])]});
+            const {projectSections}=require("./service-sections.js");
+            const projectors={
+                ferma:(data,fresh)=>controls.decorate(project(data,fresh),["import","enrich","publish"]),
+                backup:(data,fresh)=>controls.decorate(backup(data,fresh),["backup"])
+            };
+            start(hs,undefined,panel,(data,fresh,refresh)=>{update=refresh;return projectSections(data,fresh,projectors);});
         }
         else start(hs);
         console.log("[Desktop utilities] "+name+" LOADED");

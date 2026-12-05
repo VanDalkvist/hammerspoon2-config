@@ -41,7 +41,7 @@ Run `./scripts/mac-audit.sh` from the checkout. It creates a private `mac-audit.
 
 ## Verify
 
-Run `node tests/hot-reload.test.js && node tests/desktop-logic.test.js && node tests/menu-ui.test.js && node tests/pm2-status.test.js && node tests/ferma-jobs.test.js && node tests/backup-job.test.js && node tests/job-actions.test.js && node tests/clipboard-images.test.js && node tests/memory-monitor.test.js && node tests/mac-services.test.js` (synthetic checks; Node is only needed for testing). Reload Config and verify screenshot paste. For live checkout, touch `modules/screenshots.js` and confirm the hot reload log. The installer prints a backup directory containing prior files.
+Run `node tests/hot-reload.test.js && node tests/desktop-logic.test.js && node tests/menu-ui.test.js && node tests/pm2-status.test.js && node tests/service-sections.test.js && node tests/ferma-jobs.test.js && node tests/backup-job.test.js && node tests/job-actions.test.js && node tests/clipboard-images.test.js && node tests/memory-monitor.test.js && node tests/mac-services.test.js` (synthetic checks; Node is only needed for testing). Reload Config and verify screenshot paste. For live checkout, touch `modules/screenshots.js` and confirm the hot reload log. The installer prints a backup directory containing prior files.
 
 ## Module development
 
@@ -56,3 +56,7 @@ PM2 Backup section reads only bounded local status and receipt counts; schedulin
 Manual run buttons (▶) for import/enrich/publish/backup dispatch fixed operation names to harness-settings run-job.cjs, which addresses the existing scheduler instance. Busy, hold, cooldown, missing status and old scheduler disable actions. Result of request shown separately from worker receipt. Existing memory quit remains unchanged. Scheduler update is required; native WebView and PM2 acceptance pending.
 
 Manual controls: immediate WebView request feedback, sanitized helper failure reasons and native right-click fallback. Incident INC-MANUAL-JOBS-001 tracked in harness-settings. Device clicks not verified.
+
+## PM2 sections
+
+`modules/service-sections.js` is the pure section registry and projection. Add a group with an explicit id, title and service name/label pairs; optional product projectors are injected by desktop-utilities.js. The PM2 panel renders those sections once, with a supervisor count per group. Unexpected registered services remain visible in Other. Native right-click retains full process inventory and actions. Product progress/copy/run contracts unchanged; backup schedule details consolidated into its row. No scheduler or PM2 state mutation. Native layout verification pending.

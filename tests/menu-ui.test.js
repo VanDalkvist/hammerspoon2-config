@@ -34,3 +34,5 @@ assert.ok(renderPanel({...sample,sections:[{title:"Jobs",rows:[{label:"Enrich",v
 assert.ok(renderPanel(sample,true).includes('id="action-feedback"'));assert.ok(renderPanel(sample,true).includes('WebView bridge unavailable · use right-click menu'));
 
 assert.ok(renderPanel({...sample,sections:[{title:"Jobs",rows:[{label:"Enrich",value:"Running",actionKind:"run",actionLabel:"Run enrich",actionKey:"a1",copyActionKind:"copy",copyActionLabel:"Copy latest enrich log",copyActionKey:"a2"}]}]}).includes('aria-label="Copy latest enrich log"'));
+
+const grouped=renderPanel({...sample,layout:"services",sections:[{title:"Ferma",headingStatus:"3/3",headingTone:"normal",rows:[{label:"Enrich",value:"Running",ratio:.3,actionKind:"run",actionLabel:"Run enrich",actionKey:"a1"}]}]});assert.ok(grouped.includes('class="services-layout"'));assert.ok(grouped.includes('class="section-count normal">3/3'));assert.ok(grouped.includes('aria-label="Run enrich"'));
