@@ -1,7 +1,7 @@
 // Read-only projection of scheduler status files. No Ferma execution or credentials.
 const jobs=[["import","Import"],["enrich","Enrichment"],["publish","Publish"]];
 const statusNames={waiting:"Scheduled",running:"Running",complete:"Complete",idle:"Unchanged",progress:"Batch complete",deferred:"Deferred",review:"Needs review",paused:"Paused",failed:"Failed",interrupted:"Interrupted"};
-const counts=["expected","completed","remaining","commits","failed","verified","pending","ready","claimed","active","batches","modelCalls"];
+const counts=["expected","completed","remaining","commits","failed","verified","pending","ready","claimed","active","batches","modelCalls","batchNumber","batchSelected","batchDone","batchVerified"];
 const n=v=>Number.isSafeInteger(v)&&v>=0?v:null;
 const f=v=>v===null?"—":String(v);
 const safe=v=>typeof v==="string"&&/^[a-z][a-z0-9_]{0,79}$/.test(v)?v:null;
@@ -38,9 +38,11 @@ function projectJobs(read,processes,fresh,now=Date.now()){
             if(c.verified!==null)parts.push(f(c.verified)+" verified this run");
             if(c.pending!==null)parts.push(f(c.pending)+(s.status==="running"?" pending at start":" pending"));
             if(c.ready!==null)parts.push(f(c.ready)+(s.status==="running"?" ready at start":" ready"));
-            if(s.status==="running"&&c.pending>0&&c.verified!==null&&c.verified<=c.pending)ratio=c.verified/c.pending;
+            const batch=s.status==="running"&&c.batchNumber>0&&c.batchSelected>0&&c.batchDone!==null&&c.batchDone<=c.batchSelected;
+            if(batch){ratio=c.batchDone/c.batchSelected;value="Batch "+c.batchNumber+" · "+c.batchDone+"/"+c.batchSelected;parts.push("Current batch · "+f(c.batchVerified)+" verified");}
+            else if(s.status==="running"&&c.pending>0&&c.verified!==null&&c.verified<=c.pending)ratio=c.verified/c.pending;
             if(s.status!=="running"&&c.ready!==null&&c.pending!==null&&c.ready+c.pending>0)ratio=c.ready/(c.ready+c.pending);
-            if(ratio!==null)parts.push(s.status==="running"?"Verified / initial pending":"Ready / (ready + pending)");
+            if(ratio!==null&&!batch)parts.push(s.status==="running"?"Verified / initial pending":"Ready / (ready + pending)");
         }
         if(s.status==="running"&&s.phase)parts.push(human(s.phase));
         else if(s.reason)parts.push(human(s.reason));
