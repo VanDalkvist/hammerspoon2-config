@@ -10,7 +10,7 @@ function parseStatus(raw,id){
     if(typeof raw!=="string"||raw.length>16384)return null;
     try{
         const s=JSON.parse(raw);
-        if(s.version!==1||s.job!==id||!Object.hasOwn(statusNames,s.status)||n(s.updatedAt)===null||n(s.nextAt)===null||n(s.intervalMinutes)===null||s.intervalMinutes===0||!s.counts||typeof s.counts!=="object")return null;
+        if(s.version!==1||s.job!==id||!Object.hasOwn(statusNames,s.status)||n(s.updatedAt)===null||(id==="enrich"?(s.nextAt!==null||s.intervalMinutes!==null):(n(s.nextAt)===null||n(s.intervalMinutes)===null||s.intervalMinutes===0))||!s.counts||typeof s.counts!=="object")return null;
         return {status:s.status,phase:safe(s.phase),reason:safe(s.reason),intervalMinutes:s.intervalMinutes,
             manualReady:typeof s.manualToken==="string"&&/^[a-f0-9]{16}$/.test(s.manualToken),updatedAt:s.updatedAt,nextAt:s.nextAt,finishedAt:n(s.finishedAt),cooldownUntil:n(s.cooldownUntil),hold:s.hold===true,
             counts:Object.fromEntries(counts.map(k=>[k,n(s.counts[k])]))};
@@ -19,16 +19,16 @@ function parseStatus(raw,id){
 function clock(t){return new Date(t).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});}
 function projectJobs(read,processes,fresh,now=Date.now(),action=null,copy=null){
     const rows=jobs.map(([id,label])=>{
-        const button=reason=>{const gate=id==="enrich"?(s?.hold?"Reconcile before resume":s?.cooldownUntil>now?"Quota cooldown":fresh&&process?.status==="online"&&s?.status==="running"&&now<=s.nextAt+90000?"Already running":null):reason;return {...action?{action:action(id,gate)}:{},...copy?{copyAction:copy(id)}:{}};};
+        const button=reason=>{const gate=id==="enrich"?(s?.hold?"Reconcile before resume":s?.cooldownUntil>now?"Quota cooldown":fresh&&process?.status==="online"&&s?.status==="running"&&(s.nextAt===null||now<=s.nextAt+90000)?"Already running":null):reason;return {...action?{action:action(id,gate)}:{},...copy?{copyAction:copy(id)}:{}};};
         const process=processes.find(p=>p.name==="ferma-"+id);
         let s=null;try{s=parseStatus(read(id),id);}catch(_){}
         if(!fresh)return {...button("PM2 status unavailable"),label,value:"PM2 unknown",tone:"unknown",detail:s?"Last recorded: "+statusNames[s.status]:"No verified supervisor observation"};
         if(!process||process.status!=="online")return {...button("Scheduler offline"),label,value:process?"Offline":"Not installed",tone:process?"warning":"unknown",detail:s?"Last recorded: "+statusNames[s.status]:"No active scheduler"};
         if(!s)return {...button("Scheduler receipt unavailable"),label,value:"Status unavailable",tone:"unknown",detail:"Supervisor online · no valid receipt"};
-        if(now>s.nextAt+90000)return {...button("Scheduler receipt stale"),label,value:"Status stale",tone:"warning",detail:"Supervisor online · last recorded "+statusNames[s.status]};
+        if(s.nextAt!==null&&now>s.nextAt+90000)return {...button("Scheduler receipt stale"),label,value:"Status stale",tone:"warning",detail:"Supervisor online · last recorded "+statusNames[s.status]};
         const c=s.counts;
         const tone=s.hold||["failed","interrupted"].includes(s.status)?"critical":["paused","deferred","review"].includes(s.status)?"warning":s.status==="waiting"?"unknown":"normal";
-        let value=s.hold?"On hold":statusNames[s.status],ratio=null;
+        let value=s.hold?"On hold":s.nextAt===null&&s.status==="waiting"?"Manual":statusNames[s.status],ratio=null;
         const parts=[];
         if(id==="import"){
             if(c.expected!==null&&c.completed!==null&&c.expected>0&&c.completed<=c.expected){value=f(c.completed)+"/"+f(c.expected)+" repos · "+value;ratio=c.completed/c.expected;}
@@ -54,10 +54,10 @@ function projectJobs(read,processes,fresh,now=Date.now(),action=null,copy=null){
         if(s.finishedAt!==null)parts.push("Last "+clock(s.finishedAt));
         if(s.hold)parts.push("Reconcile before resume");
         else if(s.cooldownUntil!==null&&s.cooldownUntil>now)parts.push("Cooldown until "+clock(s.cooldownUntil));
-        else parts.push("Next slot "+clock(s.nextAt));
+        else parts.push(s.nextAt===null?"Manual only":"Next slot "+clock(s.nextAt));
         return {...button(!s.manualReady?"Update scheduler":s.status==="running"?"Already running":s.hold?"Reconcile before resume":s.cooldownUntil>now?"Quota cooldown":null),label,value,tone,ratio,detail:parts.join(" · ")};
     });
-    return {title:"Ferma pipelines",note:"Independent schedules · actual worker receipts",rows};
+    return {title:"Ferma pipelines",note:"Independent jobs · Enrich manual only",rows};
 }
 function createFermaJobSection(fs,action=null,clipboard=null){
     const copy=clipboard?id=>createLogCopy(fs,clipboard,id):null;

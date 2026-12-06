@@ -1,7 +1,7 @@
 const assert=require("node:assert/strict");
 const {parseStatus,projectJobs,createFermaJobSection,createLogCopy}=require("../modules/ferma-jobs.js");
 const at=1700000000000;
-const state=(job,status,counts={},rest={})=>JSON.stringify({version:1,job,status,counts,updatedAt:at,nextAt:at+60000,intervalMinutes:15,...rest});
+const state=(job,status,counts={},rest={})=>JSON.stringify({version:1,job,status,counts,updatedAt:at,nextAt:job==="enrich"?null:at+60000,intervalMinutes:job==="enrich"?null:15,...rest});
 const all=["import","enrich","publish"].map(id=>({name:"ferma-"+id,status:"online"}));
 const map={import:state("import","running",{completed:150,expected:200,commits:250}),enrich:state("enrich","running",{verified:100,pending:800,ready:200}),publish:state("publish","running",{},{phase:"r2_publish"})};
 let section=projectJobs(id=>map[id],all,true,at);assert.equal(section.rows[0].ratio,.75);assert.ok(section.rows[0].value.includes("150/200"));assert.equal(section.rows[1].ratio,.125);assert.ok(section.rows[1].detail.includes("100 verified"));assert.ok(section.rows[1].detail.includes("pending at start"));assert.equal(section.rows[2].ratio,null);assert.ok(section.rows[2].detail.includes("r2 publish"));
@@ -22,3 +22,5 @@ let copied=null;const lines=[{version:1,job:"enrich",event:"job_started",at:at},
 const actionCopy=createLogCopy({homeDirectory:()=>"/fixture",read:p=>{assert(p.endsWith("enrich.last.jsonl"));return lines;}},{writeString:s=>{copied=s;return true;}},"enrich");
 assert.equal(actionCopy.run(),"Copied 2 JSON events");assert.equal(copied,lines);
 assert.equal(createLogCopy({homeDirectory:()=>"/fixture",read:()=>lines.slice(0,-1)},{writeString:()=>assert.fail()},"enrich").run(),"Log incomplete · try again");
+
+map.enrich=state("enrich","waiting",{},{manualToken:"1234567890abcdef"});const later=projectJobs(id=>map[id],all,true,at+86400000,manual).rows[1];assert.equal(later.value,"Manual");assert.ok(later.detail.includes("Manual only"));assert.equal(later.action.reason,null);assert.equal(parseStatus(state("enrich","waiting",{},{nextAt:at+1,intervalMinutes:15}),"enrich"),null);
