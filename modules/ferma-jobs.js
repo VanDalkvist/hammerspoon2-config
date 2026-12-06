@@ -19,7 +19,7 @@ function parseStatus(raw,id){
 function clock(t){return new Date(t).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});}
 function projectJobs(read,processes,fresh,now=Date.now(),action=null,copy=null){
     const rows=jobs.map(([id,label])=>{
-        const button=reason=>({...action?{action:action(id,reason)}:{},...copy?{copyAction:copy(id)}:{}});
+        const button=reason=>{const gate=id==="enrich"?(s?.hold?"Reconcile before resume":s?.cooldownUntil>now?"Quota cooldown":fresh&&process?.status==="online"&&s?.status==="running"&&now<=s.nextAt+90000?"Already running":null):reason;return {...action?{action:action(id,gate)}:{},...copy?{copyAction:copy(id)}:{}};};
         const process=processes.find(p=>p.name==="ferma-"+id);
         let s=null;try{s=parseStatus(read(id),id);}catch(_){}
         if(!fresh)return {...button("PM2 status unavailable"),label,value:"PM2 unknown",tone:"unknown",detail:s?"Last recorded: "+statusNames[s.status]:"No verified supervisor observation"};
