@@ -30,7 +30,7 @@ function helper({version="7.0.4",socket=true,error=false,uid=501,hook=false}={})
     const proc={env:{},getuid:()=>501,exit:c=>{exit=c},stdout:{write:(s,cb)=>{output=s;cb()}}};
     const req={events:{},once(n,fn){this.events[n]=fn},connect(p){endpoint=p;this.events.connect()}};
     const load=n=>{imports.push(n);if(n==="node:fs")return fs;if(n==="node:os")return {homedir:()=>home,userInfo:()=>({username:"fixture"})};if(n==="node:path")return path;
-        if(n==="node:child_process")return {execFileSync:(bin,args)=>{calls.push([bin,args]);if(bin==="/usr/bin/plutil")return JSON.stringify({Label:"com.PM2",ProgramArguments:["/bin/sh","-c","/pkg/bin/pm2 resurrect"],EnvironmentVariables:{PM2_HOME:pmhome}});return bin==="/usr/bin/which"?"/pkg/bin/pm2":uid+" PM2 v7.0.4: God Daemon"}};
+        if(n==="node:child_process")return {execFileSync:(bin,args)=>{calls.push([bin,args]);if(bin==="/usr/bin/plutil")return JSON.stringify({Label:"com.PM2",ProgramArguments:["/pkg/bin/pm2","start","/fixture/Projects/harness-settings/configs/ecosystem.config.cjs"],EnvironmentVariables:{PM2_HOME:pmhome}});return bin==="/usr/bin/which"?"/pkg/bin/pm2":uid+" PM2 v7.0.4: God Daemon"}};
         if(n.endsWith("/pm2-axon"))return {socket:()=>req};
         if(n.endsWith("/pm2-axon-rpc"))return {Client:function(){this.call=(m,args,cb)=>{method=m;cb(error?Error("down"):null,rows)}}};throw Error(n);
     };

@@ -49,23 +49,6 @@ Plan (bounded read-only diagnostic slice):
 
 Synthetic extraction/redaction and regression fixtures PASS (JavaScript mocked dependencies). Real Mac inspect, independent dual-circuit review NOT_RUN. Read-only inspect uses existing plutil/launchctl print commands and file existence checks; no lifecycle actions. Config existence alone does not establish valid VPN config.
 
-## Follow-up 3: owner-approved startup policy
+## PM2 startup
 
-Owner approved: retire four obsolete Codex launch agents; retain Telegram MCP and GBrain through PM2 login startup; Smart Light on-demand, excluded from startup. Existing PM2 entrypoints/cwd observed present. Mihomo config exists; network migration remains separate. Keystone files have no Label and are not launchd job definitions.
-
-Bounded implementation plan:
-- [x] Add explicit retire-codex command using exact current inspect labels, disable/unload verification before moving regular plists to private local archive; no arbitrary script execution or token values exposed. Preserve archives and report partial errors.
-- [x] Add PM2 plan/apply script using official saved-process resurrection and existing login hook. Require matching PM2 home, valid hook, stopped daemon, exact desired saved entries and available paths. Private backup of primary/fallback dumps, atomic filtered replacement, preserve full Smart Light entry locally, verify live status. No arbitrary PM2 jobs or VPN mutation.
-- [x] Test pure selection, preflight and safety boundaries. Device launchd/PM2 verification pending; independent Arch Loop gates not available. Keep status and docs explicit.
-
-References: https://pm2.keymetrics.io/docs/usage/startup/ ; https://pm2.io/docs/runtime/guide/process-management/ ; https://pm2.keymetrics.io/docs/usage/specifics/ .
-
-Implemented `retire-codex` (private archive; unset only matching obsolete token names in current launch environment) and `mac-pm2.js plan|apply` (existing verified PM2 hook, stopped-only, preserve both dumps; selective resurrection via launchd). Existing process environment remains unchanged; tokens are not revoked. Login startup requires user login. PM2 dump backup includes private configuration, never share. Smart Light is excluded from startup and recoverable from private archive; application lifecycle integration deferred. Device effect and end-to-end verification NOT_RUN.
-
-## PM2 ownership correction
-
-Device receipt confirms all four obsolete Codex agents retired; Telegram MCP and GBrain online alongside native PM2 logrotate module. Previous exact-two-process check produced false failure. Existing service registry found at VanDalkvist/harness-settings/configs/ecosystem.config.cjs (see Cycle 28 migration plan in bb-plugin-services). Desired login membership now in harness-settings/configs/macos/profile.json, native startup hook retained. This repository's temporary dump-rewriting recovery script is retired; compatibility CLI delegates status/plan to harness-settings. No repeated startup or stop. GBrain definition migration pending redacted evidence; current native runtime left intact. See https://github.com/VanDalkvist/harness-settings/blob/main/configs/macos/pm2-startup.md .
-
-## W01 checkpoint
-
-PM2 menu periodic observation uses PID/socket identity and OS ps only; explicit detail query retains native PM2 semantics and a visible warning. Synthetic menu lifecycle test PASS; real Hammerspoon reload NOT_RUN. Workstation commands now live in harness-settings; old scripts are retained temporarily for receipt compatibility until native cutover.
+The sole process definition and native launchd cutover are owned by [harness-settings](https://github.com/VanDalkvist/harness-settings/blob/main/configs/macos/pm2-startup.md). Hammerspoon observes an existing PM2 daemon via RPC and reads the native direct-start LaunchAgent for PM2_HOME and executable location. No PM2 startup control or legacy dump recovery CLI remains here.

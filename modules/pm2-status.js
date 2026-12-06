@@ -19,9 +19,9 @@ function queryPM2(proc,load,delay){
         if(fs.existsSync(plist)){
             const p=JSON.parse(read("/usr/bin/plutil",["-convert","json","-o","-",plist]));
             const a=p.ProgramArguments, h=p.EnvironmentVariables?.PM2_HOME;
-            const m=Array.isArray(a)&&a.length===3&&a[0]==="/bin/sh"&&a[1]==="-c"&&/^(?:"(\/[^"\r\n]+)"|'(\/[^'\r\n]+)'|(\/[A-Za-z0-9_./@+-]+))\s+resurrect\s*$/.exec(a[2]);
-            if(!["com.PM2","pm2."+user].includes(p.Label)||!m||typeof h!=="string"||!path.isAbsolute(h)||(proc.env.PM2_HOME&&proc.env.PM2_HOME!==h))return finish(43);
-            bin=m[1]||m[2]||m[3];pmhome=h;
+            const direct=Array.isArray(a)&&a.length===3&&typeof a[0]==="string"&&path.isAbsolute(a[0])&&a[1]==="start"&&typeof a[2]==="string"&&path.isAbsolute(a[2])&&a[2].endsWith("/ecosystem.config.cjs");
+            if(!["com.PM2","pm2."+user].includes(p.Label)||!direct||typeof h!=="string"||!path.isAbsolute(h)||(proc.env.PM2_HOME&&proc.env.PM2_HOME!==h))return finish(43);
+            bin=a[0];pmhome=h;
             if(path.basename(bin)!=="pm2")return finish(43);
         }else bin=read("/usr/bin/which",["pm2"]);
         const socket=path.join(pmhome,"rpc.sock"),pidfile=path.join(pmhome,"pm2.pid");
