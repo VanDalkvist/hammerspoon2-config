@@ -13,3 +13,5 @@ backup.*/
 private/
 *.pem
 *.key
+
+modules/varc-seeds.generated.js

@@ -9,7 +9,14 @@ for(const name of ["memory-monitor","clipboard-history","pm2-status","browser-ur
         if(name==="memory-monitor")start(hs,undefined,panel);
         else if(name==="pm2-status"){
             let update=()=>{};
-            const controls=require("./job-actions.js").createJobActions(hs,()=>update());
+            let publisher,createVarcSeed;
+            try{
+                ({createVarcSeed}=require("./varc-seeds.generated.js"));
+                const home=hs.fs.homeDirectory();
+                const executable=home+"/Projects/varc-self-zero/bin/varc";
+                publisher=require("./varc-publisher.js").createPublisher({hs,executable,environment:{HOME:home,PATH:home+"/.local/bin:"+home+"/.bun/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin",VARC_EVENTS:"0"}});
+            }catch(_){console.error("[vArc Publisher] setup unavailable; rebuild SDK Seeds");}
+            const controls=require("./job-actions.js").createJobActions(hs,()=>update(),{publisher,createVarcSeed});
             const project=require("./ferma-jobs.js").createFermaJobSection(hs.fs,controls.action,hs.pasteboard);
             const backup=require("./backup-job.js").createBackupSection(hs.fs,controls.action);
             const {projectSections}=require("./service-sections.js");

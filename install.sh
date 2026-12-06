@@ -9,6 +9,7 @@ if [ -f "$CONFIG/init.js" ] && grep -Fq "// BEGIN managed Hammerspoon checkout" 
   exit 1
 fi
 
+(cd "$ROOT" && npm install --ignore-scripts && npm run build:seeds)
 mkdir -p "$CONFIG/modules" "$HOME/Screenshots"
 BACKUP="$(mktemp -d "$CONFIG/backup.XXXXXX")"
 if [ -f "$CONFIG/init.js" ]; then
@@ -17,7 +18,7 @@ fi
 mkdir -p "$BACKUP/modules"
 
 # Explicit public runtime files; keep local overrides outside this list.
-for name in screenshots.js desktop-utilities.js desktop-logic.js menu-ui.js ferma-jobs.js backup-job.js job-actions.js service-sections.js clipboard-history.js pm2-status.js browser-url.js memory-monitor.js; do
+for name in screenshots.js desktop-utilities.js desktop-logic.js menu-ui.js ferma-jobs.js backup-job.js job-actions.js varc-publisher.js varc-seeds.generated.js service-sections.js clipboard-history.js pm2-status.js browser-url.js memory-monitor.js; do
   test -f "$ROOT/modules/$name"
   if [ -f "$CONFIG/modules/$name" ]; then
     cp "$CONFIG/modules/$name" "$BACKUP/modules/"
