@@ -14,16 +14,17 @@ function queryPM2(proc,load,delay){
         const fs=load("node:fs"),os=load("node:os"),path=load("node:path"),cp=load("node:child_process");
         const read=(bin,args)=>cp.execFileSync(bin,args,{encoding:"utf8",timeout:1500,maxBuffer:262144}).trim();
         const home=os.homedir(),user=os.userInfo().username;
-        let pmhome=proc.env.PM2_HOME||path.join(home,".pm2"),bin=null;
+        let pmhome=proc.env.PM2_HOME||path.join(home,".pm2");
+        // Read the native daemon home independently of how launchd starts PM2.
         const plist=path.join(home,"Library/LaunchAgents","pm2."+user+".plist");
         if(fs.existsSync(plist)){
             const p=JSON.parse(read("/usr/bin/plutil",["-convert","json","-o","-",plist]));
-            const a=p.ProgramArguments, h=p.EnvironmentVariables?.PM2_HOME;
-            const direct=Array.isArray(a)&&a.length===3&&typeof a[0]==="string"&&path.isAbsolute(a[0])&&a[1]==="start"&&typeof a[2]==="string"&&path.isAbsolute(a[2])&&a[2].endsWith("/ecosystem.config.cjs");
-            if(!["com.PM2","pm2."+user].includes(p.Label)||!direct||typeof h!=="string"||!path.isAbsolute(h)||(proc.env.PM2_HOME&&proc.env.PM2_HOME!==h))return finish(43);
-            bin=a[0];pmhome=h;
-            if(path.basename(bin)!=="pm2")return finish(43);
-        }else bin=read("/usr/bin/which",["pm2"]);
+            const h=p.EnvironmentVariables?.PM2_HOME;
+            if(!["com.PM2","pm2."+user].includes(p.Label)||typeof h!=="string"||!path.isAbsolute(h)||(proc.env.PM2_HOME&&proc.env.PM2_HOME!==h))return finish(43);
+            pmhome=h;
+        }
+        const bin=read("/usr/bin/which",["pm2"]);
+        if(!path.isAbsolute(bin)||path.basename(bin)!=="pm2")return finish(43);
         const socket=path.join(pmhome,"rpc.sock"),pidfile=path.join(pmhome,"pm2.pid");
         if(!fs.existsSync(socket)||!fs.existsSync(pidfile)||!fs.statSync(socket).isSocket())return finish(42);
         const pid=fs.readFileSync(pidfile,"utf8").trim();

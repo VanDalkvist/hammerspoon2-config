@@ -22,15 +22,15 @@ answer(jobs[2],rows);assert.equal(item.title,"—");
 ticks[0]();answer(jobs[3],[]);assert.equal(item.title,"0/0");assert.equal(item.icon.name,"minus.circle");assert.ok(item.rows.some(r=>r.title==="No registered services"));readableRows();
 ticks[0]();jobs[4].finish(45);assert.equal(item.title,"—");assert.equal(item.icon.name,"questionmark.circle");
 const fallback={...hs,menubar:{create:()=>item}};start(fallback,{fromSymbol:()=>null});answer(jobs[5],rows);assert.equal(item.title,"PM2 3/3");assert.equal(item.icon,null);
-function helper({version="7.0.4",socket=true,error=false,uid=501,hook=false}={}){
+function helper({version="7.0.4",socket=true,error=false,uid=501,hook=false,hookArgs=["/pkg/bin/pm2","start","/fixture/Projects/harness-settings/configs/ecosystem.config.cjs"],env={}}={}){
     let exit,output,method,endpoint,imports=[],calls=[];
     const home="/fixture",pmhome=hook?"/fixture/custom":"/fixture/.pm2";
     const path={join:(...p)=>p.join("/"),dirname:p=>p.slice(0,p.lastIndexOf("/")),basename:p=>p.split("/").pop(),isAbsolute:p=>p.startsWith("/")};
     const fs={existsSync:p=>p.endsWith(".plist")?hook:true,statSync:()=>({isSocket:()=>socket}),realpathSync:()=>"/pkg/bin/pm2",readFileSync:p=>p.endsWith("pm2.pid")?"123":JSON.stringify({name:"pm2",version})};
-    const proc={env:{},getuid:()=>501,exit:c=>{exit=c},stdout:{write:(s,cb)=>{output=s;cb()}}};
+    const proc={env,getuid:()=>501,exit:c=>{exit=c},stdout:{write:(s,cb)=>{output=s;cb()}}};
     const req={events:{},once(n,fn){this.events[n]=fn},connect(p){endpoint=p;this.events.connect()}};
     const load=n=>{imports.push(n);if(n==="node:fs")return fs;if(n==="node:os")return {homedir:()=>home,userInfo:()=>({username:"fixture"})};if(n==="node:path")return path;
-        if(n==="node:child_process")return {execFileSync:(bin,args)=>{calls.push([bin,args]);if(bin==="/usr/bin/plutil")return JSON.stringify({Label:"com.PM2",ProgramArguments:["/pkg/bin/pm2","start","/fixture/Projects/harness-settings/configs/ecosystem.config.cjs"],EnvironmentVariables:{PM2_HOME:pmhome}});return bin==="/usr/bin/which"?"/pkg/bin/pm2":uid+" PM2 v7.0.4: God Daemon"}};
+        if(n==="node:child_process")return {execFileSync:(bin,args)=>{calls.push([bin,args]);if(bin==="/usr/bin/plutil")return JSON.stringify({Label:"com.PM2",ProgramArguments:hookArgs,EnvironmentVariables:{PM2_HOME:pmhome}});return bin==="/usr/bin/which"?"/pkg/bin/pm2":uid+" PM2 v7.0.4: God Daemon"}};
         if(n.endsWith("/pm2-axon"))return {socket:()=>req};
         if(n.endsWith("/pm2-axon-rpc"))return {Client:function(){this.call=(m,args,cb)=>{method=m;cb(error?Error("down"):null,rows)}}};throw Error(n);
     };
@@ -41,6 +41,10 @@ let result=helper();assert.equal(result.exit,0);assert.equal(result.method,"getM
 assert.ok(!result.output.includes("PRIVATE"));assert.equal(JSON.parse(result.output).length,3);
 assert.ok(result.calls.every(([bin])=>["/usr/bin/which","/bin/ps"].includes(bin)));
 result=helper({hook:true});assert.equal(result.exit,0);assert.equal(result.endpoint,"/fixture/custom/rpc.sock");
+for(const hookArgs of [["/bin/sh","-c","/pkg/bin/pm2 resurrect"],["/pkg/bin/pm2","start","/another.config.cjs"],undefined,[]]){
+    const observed=helper({hook:true,hookArgs});assert.equal(observed.exit,0);assert.equal(observed.endpoint,"/fixture/custom/rpc.sock");assert.equal(observed.method,"getMonitorData");
+}
+assert.equal(helper({hook:true,env:{PM2_HOME:"/different"}}).exit,43);
 assert.equal(helper({version:"8.0.0"}).exit,45);assert.equal(helper({socket:false}).exit,42);assert.equal(helper({uid:502}).exit,43);assert.equal(helper({error:true}).exit,44);
 console.log("PM2 live menu checks PASS");
 

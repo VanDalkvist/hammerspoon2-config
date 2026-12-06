@@ -51,4 +51,4 @@ Synthetic extraction/redaction and regression fixtures PASS (JavaScript mocked d
 
 ## PM2 startup
 
-The sole process definition and native launchd cutover are owned by [harness-settings](https://github.com/VanDalkvist/harness-settings/blob/main/configs/macos/pm2-startup.md). Hammerspoon observes an existing PM2 daemon via RPC and reads the native direct-start LaunchAgent for PM2_HOME and executable location. No PM2 startup control or legacy dump recovery CLI remains here.
+The sole process definition and native launchd cutover are owned by [harness-settings](https://github.com/VanDalkvist/harness-settings/blob/main/configs/macos/pm2-startup.md). Hammerspoon observes an existing PM2 daemon via RPC and reads the native LaunchAgent for PM2_HOME and locates the installed PM2 executable via PATH, independent of the launch command. No PM2 startup control or legacy dump recovery CLI remains here.
