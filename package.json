@@ -1,13 +1,13 @@
 {
   "name": "hammerspoon2-config",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.1.1",
   "scripts": {
     "build:seeds": "esbuild @vanya/arc-sdk/seeds --bundle --platform=neutral --format=cjs --target=es2022 --outfile=modules/varc-seeds.generated.js",
     "test:jobs": "node tests/job-actions.test.js"
   },
   "devDependencies": {
-    "@vanya/arc-sdk": "git+ssh://git@github.com/VanDalkvist/varc-sdk.git#30e960da28c5b897d927ab14cf580ffeb6ec604c",
+    "@vanya/arc-sdk": "git+ssh://git@github.com/VanDalkvist/varc-sdk.git#e070d830eda664b47b7777c409913b5d38452352",
     "esbuild": "0.25.0"
   }
 }
