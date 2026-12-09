@@ -1,0 +1,18 @@
+const assert=require("node:assert/strict"),{createBackupReportAction,validLink,prompt}=require("../modules/local-backup-report/index.js");
+const id="2026-12-10T00-00-00-000Z-00000000-0000-4000-8000-000000000000",url="https://github.com/fixture-owner/fixture-reports/blob/main/reports/local-backup/2026-12/"+id+"-1234567890abcdef.json",published={status:"published",id,url};
+assert.equal(validLink(published),true);assert.equal(validLink({...published,url:"https://evil.example/"}),false);
+assert.equal(validLink({...published,url:url+"?x=1"}),false);
+const jobs=[],clipboard=[],timeouts=[];let updates=0;
+const hs={pasteboard:{writeString:s=>{clipboard.push(s);return true;}},timer:{doAfter:(n,fn)=>{assert.equal(n,100);timeouts.push(fn);return {stop(){}};}},task:{create(bin,args,finish,unused,stream){assert.equal(bin,"/bin/sh");const job={args,finish,stream,killed:false};jobs.push(job);return {start(){},closeInput(){},kill9(){job.killed=true;}};}}};
+const controls=createBackupReportAction(hs,()=>updates++),section={rows:[{label:"Mac → iCloud",detail:"3/3"}]};
+const p={name:"local-backup",status:"stopped",exitCode:0,cronConfigured:true,restarts:0,reportLogs:{home:"/fixture/.pm2",stdout:"/fixture/.pm2/logs/local-backup-out.log",stderr:"/fixture/.pm2/logs/local-backup-error.log"},env:"private"};
+const row=()=>controls.decorate(section,[p],true,42).rows[0];
+assert.equal(row().copyAction.kind,"copy");assert.equal(row().copyAction.run(),"Publishing diagnostic report…");assert.equal(row().copyAction.run,undefined);
+assert.equal(jobs.length,1);const snapshot=JSON.parse(jobs[0].args[3]);assert.equal(snapshot.sampledAt,42);assert.equal(snapshot.process.env,undefined);assert.equal(snapshot.process.reportLogs.home,"/fixture/.pm2");assert.equal(clipboard.length,0);
+jobs[0].stream("stderr","untrusted");jobs[0].stream("stdout",JSON.stringify(published));jobs[0].finish(0);
+assert.deepEqual(clipboard,[prompt(url)]);assert.ok(row().detail.includes("prompt copied"));assert.ok(updates>=2);
+row().copyAction.run();jobs[1].stream("stdout",JSON.stringify({status:"pending",id}));jobs[1].finish(1);
+assert.ok(row().detail.includes("publication pending"));assert.equal(clipboard.length,1);
+row().copyAction.run();jobs[2].stream("stdout",JSON.stringify({...published,url:"https://evil.example"}));jobs[2].finish(0);assert.equal(clipboard.length,1);
+row().copyAction.run();timeouts.at(-1)();assert.equal(jobs.at(-1).killed,true);assert.ok(row().detail.includes("unavailable"));
+console.log("Backup report action, verified clipboard prompt and failure paths PASS");

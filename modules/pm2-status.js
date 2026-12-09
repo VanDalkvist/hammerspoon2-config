@@ -44,9 +44,10 @@ function queryPM2(proc,load,delay){
                 if(error||!Array.isArray(rows)||rows.length>1000)return finish(44);
                 try{
                     const number=x=>typeof x==="number"&&Number.isFinite(x)&&x>=0?x:null;
+                    const logPath=x=>typeof x==="string"&&path.isAbsolute(x)&&x.length<=1024?x:null;
                     const projected=rows.map(p=>{
                         if(typeof p?.name!=="string"||typeof p.pm2_env?.status!=="string")throw Error("invalid row");
-                        return {name:p.name.replace(/[\r\n\t]/g," ").slice(0,100),pm2_env:{status:p.pm2_env.status.replace(/[^a-z_-]/gi,"").slice(0,24)||"unknown",restart_time:number(p.pm2_env.restart_time),cronConfigured:typeof p.pm2_env.cron_restart==="string"&&p.pm2_env.cron_restart.length>0&&p.pm2_env.cron_restart!=="0",exit_code:Number.isInteger(p.pm2_env.exit_code)?p.pm2_env.exit_code:null},monit:{cpu:number(p.monit?.cpu),memory:number(p.monit?.memory)}};
+                        return {name:p.name.replace(/[\r\n\t]/g," ").slice(0,100),pm2_env:{status:p.pm2_env.status.replace(/[^a-z_-]/gi,"").slice(0,24)||"unknown",restart_time:number(p.pm2_env.restart_time),cronConfigured:typeof p.pm2_env.cron_restart==="string"&&p.pm2_env.cron_restart.length>0&&p.pm2_env.cron_restart!=="0",exit_code:Number.isInteger(p.pm2_env.exit_code)?p.pm2_env.exit_code:null,...(p.name==="local-backup"?{reportLogs:{home:logPath(pmhome),stdout:logPath(p.pm2_env.pm_out_log_path),stderr:logPath(p.pm2_env.pm_err_log_path)}}:{})},monit:{cpu:number(p.monit?.cpu),memory:number(p.monit?.memory)}};
                     });
                     finish(0,projected);
                 }catch(_){finish(44);}
@@ -71,7 +72,7 @@ module.exports=function startPM2(hs, Image=typeof HSImage!=="undefined"?HSImage:
         icons.set(name,image);
         return image;
     }
-    function sectionModels(){return typeof sections==="function"?sections(processes||[],fresh,()=>panel?.update?.(item)):[];}
+    function sectionModels(){return typeof sections==="function"?sections(processes||[],fresh,()=>panel?.update?.(item),sampledAt?.getTime()??null):[];}
     function expectedIdle(extra){return new Set(extra.flatMap(s=>s.expectedIdle||[]));}
     function render(){
         const idle=expectedIdle(sectionModels());

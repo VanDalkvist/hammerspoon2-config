@@ -22,7 +22,7 @@ answer(jobs[2],rows);assert.equal(item.title,"—");
 ticks[0]();answer(jobs[3],[]);assert.equal(item.title,"0/0");assert.equal(item.icon.name,"minus.circle");assert.ok(item.rows.some(r=>r.title==="No registered services"));readableRows();
 ticks[0]();jobs[4].finish(45);assert.equal(item.title,"—");assert.equal(item.icon.name,"questionmark.circle");
 const fallback={...hs,menubar:{create:()=>item}};start(fallback,{fromSymbol:()=>null});answer(jobs[5],rows);assert.equal(item.title,"PM2 3/3");assert.equal(item.icon,null);
-function helper({version="7.0.4",socket=true,error=false,uid=501,hook=false,hookArgs=["/pkg/bin/pm2","start","/fixture/Projects/harness-settings/configs/ecosystem.config.cjs"],env={}}={}){
+function helper({version="7.0.4",socket=true,error=false,uid=501,hook=false,hookArgs=["/pkg/bin/pm2","start","/fixture/Projects/harness-settings/configs/ecosystem.config.cjs"],env={},data=rows}={}){
     let exit,output,method,endpoint,imports=[],calls=[];
     const home="/fixture",pmhome=hook?"/fixture/custom":"/fixture/.pm2";
     const path={join:(...p)=>p.join("/"),dirname:p=>p.slice(0,p.lastIndexOf("/")),basename:p=>p.split("/").pop(),isAbsolute:p=>p.startsWith("/")};
@@ -32,7 +32,7 @@ function helper({version="7.0.4",socket=true,error=false,uid=501,hook=false,hook
     const load=n=>{imports.push(n);if(n==="node:fs")return fs;if(n==="node:os")return {homedir:()=>home,userInfo:()=>({username:"fixture"})};if(n==="node:path")return path;
         if(n==="node:child_process")return {execFileSync:(bin,args)=>{calls.push([bin,args]);if(bin==="/usr/bin/plutil")return JSON.stringify({Label:"com.PM2",ProgramArguments:hookArgs,EnvironmentVariables:{PM2_HOME:pmhome}});return bin==="/usr/bin/which"?"/pkg/bin/pm2":uid+" PM2 v7.0.4: God Daemon"}};
         if(n.endsWith("/pm2-axon"))return {socket:()=>req};
-        if(n.endsWith("/pm2-axon-rpc"))return {Client:function(){this.call=(m,args,cb)=>{method=m;cb(error?Error("down"):null,rows)}}};throw Error(n);
+        if(n.endsWith("/pm2-axon-rpc"))return {Client:function(){this.call=(m,args,cb)=>{method=m;cb(error?Error("down"):null,data)}}};throw Error(n);
     };
     start.queryPM2(proc,load,()=>{});
     return {exit,output,method,endpoint,imports,calls};
@@ -61,3 +61,6 @@ assert.ok(item.rows.some(r=>r.title.startsWith("✓ idle  local-backup")));
 ticks.at(-1)();answer(jobs.at(-1),[...rows,{...idleProcess,pm2_env:{...idleProcess.pm2_env,exit_code:1}}]);
 assert.equal(item.icon.name,"exclamationmark.triangle");assert.equal(readyModel().state.label,"Attention");
 console.log("Finite job idle presentation PASS");
+
+const diagnostic=helper({data:[{name:"local-backup",pm2_env:{status:"stopped",exit_code:0,cron_restart:"0 3 * * *",pm_out_log_path:"/fixture/.pm2/logs/local-backup-out.log",pm_err_log_path:"/fixture/.pm2/logs/local-backup-error.log",env:{SECRET:"private"}},monit:{cpu:0,memory:0}},{...rows[0],pm2_env:{...rows[0].pm2_env,pm_out_log_path:"/private/other.log"}}]});
+assert.equal(diagnostic.exit,0);const observed=JSON.parse(diagnostic.output);assert.deepEqual(observed[0].pm2_env.reportLogs,{home:"/fixture/.pm2",stdout:"/fixture/.pm2/logs/local-backup-out.log",stderr:"/fixture/.pm2/logs/local-backup-error.log"});assert.equal(observed[1].pm2_env.reportLogs,undefined);assert.ok(!diagnostic.output.includes("SECRET"));assert.ok(!diagnostic.output.includes("/private/other.log"));

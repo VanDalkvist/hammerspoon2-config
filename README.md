@@ -18,6 +18,8 @@ Left-click PM2, RAM, SSD or Brave for a compact local graphical snapshot. Click 
 
 Local Backup has its own PM2 section. It reads the bounded local Backups receipt and lock, and combines them with the existing read-only PM2 sample (exit code and cron configuration). Completed finite jobs may be stopped between runs; a successful idle job does not trigger a process warning. The online count remains literal. The row shows completed sources, last finish and duration. Failed, partial, interrupted, missing and overdue receipts remain visible; the display marks successful receipts older than 36 hours as overdue. Cron configuration is evidence of configuration only, not proof of registration or future firing. No new process, timer, backup execution or secret reads.
 
+Local Backup includes a copy/report button (⧉). Clicking it invokes the existing workstation reports tool in harness-settings, publishes a bounded diagnostic projection to its configured private repository and copies a short Russian investigation prompt with the verified link. The existing native right-click menu exposes the same action. Raw logs remain in the local private archive; missing publication leaves a pending entry. Requires matching harness-settings 0.4.15+ and existing reports setup. No automatic chat sending.
+
 ## Install
 
 Install Hammerspoon 2: `brew install --cask hammerspoon/tap/hammerspoon2`.

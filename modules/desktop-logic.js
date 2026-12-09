@@ -12,7 +12,7 @@ function summarizePM2(raw){
     return data.map(p=>{
         if(!p||typeof p.name!=="string"||typeof p.pm2_env?.status!=="string")throw Error("Invalid process entry");
         const number=x=>typeof x==="number"&&Number.isFinite(x)&&x>=0?x:null;
-        return {name:p.name.replace(/[\r\n\t]/g," ").slice(0,100),status:p.pm2_env.status.replace(/[^a-z_-]/gi,"").slice(0,24)||"unknown",cpu:number(p.monit?.cpu),memory:number(p.monit?.memory),restarts:number(p.pm2_env.restart_time),...(p.pm2_env.cronConfigured===true?{cronConfigured:true}:{}),...(Number.isInteger(p.pm2_env.exit_code)?{exitCode:p.pm2_env.exit_code}:{})};
+        return {name:p.name.replace(/[\r\n\t]/g," ").slice(0,100),status:p.pm2_env.status.replace(/[^a-z_-]/gi,"").slice(0,24)||"unknown",cpu:number(p.monit?.cpu),memory:number(p.monit?.memory),restarts:number(p.pm2_env.restart_time),...(p.pm2_env.cronConfigured===true?{cronConfigured:true}:{}),...(Number.isInteger(p.pm2_env.exit_code)?{exitCode:p.pm2_env.exit_code}:{}),...(p.name==="local-backup"&&p.pm2_env.reportLogs?{reportLogs:Object.fromEntries(["home","stdout","stderr"].map(k=>[k,typeof p.pm2_env.reportLogs[k]==="string"&&p.pm2_env.reportLogs[k].length<=1024?p.pm2_env.reportLogs[k]:null]))}:{})};
     });
 }
 
