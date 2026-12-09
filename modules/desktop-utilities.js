@@ -19,10 +19,12 @@ for(const name of ["memory-monitor","clipboard-history","pm2-status","browser-ur
             const controls=require("./job-actions.js").createJobActions(hs,()=>update(),{publisher,createVarcSeed});
             const project=require("./ferma-jobs.js").createFermaJobSection(hs.fs,controls.action,hs.pasteboard);
             const backup=require("./backup-job.js").createBackupSection(hs.fs,controls.action);
+            const localBackup=require("./local-backup-status/index.js").createLocalBackupSection(hs.fs);
             const {projectSections}=require("./service-sections.js");
             const projectors={
                 ferma:(data,fresh)=>controls.decorate(project(data,fresh),["import","enrich","publish"]),
-                backup:(data,fresh)=>controls.decorate(backup(data,fresh),["backup"])
+                backup:(data,fresh)=>controls.decorate(backup(data,fresh),["backup"]),
+                "local-backup":localBackup
             };
             start(hs,undefined,panel,(data,fresh,refresh)=>{update=refresh;return projectSections(data,fresh,projectors);});
         }

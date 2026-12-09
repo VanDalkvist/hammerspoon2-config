@@ -49,3 +49,15 @@ assert.equal(helper({version:"8.0.0"}).exit,45);assert.equal(helper({socket:fals
 console.log("PM2 live menu checks PASS");
 
 let run=0,menuFn;const fallbackPanel={bind(target,menu){menuFn=menu;return false;},update(){}};start(hs,Image,fallbackPanel,()=>[{rows:[{action:{kind:"run",label:"Run import",run(){run++;}}},{action:{kind:"run",label:"Run enrich",reason:"Already running"}}]}]);const manualRows=menuFn().filter(r=>r.title.startsWith("▶"));assert.equal(manualRows.length,2);assert.equal(manualRows[1].disabled,true);manualRows[0].fn();assert.equal(run,1);
+
+const idleProcess={name:"local-backup",pm2_env:{status:"stopped",restart_time:0,cronConfigured:true,exit_code:0},monit:{cpu:0,memory:0}};
+let readyModel;
+const idlePanel={bind(target,menu,model){readyModel=model;return false;},update(){}};
+start(hs,Image,idlePanel,(data,fresh)=>[{rows:[],expectedIdle:fresh&&data.some(p=>p.name==="local-backup"&&p.cronConfigured&&p.exitCode===0)?["local-backup"]:[]}]);
+answer(jobs.at(-1),[...rows,idleProcess]);
+assert.equal(item.title,"3/4");assert.equal(item.icon.name,"server.rack");
+assert.equal(readyModel().state.label,"Ready");assert.equal(readyModel().summary[0].value,"3/4");
+assert.ok(item.rows.some(r=>r.title.startsWith("✓ idle  local-backup")));
+ticks.at(-1)();answer(jobs.at(-1),[...rows,{...idleProcess,pm2_env:{...idleProcess.pm2_env,exit_code:1}}]);
+assert.equal(item.icon.name,"exclamationmark.triangle");assert.equal(readyModel().state.label,"Attention");
+console.log("Finite job idle presentation PASS");

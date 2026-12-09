@@ -18,10 +18,11 @@ fi
 mkdir -p "$BACKUP/modules"
 
 # Explicit public runtime files; keep local overrides outside this list.
-for name in screenshots.js desktop-utilities.js desktop-logic.js menu-ui.js ferma-jobs.js backup-job.js job-actions.js varc-publisher.js varc-seeds.generated.js service-sections.js clipboard-history.js pm2-status.js browser-url.js memory-monitor.js; do
+for name in local-backup-status/index.js screenshots.js desktop-utilities.js desktop-logic.js menu-ui.js ferma-jobs.js backup-job.js job-actions.js varc-publisher.js varc-seeds.generated.js service-sections.js clipboard-history.js pm2-status.js browser-url.js memory-monitor.js; do
   test -f "$ROOT/modules/$name"
+  mkdir -p "$(dirname "$CONFIG/modules/$name")" "$(dirname "$BACKUP/modules/$name")"
   if [ -f "$CONFIG/modules/$name" ]; then
-    cp "$CONFIG/modules/$name" "$BACKUP/modules/"
+    cp "$CONFIG/modules/$name" "$BACKUP/modules/$name"
   fi
   cp "$ROOT/modules/$name" "$CONFIG/modules/$name"
 done

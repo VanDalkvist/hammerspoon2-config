@@ -2,8 +2,8 @@ const assert=require("node:assert/strict"),{groups,projectSections}=require("../
 const services=groups.flatMap(g=>g.services.map(([name])=>({name,status:"online",memory:1048576,cpu:0,restarts:0})));
 let calls=0;const action={kind:"run",label:"Run",run:()=>"accepted"};
 const p=projectSections(services,true,{ferma:(rows,fresh)=>{calls++;assert.equal(rows.length,3);assert.equal(fresh,true);return {rows:[{label:"Enrich",ratio:.25,action}]};}});
-assert.deepEqual(p.map(s=>s.title),["Ferma","Telegram","Brain","Backup","Maintenance"]);
-assert.deepEqual(p.map(s=>s.headingStatus),["3/3","1/1","1/1","1/1","1/1"]);
+assert.deepEqual(p.map(s=>s.title),["Ferma","Telegram","Brain","Backup","Local Backup","Maintenance"]);
+assert.deepEqual(p.map(s=>s.headingStatus),["3/3","1/1","1/1","1/1","1/1","1/1"]);
 assert.equal(calls,1);assert.equal(p[0].rows[0].action,action);assert.equal(p[0].rows[0].ratio,.25);
 assert.equal(p[1].rows[0].value,"1 MB");
 const extra=projectSections([...services,{name:"extra",status:"stopped"}],true);assert.equal(extra.at(-1).title,"Other");assert.equal(extra.at(-1).rows[0].label,"extra");

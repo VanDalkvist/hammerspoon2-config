@@ -5,6 +5,7 @@ const groups=[
  {id:"telegram",title:"Telegram",services:[["telegram-mcp","Telegram MCP"]]},
  {id:"brain",title:"Brain",services:[["gbrain-serve","GBrain"]]},
  {id:"backup",title:"Backup",services:[["varc-backup","GitHub → GitLab"]]},
+ {id:"local-backup",title:"Local Backup",services:[["local-backup","Mac → iCloud"]]},
  {id:"maintenance",title:"Maintenance",services:[["pm2-logrotate","Logrotate"]]},
 ];
 function serviceRow(name,label,processes,fresh){
@@ -24,8 +25,9 @@ function projectSections(processes,fresh,projectors={},definitions=groups){
   const members=processes.filter(p=>names.includes(p.name));
   const online=names.filter(name=>members.some(p=>p.name===name&&p.status==="online")).length;
   const own=projectors[g.id];
-  const rows=typeof own==="function"?own(members,fresh).rows:g.services.map(([name,label])=>serviceRow(name,label,members,fresh));
-  return {id:g.id,title:g.title,headingStatus:fresh?online+"/"+names.length:"—",headingTone:!fresh?"unknown":online===names.length?"normal":"warning",rows};
+  const projected=typeof own==="function"?own(members,fresh):null;
+  const rows=projected?projected.rows:g.services.map(([name,label])=>serviceRow(name,label,members,fresh));
+  return {id:g.id,title:g.title,headingStatus:projected?.headingStatus??(fresh?online+"/"+names.length:"—"),headingTone:projected?.headingTone??(!fresh?"unknown":online===names.length?"normal":"warning"),...(projected?.expectedIdle?{expectedIdle:projected.expectedIdle}:{}),rows};
  });
  const unassigned=processes.filter(p=>!used.has(p.name));
  if(unassigned.length)sections.push({id:"other",title:"Other",headingStatus:String(unassigned.length),headingTone:"warning",rows:unassigned.map(p=>serviceRow(p.name,p.name,unassigned,fresh))});

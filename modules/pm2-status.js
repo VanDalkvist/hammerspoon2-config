@@ -46,7 +46,7 @@ function queryPM2(proc,load,delay){
                     const number=x=>typeof x==="number"&&Number.isFinite(x)&&x>=0?x:null;
                     const projected=rows.map(p=>{
                         if(typeof p?.name!=="string"||typeof p.pm2_env?.status!=="string")throw Error("invalid row");
-                        return {name:p.name.replace(/[\r\n\t]/g," ").slice(0,100),pm2_env:{status:p.pm2_env.status.replace(/[^a-z_-]/gi,"").slice(0,24)||"unknown",restart_time:number(p.pm2_env.restart_time)},monit:{cpu:number(p.monit?.cpu),memory:number(p.monit?.memory)}};
+                        return {name:p.name.replace(/[\r\n\t]/g," ").slice(0,100),pm2_env:{status:p.pm2_env.status.replace(/[^a-z_-]/gi,"").slice(0,24)||"unknown",restart_time:number(p.pm2_env.restart_time),cronConfigured:typeof p.pm2_env.cron_restart==="string"&&p.pm2_env.cron_restart.length>0&&p.pm2_env.cron_restart!=="0",exit_code:Number.isInteger(p.pm2_env.exit_code)?p.pm2_env.exit_code:null},monit:{cpu:number(p.monit?.cpu),memory:number(p.monit?.memory)}};
                     });
                     finish(0,projected);
                 }catch(_){finish(44);}
@@ -71,10 +71,13 @@ module.exports=function startPM2(hs, Image=typeof HSImage!=="undefined"?HSImage:
         icons.set(name,image);
         return image;
     }
+    function sectionModels(){return typeof sections==="function"?sections(processes||[],fresh,()=>panel?.update?.(item)):[];}
+    function expectedIdle(extra){return new Set(extra.flatMap(s=>s.expectedIdle||[]));}
     function render(){
+        const idle=expectedIdle(sectionModels());
         const online=fresh?processes.filter(p=>p.status==="online").length:null;
         const total=fresh?processes.length:null;
-        const kind=!fresh?"questionmark.circle":total===0?"minus.circle":online<total?"exclamationmark.triangle":"server.rack";
+        const kind=!fresh?"questionmark.circle":total===0?"minus.circle":processes.some(p=>p.status!=="online"&&!idle.has(p.name))?"exclamationmark.triangle":"server.rack";
         const image=symbol(kind);
         if(appliedIcon!==image){item.setIcon(image);appliedIcon=image;}
         item.title=(image?"":"PM2 ")+(fresh?online+"/"+total:"—");
@@ -88,7 +91,7 @@ module.exports=function startPM2(hs, Image=typeof HSImage!=="undefined"?HSImage:
             for(const p of ordered){
                 const cpu=p.cpu===null?"—":p.cpu+"%";
                 const ram=p.memory===null?"—":Math.round(p.memory/1048576)+" MB";
-                const state=p.status==="online"?"✓":"! "+p.status;
+                const state=p.status==="online"?"✓":idle.has(p.name)?"✓ idle":"! "+p.status;
                 rows.push({title:state+"  "+p.name+"  ·  "+ram+"  ·  "+cpu+"  ·  ↻ "+(p.restarts??"—")});
             }
         }
@@ -97,7 +100,7 @@ module.exports=function startPM2(hs, Image=typeof HSImage!=="undefined"?HSImage:
         if(!panelBound)item.setMenu(nativeMenu());
     }
     function nativeMenu(){
-        const extra=typeof sections==="function"?sections(processes||[],fresh,()=>panel?.update?.(item)):[];
+        const extra=sectionModels();
         const jobs=extra.flatMap(s=>(s.rows||[]).flatMap(r=>[r.action,r.copyAction].filter(a=>a?.kind==="run"||a?.kind==="copy")).map(a=>{
             const enabled=typeof a.run==="function";
             return {title:(a.kind==="copy"?"⧉ ":"▶ ")+a.label+(enabled?"":" · "+(a.reason||"Unavailable")),disabled:!enabled,...(enabled?{fn:()=>{a.run();}}:{})};
@@ -111,8 +114,8 @@ module.exports=function startPM2(hs, Image=typeof HSImage!=="undefined"?HSImage:
         const ram=sum("memory"),cpu=sum("cpu");
         const sorted=[...data].sort((a,b)=>Number(a.status==="online")-Number(b.status==="online")||(b.memory??-1)-(a.memory??-1)||a.name.localeCompare(b.name));
         const max=Math.max(0,...data.map(p=>p.memory??0));
-        const state=!fresh?{label:known?"Stale":"Unavailable",tone:"unknown"}:data.length===0?{label:"Empty",tone:"unknown"}:online===data.length?{label:"Online",tone:"normal"}:{label:"Attention",tone:"warning"};
-        const extra=typeof sections==="function"?sections(data,fresh,()=>panel?.update?.(item)):[];
+        const extra=sectionModels(),idle=expectedIdle(extra);
+        const state=!fresh?{label:known?"Stale":"Unavailable",tone:"unknown"}:data.length===0?{label:"Empty",tone:"unknown"}:data.every(p=>p.status==="online"||idle.has(p.name))?{label:online===data.length?"Online":"Ready",tone:"normal"}:{label:"Attention",tone:"warning"};
         return {title:"Services",state,height:Math.min(720,180+(extra.length?extra.reduce((n,s)=>n+34+(s.rows||[]).length*60,0):Math.min(data.length,8)*45)),
             summary:[{label:"Online",value:known?online+"/"+data.length:"—"},{label:"Total RAM",value:ram===null?"—":Math.round(ram/1048576)+" MB"},{label:"Total CPU",value:cpu===null?"—":cpu.toFixed(1)+"%"}],
             layout:"services",sections:typeof sections==="function"?extra:[{title:"PM2 processes",note:known?(data.length>8?"Top 8; full list in right-click menu · ":"")+"Bars relative to largest reported footprint":"No snapshot available",

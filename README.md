@@ -16,6 +16,8 @@ PM2 includes a Ferma pipelines section reading the three independent schedule re
 
 Left-click PM2, RAM, SSD or Brave for a compact local graphical snapshot. Click the same item again or close the native title bar to release the window. Right-click preserves the original native menu and actions. One lazy WebView across all panels; no remote content, JavaScript bridge, background web views or additional sampling. Theme follows WebKit system appearance. RAM top-app rows expose a confirmed graceful Quit action for regular third-party apps directly under /Applications. System/helper/background apps and Hammerspoon are excluded; no forced kill. A quit request is followed by observed termination; the open panel updates on fresh samples. Open panels update from existing samples; native application termination triggers a fresh memory sample. unavailable UI or insufficient screen space uses the native menu. Clipboard picker and shortcuts are unchanged. Requires the Hammerspoon 2 beta.4 WebView API on macOS 26+; device acceptance pending.
 
+Local Backup has its own PM2 section. It reads the bounded local Backups receipt and lock, and combines them with the existing read-only PM2 sample (exit code and cron configuration). Completed finite jobs may be stopped between runs; a successful idle job does not trigger a process warning. The online count remains literal. The row shows completed sources, last finish and duration. Failed, partial, interrupted, missing and overdue receipts remain visible; the display marks successful receipts older than 36 hours as overdue. Cron configuration is evidence of configuration only, not proof of registration or future firing. No new process, timer, backup execution or secret reads.
+
 ## Install
 
 Install Hammerspoon 2: `brew install --cask hammerspoon/tap/hammerspoon2`.
@@ -41,7 +43,7 @@ Run `./scripts/mac-audit.sh` from the checkout. It creates a private `mac-audit.
 
 ## Verify
 
-Run `node tests/hot-reload.test.js && node tests/desktop-logic.test.js && node tests/menu-ui.test.js && node tests/pm2-status.test.js && node tests/service-sections.test.js && node tests/ferma-jobs.test.js && node tests/backup-job.test.js && node tests/job-actions.test.js && node tests/clipboard-images.test.js && node tests/memory-monitor.test.js && node tests/mac-services.test.js` (synthetic checks; Node is only needed for testing). Reload Config and verify screenshot paste. For live checkout, touch `modules/screenshots.js` and confirm the hot reload log. The installer prints a backup directory containing prior files.
+Run `node tests/hot-reload.test.js && node tests/desktop-logic.test.js && node tests/menu-ui.test.js && node tests/pm2-status.test.js && node tests/service-sections.test.js && node tests/ferma-jobs.test.js && node tests/backup-job.test.js && node tests/local-backup-status.test.js && node tests/job-actions.test.js && node tests/clipboard-images.test.js && node tests/memory-monitor.test.js && node tests/mac-services.test.js` (synthetic checks; Node is only needed for testing). Reload Config and verify screenshot paste. For live checkout, touch `modules/screenshots.js` and confirm the hot reload log. The installer prints a backup directory containing prior files.
 
 ## Module development
 
