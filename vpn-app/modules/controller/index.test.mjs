@@ -24,3 +24,11 @@ test("probe returns observed latency and fresh snapshot",async()=>{
   const execute=createCommandHandler({probe:async()=>({A:12,B:null}),read:async()=>({mode:"rule"})});
   assert.deepEqual(await execute({op:"probe"},signal),{ok:true,state:{mode:"rule"},delays:{A:12,B:null}});
 });
+
+test("AI selection uses its own injected command",async()=>{
+  const calls=[],state={mode:"rule"};
+  const execute=createCommandHandler({selectAi:async(name,s)=>{calls.push([name,s]);return state;}});
+  assert.deepEqual(await execute({op:"selectAi",name:"Demo"},signal),{ok:true,state});
+  assert.deepEqual(calls,[["Demo",signal]]);
+  assert.equal(parseCommand({op:"selectAi",name:"Demo",group:"GLOBAL"}),null);
+});

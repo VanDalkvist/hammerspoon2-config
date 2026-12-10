@@ -52,3 +52,10 @@ test("unsupported operation never spawns a task",()=>{
   assert.equal(f.views[0].message(msg(1,{op:"restart"})),"unavailable");
   assert.equal(f.tasks.length,0);
 });
+
+test("explicit AI selector command is forwarded without a generic endpoint",()=>{
+  const f=fixture();start(f.hs);f.item.click();
+  const command={op:"selectAi",name:"Demo"};
+  assert.equal(f.views[0].message(msg(1,command)),"accepted");
+  assert.deepEqual(JSON.parse(f.tasks[0].args[4]),command);
+});

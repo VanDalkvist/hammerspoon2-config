@@ -2,7 +2,6 @@ import React,{useEffect,useRef,useState} from "react";
 import {createRoot} from "react-dom/client";
 import {ActionButton,SearchField,SelectField,Divider,useTheme} from "@vanya/ui";
 import {createBridge} from "./bridge.js";
-import {routePresentation} from "./route-state.js";
 import "./style.css";
 
 const messages={
@@ -17,13 +16,13 @@ const messages={
 };
 const reasonText={
   gate:"Группа маршрутизации отсутствует или имеет другую структуру",
-  group:"Обычный маршрут требует ручную группу PROXY",
+  group:"Ручная группа несовместима с этим маршрутом",
   mode:"Для этой конфигурации требуется режим Rule",
   node:"Выберите доступный узел для маршрута"
 };
 const routes=[
-  {op:"power",label:"Обычный VPN",off:"Напрямую",gate:"GENERAL-GATE"},
-  {op:"aiPower",label:"AI VPN",off:"Блокировать",gate:"AI-GATE"}
+  {op:"power",kind:"general",label:"Обычный VPN",off:"Напрямую",gate:"GENERAL-GATE"},
+  {op:"aiPower",kind:"ai",label:"AI VPN",off:"Заблокирован",gate:"AI-GATE"}
 ];
 function latency(value){return typeof value==="number"&&value>0?Math.round(value)+" мс":"—";}
 function defaultProvider(state){
@@ -31,27 +30,36 @@ function defaultProvider(state){
   return found?.id||state.providers[0]?.id||"";
 }
 function RouteRow({definition,state,stale,pending,run}){
-  const {op,label,off,gate}=definition;
-  const route=routePresentation(state,op);
+  const {op,kind,label,off,gate}=definition;
+  const route=state.controls[kind];
   const reason=route.reason==="gate"?gate+": "+reasonText.gate:reasonText[route.reason];
   const available=route.canEnable||route.canDisable;
-  const action=(enabled,caption,selected=false)=>{
-    const key=op+":"+enabled;
-    const allowed=enabled?route.canEnable:route.canDisable;
-    return <ActionButton size="sm" variant={selected?"accent":"text"} aria-pressed={route.selected===null?undefined:selected}
-      aria-label={label+": "+(enabled?"включить":off.toLowerCase())}
-      title={allowed?(enabled?"Включить "+label:off):reason}
-      disabled={stale||!allowed} aria-disabled={Boolean(pending&&pending!==key)}
-      actionState={pending===key?"pending":"idle"} onClick={()=>run({op,enabled},key)}>{caption}</ActionButton>;
-  };
-  return <div className="flex items-center justify-between gap-2 min-w-0">
+  const keyFor=enabled=>op+":"+enabled;
+  const disabledFor=enabled=>stale||!(enabled?route.canEnable:route.canDisable);
+  const pendingFor=enabled=>Boolean(pending&&pending!==keyFor(enabled));
+  const actionState=enabled=>pending===keyFor(enabled)?"pending":"idle";
+  if(!available)return <div className="flex items-center justify-between gap-2 min-w-0">
     <span className="text-sm">{label}</span>
-    {!available?<span role="status" title={reason} className="text-meta text-ink-soft">{!state?"—":route.reason==="mode"?"Требуется Rule":"Не настроено"}</span>:
-      route.selected===null?<div className="flex shrink-0 gap-1">{action(true,"Включить")}{action(false,off)}</div>:
-      <div className="flex items-center gap-1 shrink-0">
-        {route.degraded&&<span className="text-meta text-ink-soft" title={reason}>Нет узла</span>}
-        {action(!route.selected,route.selected?"Через VPN":off,route.selected)}
-      </div>}
+    <span role="status" title={reason} className="text-meta text-ink-soft">
+      {route.reason==="mode"?"Нужен Rule":route.reason==="group"?"Другая группа":"Нет группы"}
+    </span>
+  </div>;
+  if(route.selected===null)return <div className="flex items-center justify-between gap-2 min-w-0">
+    <span className="text-sm">{label}</span>
+    <div className="flex gap-1">
+      {[true,false].map(enabled=><ActionButton key={String(enabled)} size="sm"
+        aria-label={label+": "+(enabled?"включить":"выключить")}
+        disabled={disabledFor(enabled)} aria-disabled={pendingFor(enabled)}
+        actionState={actionState(enabled)} onClick={()=>run({op,enabled},keyFor(enabled))}>{enabled?"Включить":"Выключить"}</ActionButton>)}
+    </div>
+  </div>;
+  const target=!route.selected;
+  return <div className="min-w-0">
+    <ActionButton size="sm" className="w-full justify-between" variant={route.selected?"accent":"text"}
+      aria-label={label} aria-pressed={route.selected} pressedLabels={{on:"Через VPN",off}}
+      disabled={disabledFor(target)} aria-disabled={pendingFor(target)} actionState={actionState(target)}
+      onClick={()=>run({op,enabled:target},keyFor(target))}>{label}</ActionButton>
+    {route.reason==="node"&&<p role="status" className="text-meta text-ink-soft">{kind==="ai"?"Выберите AI-сервер в настройках.":"Выберите сервер."}</p>}
   </div>;
 }
 
@@ -59,7 +67,7 @@ export function VpnPanel({controller}) {
   useTheme();
   const [state,setState]=useState(null),[providerId,setProviderId]=useState(""),[query,setQuery]=useState("");
   const [searchOpen,setSearchOpen]=useState(false);
-  const [delays,setDelays]=useState(null),[pending,setPending]=useState(""),[error,setError]=useState("");
+  const [delays,setDelays]=useState(null),[pending,setPending]=useState(""),[error,setError]=useState(""),[probeError,setProbeError]=useState("");
   const locked=useRef(false);
   async function run(command,key) {
     if(locked.current)return;
@@ -68,9 +76,10 @@ export function VpnPanel({controller}) {
       const result=await controller.request(command);
       if(result?.ok&&result.state){
         setState(result.state);setError("");setDelays(result.delays||null);
+        if(command.op==="probe")setProbeError("");
         setProviderId(previous=>result.state.providers.some(p=>p.id===previous)?previous:defaultProvider(result.state));
-      }else setError(messages[result?.code]||messages.unavailable);
-    }catch{setError(messages.unavailable);}
+      }else (command.op==="probe"?setProbeError:setError)(messages[result?.code]||messages.unavailable);
+    }catch{(command.op==="probe"?setProbeError:setError)(messages.unavailable);}
     finally{locked.current=false;setPending("");}
   }
   useEffect(()=>{void run({op:"read"},"read");},[]);
@@ -102,15 +111,21 @@ export function VpnPanel({controller}) {
             <p>Mihomo · {state.mode} · TUN {state.tunEnabled==null?"—":state.tunEnabled?"вкл.":"выкл."}</p>
             <p>Ручная группа: {state.group}</p>
             {routes.map(definition=>{
-              const route=routePresentation(state,definition.op);
+              const route=state.controls[definition.kind];
               return <p key={definition.op}>{definition.gate}: {route.reason?reasonText[route.reason]:"доступна"}</p>;
             })}
-            {state.aiProxy&&<p className="break-words">AI: {state.aiProxy}</p>}
+            {state.aiSelection.candidates.length>0&&<SelectField density="toolbar" label="AI-сервер"
+              value={state.aiSelection.selected||""} emptyLabel="Выберите сервер" allowEmpty={!state.aiSelection.selected}
+              disabled={stale||Boolean(pending)}
+              options={state.aiSelection.candidates.map(name=>({value:name,label:name}))}
+              onChange={event=>{const name=event.currentTarget.value;if(name)void run({op:"selectAi",name},"selectAi");}}/>}
           </div>
         </details>
       </section>
       <Divider orientation="horizontal"/>
       <section aria-label="Выбор VPN-сервера">
+        {probeError&&<p role="status" className="text-meta text-ink-soft">Пинг: {probeError}</p>}
+        {!state.controls.select&&<p role="status" className="text-meta text-ink-soft">Ручной выбор недоступен для этой группы.</p>}
         {providers.length>0?<><div className="flex min-w-0 flex-wrap items-center gap-1">
           <SelectField density="toolbar" className="min-w-0 flex-1" label="Подписка" allowEmpty={false} value={providerId}
             onChange={event=>{setProviderId(event.currentTarget.value);setQuery("");}}

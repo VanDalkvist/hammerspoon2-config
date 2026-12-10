@@ -70,11 +70,11 @@ Install/link builds the portable Seeds public entry from the exact Git SDK pin (
 
 ## VPN microapp (development WIP)
 
-Optional native menu-bar panel for the existing Mihomo controller. React + Vanya UI, live subscription selection, original node names, current selection and latency. Separate general and AI controls target existing GENERAL-GATE and AI-GATE selectors. Subscription node selection can mirror into AI-NODES and explicitly restores Rule when necessary. Global/Direct mode is shown as observed state only. Each route has independent capabilities. Manual selection in incomplete layouts changes only the configured selector and preserves the observed mode and gate selections. Unsupported route controls show their reason in diagnostics. No config migration, TUN mutation or daemon lifecycle operation. A controller response is not a traffic protection guarantee.
+Optional native menu-bar panel for the existing Mihomo controller. React + Vanya UI, live subscription selection, original node names, current selection and latency. Separate general and AI controls target existing GENERAL-GATE and AI-GATE selectors. Manual selection changes only the configured selector in every layout. AI node selection is an explicit action in the routing settings. Route controls operate independently in Rule mode. Global mode is read-only; there is no automatic activation or AI mirroring. Ultimate VPN integrations are retired. Unsupported route controls show their reason in diagnostics. No config migration, TUN mutation or daemon lifecycle operation. A controller response is not a traffic protection guarantee.
 
 The short-lived Node helper composes the shared `mihomo-daemon/vpn-control` service and private connection loader. No credentials, subscription URLs or arbitrary REST request interface in the WebView. Assets are installed as complete immutable generations, switched with one local pointer; no automatic activation before local artifacts exist.
 
-The provider release v0.3.0 is published. Use Node 26+ on the Mac and authenticated Git access:
+The provider release v0.4.0 is published. Use Node 26+ on the Mac and authenticated Git access:
 
 ```sh
 npm --prefix vpn-app install --ignore-scripts --allow-git=all

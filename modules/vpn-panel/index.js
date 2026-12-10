@@ -31,7 +31,7 @@ function start(hs) {
     let envelope;
     try{envelope=JSON.parse(raw);}catch{return "unavailable";}
     const {id,command}=envelope||{};
-    if(!Number.isSafeInteger(id)||id<1||!command||!["read","select","power","aiPower","probe"].includes(command.op))return "unavailable";
+    if(!Number.isSafeInteger(id)||id<1||!command||!["read","select","selectAi","power","aiPower","probe"].includes(command.op))return "unavailable";
     const uncertain=()=>({ok:false,code:["read","probe"].includes(command.op)?"unavailable":"unconfirmed"});
     let task,timer,output="",overflow=false,finished=false,reported=false;
     const report=result=>{if(!reported){reported=true;deliver(current,id,result);}};

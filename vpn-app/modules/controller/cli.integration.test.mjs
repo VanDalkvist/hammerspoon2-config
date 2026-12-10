@@ -15,7 +15,7 @@ test('Built CLI artifact composes public provider, loads private local config an
   const home=await mkdtemp(join(tmpdir(),'vpn-cli-'));
   t.after(()=>rm(home,{recursive:true,force:true}));
   const a='Demo 🇫🇮',b='Demo 🇳🇱',secret='fixture-token';
-  let selected=a,ai=a,general='DIRECT',missing=false;
+  let selected=a,ai=a,general='DIRECT',aiGate='REJECT',mode='rule',missing=false;
   const calls=[];
   const selector=(now,all)=>({type:'Selector',now,all});
   const server=createServer(async(req,res)=>{
@@ -27,12 +27,13 @@ test('Built CLI artifact composes public provider, loads private local config an
       if(path==='/proxies/PROXY')selected=name;
       else if(path==='/proxies/AI-NODES')ai=name;
       else if(path==='/proxies/GENERAL-GATE')general=name;
+      else if(path==='/proxies/AI-GATE')aiGate=name;
       else{res.writeHead(400).end();return;}
       res.writeHead(204).end();return;
     }
     const values={
-      '/version':{version:'fixture'},'/configs':{mode:'rule',tun:{enable:true},secret},
-      '/proxies':{proxies:{PROXY:selector(selected,[a,b]),...(!missing?{'AI-NODES':selector(ai,[a,b]),'GENERAL-GATE':selector(general,['PROXY','DIRECT']),'AI-GATE':selector('REJECT',['AI-NODES','REJECT'])}:{})}},
+      '/version':{version:'fixture'},'/configs':{mode,tun:{enable:true},secret},
+      '/proxies':{proxies:{PROXY:selector(selected,[a,b]),...(!missing?{'AI-NODES':selector(ai,[a,b]),'GENERAL-GATE':selector(general,['PROXY','DIRECT']),'AI-GATE':selector(aiGate,['AI-NODES','REJECT'])}:{})}},
       '/providers/proxies':{providers:{demo:{name:'Demo',vehicleType:'HTTP',url:'fixture-private-url',proxies:[{name:a,type:'Trojan'},{name:b,type:'Vless'}]}}}
     };
     if(!Object.hasOwn(values,path)){res.writeHead(404).end();return;}
@@ -47,14 +48,24 @@ test('Built CLI artifact composes public provider, loads private local config an
     assert.ok(!stdout.includes(secret));assert.ok(!stdout.includes('fixture-private-url'));
     return JSON.parse(stdout);
   };
-  const before=await run({op:'read'});assert.equal(before.ok,true);assert.equal(before.state.enabled,false);
+  const before=await run({op:'read'});assert.equal(before.ok,true);assert.equal(before.state.controls.general.selected,false);
   assert.deepEqual(before.state.providers[0].nodes.map(n=>n.name),[a,b]);
   assert.ok(calls.every(c=>c.method==='GET'&&c.authorized));
   calls.length=0;
   const after=await run({op:'select',name:b});assert.equal(after.ok,true);assert.equal(after.state.activeProxy,b);
   assert.deepEqual(calls.filter(c=>c.method!=='GET').map(c=>c.path),['/proxies/PROXY'],"server selection is a single explicit selector mutation");
   assert.equal(ai,a);assert.equal(general,'DIRECT');assert.equal(after.state.mode,'rule');
-  missing=true;calls.length=0;
+  const writes=()=>calls.filter(c=>c.method!=='GET').map(c=>c.path);
+  calls.length=0;
+  assert.equal((await run({op:'selectAi',name:b})).state.aiSelection.selected,b);
+  assert.equal((await run({op:'aiPower',enabled:true})).state.controls.ai.selected,true);
+  assert.equal((await run({op:'power',enabled:true})).state.controls.general.selected,true);
+  assert.deepEqual(writes(),['/proxies/AI-NODES','/proxies/AI-GATE','/proxies/GENERAL-GATE']);
+  mode='direct';calls.length=0;
+  assert.equal((await run({op:'power',enabled:false})).ok,false);
+  assert.equal((await run({op:'aiPower',enabled:false})).ok,false);
+  assert.deepEqual(writes(),[]);
+  mode='rule';missing=true;calls.length=0;
   const partial=await run({op:'select',name:a});
   assert.equal(partial.ok,true,"valid manual selector works without routing gates");
   assert.equal(partial.state.activeProxy,a);

@@ -1,6 +1,6 @@
 {
   "name": "@vanya/hammerspoon-vpn",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -15,7 +15,7 @@
   },
   "dependencies": {
     "@vanya/ui": "git+ssh://git@github.com/VanDalkvist/vanya-ui.git#semver:5.*",
-    "mihomo-daemon": "git+ssh://git@github.com/VanDalkvist/mihomo-daemon.git#semver:0.3.*",
+    "mihomo-daemon": "git+ssh://git@github.com/VanDalkvist/mihomo-daemon.git#semver:0.4.*",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "@fontsource/manrope": "5.2.8",
