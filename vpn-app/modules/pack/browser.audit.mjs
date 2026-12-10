@@ -48,7 +48,13 @@ let browser;
 try{
   await mkdir(join(home,'Projects'));
   await writeFile(join(home,'Projects','.env'), 'MIHOMO_API_URL=http://127.0.0.1:'+server.address().port+'\nMIHOMO_API_SECRET=synthetic-fixture\n',{mode:0o600});
-  browser=await chromium.launch({headless:true,args:['--no-sandbox']});
+  const {createRequire}=await import('node:module');
+  const require=createRequire(join(process.env.VPN_AUDIT_TOOLS,'package.json'));
+  const serverless=(await import(pathToFileURL(require.resolve('@sparticuz/chromium')).href)).default;
+  console.log('AUDIT_BROWSER_UNPACK_START');
+  const executablePath=await serverless.executablePath();
+  console.log('AUDIT_BROWSER_UNPACK_DONE');
+  browser=await chromium.launch({headless:true,executablePath,args:serverless.args});
   console.log('AUDIT_BROWSER '+browser.version());
   const page=await browser.newPage({viewport:{width:370,height:540},deviceScaleFactor:1,colorScheme:'light'});
   page.on('pageerror',err=>errors.push(err.message));
