@@ -61,3 +61,9 @@ Scope filter: READY for bounded source changes and synthetic/local HTTP checks; 
 
 ## Owner correction — native one-off CI
 Use the existing provider build infrastructure and ordinary package commands directly. Remove the dedicated CI orchestration script. Keep the actual artifact tests and all product build commands. No new worker/application, no deployed VPN surface.
+
+## VPN-05 — blank native WebView
+Mac owner screenshot: native VPN window visible, background painted, no React content. Mac install 0.2.4 completed design lint, Vite and helper build. CI 33b1b01c had static CSP and helper assertions, no UI execution. P1 blank UI; P2 missing executable UI bootstrap check. Fix-now scope: build config and UI startup evidence only; keep native bridge, provider, layout, routes and CSP. No new service or CI orchestration. Vite 8 library mode preserves process.env (https://vite.dev/guide/build#environment-variables); JSX automatic transform via oxc (https://vite.dev/guide/migration.html). Root cause hypothesis: browser-only globals absent and/or classic JSX in DS source. Actual native exception not yet captured. Scope READY for isolated reproduction and minimal fix; real native acceptance blocked pending owner smoke. Arch workflow 50163b148b9850c14be1db0ae70f2f412d1f66bb, existing context map and AGENTS unchanged; Vanya UI v5.0.3 useTheme and components inspected. No visual redesign.
+- [ ] Add regression test executing exact packed HTML in a browser-like DOM without Node globals, with injected synthetic bridge. Capture red evidence on baseline native CI. jsdom is already used by DS; dev-only dependency. CSP checked independently by existing test; jsdom cannot prove native CSP or geometry.
+- [ ] Fix confirmed configuration cause; explicitly set React JSX runtime when required. Re-run same test and native CI, no runtime polyfill or weakened CSP.
+- [ ] Record outcome, user native smoke, residual browser/native gaps. No real VPN operations.
