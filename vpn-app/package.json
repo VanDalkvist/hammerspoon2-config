@@ -11,7 +11,7 @@
     "build": "npm run lint:design && vite build && node --input-type=module -e \"import '@vanya/ui/check-built'\" && esbuild modules/controller/cli.mjs --bundle --platform=node --format=esm --target=node26 --outfile=dist/vpn-helper.mjs && node modules/pack/cli.mjs build",
     "install:panel": "npm run build && node modules/pack/cli.mjs install",
     "lint:design": "vanya-ui-lint",
-    "test:built": "node --test modules/controller/cli.integration.test.mjs modules/pack/built.test.mjs"
+    "test:built": "node --test modules/controller/cli.integration.test.mjs modules/pack/built.test.mjs modules/pack/startup.test.mjs"
   },
   "dependencies": {
     "@vanya/ui": "git+ssh://git@github.com/VanDalkvist/vanya-ui.git#semver:5.*",
@@ -25,6 +25,7 @@
     "@tailwindcss/vite": "^4.0.0",
     "tailwindcss": "^4.0.0",
     "vite": "8.3.6",
-    "esbuild": "0.28.2"
+    "esbuild": "0.28.2",
+    "jsdom": "26.0.0"
   }
 }
