@@ -15,7 +15,7 @@ test('Built CLI artifact composes public provider, loads private local config an
   const home=await mkdtemp(join(tmpdir(),'vpn-cli-'));
   t.after(()=>rm(home,{recursive:true,force:true}));
   const a='Demo 🇫🇮',b='Demo 🇳🇱',secret='fixture-token';
-  let selected=a,ai=a,general='DIRECT';
+  let selected=a,ai=a,general='DIRECT',missing=false;
   const calls=[];
   const selector=(now,all)=>({type:'Selector',now,all});
   const server=createServer(async(req,res)=>{
@@ -32,7 +32,7 @@ test('Built CLI artifact composes public provider, loads private local config an
     }
     const values={
       '/version':{version:'fixture'},'/configs':{mode:'rule',tun:{enable:true},secret},
-      '/proxies':{proxies:{PROXY:selector(selected,[a,b]),'AI-NODES':selector(ai,[a,b]),'GENERAL-GATE':selector(general,['PROXY','DIRECT']),'AI-GATE':selector('REJECT',['AI-NODES','REJECT'])}},
+      '/proxies':{proxies:{PROXY:selector(selected,[a,b]),...(!missing?{'AI-NODES':selector(ai,[a,b]),'GENERAL-GATE':selector(general,['PROXY','DIRECT']),'AI-GATE':selector('REJECT',['AI-NODES','REJECT'])}:{})}},
       '/providers/proxies':{providers:{demo:{name:'Demo',vehicleType:'HTTP',url:'fixture-private-url',proxies:[{name:a,type:'Trojan'},{name:b,type:'Vless'}]}}}
     };
     if(!Object.hasOwn(values,path)){res.writeHead(404).end();return;}
@@ -52,5 +52,14 @@ test('Built CLI artifact composes public provider, loads private local config an
   assert.ok(calls.every(c=>c.method==='GET'&&c.authorized));
   const after=await run({op:'select',name:b});assert.equal(after.ok,true);assert.equal(after.state.activeProxy,b);
   assert.equal(after.state.aiProxy,b);assert.equal(after.state.aiEnabled,false);assert.equal(after.state.enabled,true);
+  missing=true;calls.length=0;
+  const partial=await run({op:'select',name:a});
+  assert.equal(partial.ok,true,"valid manual selector works without routing gates");
+  assert.equal(partial.state.activeProxy,a);
+  assert.equal(partial.state.mode,'rule');
+  assert.deepEqual(calls.filter(c=>c.method!=='GET').map(c=>c.path),['/proxies/PROXY']);
+  assert.equal(partial.state.controls.select,true);
+  assert.equal(partial.state.controls.general.canEnable,false);
+  assert.equal(partial.state.controls.ai.canDisable,false);
   const count=calls.length;assert.equal((await run({op:'arbitrary'})).ok,false);assert.equal(calls.length,count);
 });
