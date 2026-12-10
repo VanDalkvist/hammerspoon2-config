@@ -1,0 +1,22 @@
+export function defaultProvider(state){
+  return state.providers.find(p=>p.nodes.some(n=>n.name===state.activeProxy))?.id||state.providers[0]?.id||"";
+}
+export function deriveList(state,scope,providerId,query,delays=null){
+  const providers=state?.providers||[];
+  const provider=providers.find(p=>p.id===providerId);
+  const ai=scope==="ai";
+  const selected=ai?state?.aiSelection.selected:state?.activeProxy;
+  const nodes=ai?(state?.aiSelection.candidates||[]).map(name=>({name,delay:null})):(provider?.nodes||[]);
+  const eligible=ai?Boolean(state?.aiSelection.candidates.length):Boolean(state?.controls.select);
+  const q=query.trim().toLocaleLowerCase();
+  return {count:nodes.length,selected:selected??null,provider,providers,rows:nodes.filter(n=>n.name.toLocaleLowerCase().includes(q)).map(n=>({
+    name:n.name,selected:n.name===selected,eligible,
+    delay:ai?null:delays&&Object.hasOwn(delays,n.name)?delays[n.name]:n.delay
+  }))};
+}
+export function deriveRoute(control,stale,pending){
+  const selected=stale?null:control?.selected??null;
+  const canEnable=!stale&&!pending&&Boolean(control?.canEnable);
+  const canDisable=!stale&&!pending&&Boolean(control?.canDisable);
+  return {selected,canEnable,canDisable,nextAction:selected===true&&canDisable?false:selected===false&&canEnable?true:null};
+}

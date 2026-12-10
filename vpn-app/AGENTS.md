@@ -5,3 +5,6 @@ Read the installed canonical skill before every UI task. From this package direc
 Use real @vanya/ui components and tokens. Run the canonical lint:design package script locally. In existing CI before deploy invoke the installed package directly: node --input-type=module -e "import '@vanya/ui/lint'".
 Source scope is declared in vanya-ui.config.json. Use the installed UI pipeline check/verify and retain actual browser acceptance evidence.
 <!-- vanya-ui:harness:end -->
+
+## VPN-18 scoped owner authorization
+The owner approved unrestricted VPN composition and local custom controls (VPN-14–16). This consumer may use local native controls and local semantic CSS variables; the strict source inventory, installed lint/check-built, Markup and browser verification remain active. No change to global DS policy.
