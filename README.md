@@ -74,7 +74,7 @@ Optional native menu-bar panel for the existing Mihomo controller. React + Vanya
 
 The short-lived Node helper composes the shared `mihomo-daemon/vpn-control` service and private connection loader. No credentials, subscription URLs or arbitrary REST request interface in the WebView. Assets are installed as complete immutable generations, switched with one local pointer; no automatic activation before local artifacts exist.
 
-After the provider publishes the compatible SemVer release (0.2.0), use Node 26+ on the Mac and authenticated Git access:
+After the provider publishes the compatible SemVer release (0.2.1 or later within 0.*), use Node 26+ on the Mac and authenticated Git access:
 
 ```sh
 npm --prefix vpn-app install --ignore-scripts

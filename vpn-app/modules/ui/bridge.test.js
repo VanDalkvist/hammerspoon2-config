@@ -22,7 +22,7 @@ test("one request, mismatched id ignored, actual delivery resolves",async()=>{
 });
 test("mutation timeout is unconfirmed and delayed reply does not affect next request",async()=>{
   const f=fixture();
-  const first=f.bridge.request({op:"mode"});
+  const first=f.bridge.request({op:"power",enabled:false});
   const [fn]=f.timers.values();fn();
   assert.equal((await first).code,"unconfirmed");
   const next=f.bridge.request({op:"read"});

@@ -15,10 +15,6 @@ const messages={
   invalid:"Действие недоступно. Проверьте группы и выбранный сервер."
 };
 function latency(value){return typeof value==="number"&&value>0?Math.round(value)+" мс":"—";}
-function gateReady(state){
-  return Boolean(state?.generalGate?.options.includes("PROXY")&&state.generalGate.options.includes("DIRECT")&&
-    state.aiGate?.options.includes("AI-NODES")&&state.aiGate.options.includes("REJECT")&&state.aiNodes);
-}
 function defaultProvider(state){
   const found=state.providers.find(p=>p.nodes.some(n=>n.name===state.activeProxy));
   return found?.id||state.providers[0]?.id||"";
@@ -46,9 +42,9 @@ export function VpnPanel({controller}) {
   const provider=providers.find(p=>p.id===providerId);
   const candidates=(provider?.nodes||[]).filter(n=>n.name.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
   const stale=Boolean(error);
-  const disabled=!state||stale||!gateReady(state);
-  const generalOn=state?.mode==="rule"&&state.generalGate?.selected==="PROXY";
-  const aiOn=state?.mode==="rule"&&state.aiGate?.selected==="AI-NODES";
+  const disabled=!state||stale||!state.controlsReady;
+  const generalOn=state?.enabled===true;
+  const aiOn=state?.aiEnabled===true;
   const pendingFor=key=>Boolean(pending&&pending!==key);
   const actionState=key=>pending===key?"pending":"idle";
   return <main className="min-w-0 p-4 text-ink">
@@ -62,22 +58,25 @@ export function VpnPanel({controller}) {
       {state?.tunEnabled!=null&&<span className="text-meta text-ink-soft">TUN: {state.tunEnabled?"вкл.":"выкл."}</span>}
     </div>
     {error&&<p role="alert" className="mt-2 text-sm text-ink-soft">{error}</p>}
-    {state&&!gateReady(state)&&<p role="status" className="mt-2 text-sm text-ink-soft">Группы маршрутизации VPN недоступны. Проверьте конфигурацию Mihomo.</p>}
+    {state&&!state.controlsReady&&<p role="status" className="mt-2 text-sm text-ink-soft">Группы маршрутизации VPN недоступны. Проверьте конфигурацию Mihomo.</p>}
     {state&&state.mode!=="rule"&&<p className="mt-2 text-sm text-ink-soft">Режим {state.mode} обходит правила. Явное действие восстановит Rule.</p>}
     <Divider orientation="horizontal"/>
     <section aria-label="Маршрутизация">
-      <div className="flex items-center justify-between gap-2 py-1">
-        <h2 className="text-sm font-medium">Обычный VPN</h2>
-        <ActionButton size="md" variant={generalOn?"accent":"text"} aria-pressed={Boolean(generalOn)} disabled={disabled}
-          aria-disabled={pendingFor("power")} actionState={actionState("power")}
-          onClick={()=>run({op:"power",enabled:!generalOn},"power")}>{generalOn?"Включён":"Включить"}</ActionButton>
-      </div>
-      <div className="flex items-center justify-between gap-2 py-1">
-        <h2 className="text-sm font-medium">AI VPN</h2>
-        <ActionButton size="md" variant={aiOn?"accent":"text"} aria-pressed={Boolean(aiOn)} disabled={disabled}
-          aria-disabled={pendingFor("aiPower")} actionState={actionState("aiPower")}
-          onClick={()=>run({op:"aiPower",enabled:!aiOn},"aiPower")}>{aiOn?"Включён":"Включить"}</ActionButton>
-      </div>
+      {[
+        {key:"power",label:"Обычный VPN",active:generalOn},
+        {key:"aiPower",label:"AI VPN",active:aiOn},
+      ].map(({key,label,active})=><div key={key} className="flex items-center justify-between gap-2 py-1">
+        <h2 className="text-sm font-medium">{label}</h2>
+        <div role="group" aria-label={label} className="flex shrink-0 gap-1">
+          {[true,false].map(enabled=>{
+            const action=key+":"+enabled;
+            return <ActionButton key={String(enabled)} size="md" variant={state?.mode==="rule"&&state.controlsReady&&active===enabled?"accent":"text"}
+              aria-pressed={Boolean(state?.mode==="rule"&&state.controlsReady&&active===enabled)} disabled={disabled}
+              aria-disabled={pendingFor(action)} actionState={actionState(action)}
+              onClick={()=>run({op:key,enabled},action)}>{enabled?"Вкл.":"Выкл."}</ActionButton>;
+          })}
+        </div>
+      </div>)}
       {state?.aiProxy&&<p className="text-meta text-ink-soft break-words">AI: {state.aiProxy}</p>}
     </section>
     <Divider orientation="horizontal"/>

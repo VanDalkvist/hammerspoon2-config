@@ -1,7 +1,7 @@
 {
   "name": "hammerspoon2-config",
   "private": true,
-  "version": "0.4.0",
+  "version": "0.4.1",
   "scripts": {
     "build:seeds": "esbuild @vanya/arc-sdk/seeds --bundle --platform=neutral --format=cjs --target=es2022 --outfile=modules/varc-seeds.generated.js",
     "test:jobs": "node tests/job-actions.test.js",
