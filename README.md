@@ -70,17 +70,17 @@ Install/link builds the portable Seeds public entry from the exact Git SDK pin (
 
 ## VPN microapp (development WIP)
 
-Optional native menu-bar panel for the existing Mihomo controller. React + Vanya UI, live subscription selection, original node names, current selection and latency. Separate general and AI controls target existing GENERAL-GATE and AI-GATE selectors. Subscription node selection can mirror into AI-NODES and explicitly restores Rule when necessary. Global/Direct mode is shown as observed state only. Missing routing gates disable commands; no config migration, TUN mutation or daemon lifecycle operation. A controller response is not a traffic protection guarantee.
+Optional native menu-bar panel for the existing Mihomo controller. React + Vanya UI, live subscription selection, original node names, current selection and latency. Separate general and AI controls target existing GENERAL-GATE and AI-GATE selectors. Subscription node selection can mirror into AI-NODES and explicitly restores Rule when necessary. Global/Direct mode is shown as observed state only. Each route has independent capabilities. Manual selection in incomplete layouts changes only the configured selector and preserves the observed mode and gate selections. Unsupported route controls show their reason in diagnostics. No config migration, TUN mutation or daemon lifecycle operation. A controller response is not a traffic protection guarantee.
 
 The short-lived Node helper composes the shared `mihomo-daemon/vpn-control` service and private connection loader. No credentials, subscription URLs or arbitrary REST request interface in the WebView. Assets are installed as complete immutable generations, switched with one local pointer; no automatic activation before local artifacts exist.
 
-The provider release v0.2.1 is published. Use Node 26+ on the Mac and authenticated Git access:
+The provider release v0.3.0 is published. Use Node 26+ on the Mac and authenticated Git access:
 
 ```sh
-npm --prefix vpn-app install --ignore-scripts
+npm --prefix vpn-app install --ignore-scripts --allow-git=all
 npm run test:vpn
 npm --prefix vpn-app run install:panel
 ```
 
-Reload Hammerspoon after installing. Click VPN in the menu bar. Copy-mode users also need the normal copy installer for the native entrypoint. To disable, remove the local `vpn-panel/current` pointer and reload. Old generations may be removed manually after all windows close. Existing dashboard/desktop utilities stay available. The build runs the strict Vanya UI source lint and compiled CSS check before installation. Actual dependency resolution, build, browser verification and native acceptance remain pending. See [plan](docs/superpowers/plans/2026-12-10-vpn-microapp.md) and [review log](docs/arch-improvement/review-log.md).
+Reload Hammerspoon after installing. Click VPN in the menu bar. Copy-mode users also need the normal copy installer for the native entrypoint. To disable, remove the local `vpn-panel/current` pointer and reload. Old generations may be removed manually after all windows close. Existing dashboard/desktop utilities stay available. The build runs the strict Vanya UI source lint and compiled CSS check before installation. Cloudflare CI confirms dependency resolution, build and synthetic DOM interaction. Actual macOS/WebKit appearance and live controller acceptance remain pending. See [plan](docs/superpowers/plans/2026-12-10-vpn-microapp.md) and [review log](docs/arch-improvement/review-log.md).
 
