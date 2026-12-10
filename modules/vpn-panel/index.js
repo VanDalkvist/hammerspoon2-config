@@ -26,13 +26,14 @@ function start(hs) {
     const {id,command}=envelope||{};
     if(!Number.isSafeInteger(id)||id<1||!command||!["read","mode","select"].includes(command.op))return "unavailable";
     const uncertain=()=>({ok:false,code:command.op==="read"?"unavailable":"unconfirmed"});
-    let task,timer,output="",overflow=false,finished=false;
+    let task,timer,output="",overflow=false,finished=false,reported=false;
+    const report=result=>{if(!reported){reported=true;deliver(current,id,result);}};
     const finish=code=>{
       if(finished)return;
-      finished=true;if(timer)timer.stop();inflight=null;
+      finished=true;try{timer?.stop();}catch{}inflight=null;
       let result=uncertain();
       if(code===0&&!overflow)try{const parsed=JSON.parse(output);if(typeof parsed.ok==="boolean")result=parsed;}catch{}
-      deliver(current,id,result);
+      report(result);
     };
     try{
       inflight={};
@@ -42,8 +43,8 @@ function start(hs) {
         if(output.length+data.length>1200000){overflow=true;output="";}else output+=data;
       });
       inflight.task=task;
-      timer=hs.timer.doAfter(18,()=>{try{task.kill9();}catch{}finish(1);});
-      task.start();task.closeInput();
+      timer=hs.timer.doAfter(18,()=>{report(uncertain());try{task.kill9();}catch{}});
+      task.start();try{task.closeInput();}catch{}
       return "accepted";
     }catch{try{task?.kill9();}catch{}finish(1);return "accepted";}
   }

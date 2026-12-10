@@ -10,15 +10,16 @@ export function createBridge(host,clock=globalThis) {
       if(pending)return Promise.resolve({ok:false,code:"busy"});
       return new Promise(resolve=>{
         const id=++next;
+        const uncertain=command.op==="read"?"unavailable":"unconfirmed";
         const finish=code=>{
           if(pending?.id!==id)return;
           clock.clearTimeout(pending.timer);pending=null;resolve({ok:false,code});
         };
-        pending={id,resolve,timer:clock.setTimeout(()=>finish(command.op==="read"?"unavailable":"unconfirmed"),22000)};
+        pending={id,resolve,timer:clock.setTimeout(()=>finish(uncertain),22000)};
         try {
           Promise.resolve(host.webkit.messageHandlers.vpnRequest.postMessage(JSON.stringify({id,command})))
-            .then(ack=>{if(ack!=="accepted")finish(ack==="busy"?"busy":"unavailable");},()=>finish(command.op==="read"?"unavailable":"unconfirmed"));
-        } catch { finish("unavailable"); }
+            .then(ack=>{if(ack!=="accepted")finish(ack==="busy"?"busy":ack==="unavailable"?"unavailable":uncertain);},()=>finish(uncertain));
+        } catch { finish(uncertain); }
       });
     }
   };

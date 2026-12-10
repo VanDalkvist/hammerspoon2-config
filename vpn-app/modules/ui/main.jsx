@@ -31,11 +31,11 @@ export function VpnPanel({controller}) {
   useEffect(()=>{void run({op:"read"},"read");},[]);
   const group=state?.group;
   const candidates=group?.candidates.filter(n=>n.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()))||[];
-  const disabled=Boolean(!state||pending||error);
+  const disabled=Boolean(!state||error);
   return <main className="min-w-0 p-4 text-ink">
     <header className="flex items-center justify-between gap-2">
       <h1 className="text-xl font-semibold">VPN</h1>
-      <ActionButton size="md" actionState={pending==="read"?"pending":"idle"} disabled={Boolean(pending&&pending!=="read")} onClick={()=>run({op:"read"},"read")}>Обновить</ActionButton>
+      <ActionButton size="md" actionState={pending==="read"?"pending":"idle"} aria-disabled={Boolean(pending&&pending!=="read")} onClick={()=>run({op:"read"},"read")}>Обновить</ActionButton>
     </header>
     <div className="mt-2 flex flex-wrap items-center gap-2">
       <Badge size="sm" label={error?"Требуется обновление":state?"Контроллер доступен":"Подключение"} tone={error?"warning":state?"success":"pending"}/>
@@ -46,7 +46,7 @@ export function VpnPanel({controller}) {
     <section aria-label="Режим маршрутизации">
       <h2 className="text-sm font-medium">Режим</h2>
       <div className="mt-2 flex flex-wrap gap-1" role="group" aria-label="Режим">
-        {modes.map(([mode,label])=><ActionButton key={mode} size="md" variant={state?.mode===mode?"accent":"text"} aria-pressed={state?.mode===mode} disabled={disabled}
+        {modes.map(([mode,label])=><ActionButton key={mode} size="md" variant={state?.mode===mode?"accent":"text"} aria-pressed={state?.mode===mode} disabled={disabled} aria-disabled={Boolean(pending&&pending!=="mode:"+mode)}
           actionState={pending==="mode:"+mode?"pending":"idle"}
           onClick={()=>run({op:"mode",mode,expectedMode:state.mode},"mode:"+mode)}>{label}</ActionButton>)}
       </div>
@@ -58,16 +58,16 @@ export function VpnPanel({controller}) {
         <h2 className="text-sm font-medium">Серверы</h2>
         {group&&<span className="text-meta text-ink-soft break-all">{group.name} · {group.candidates.length}</span>}
       </div>
-      {group?.selected&&<p className="mt-1 text-sm break-words">Выбран: <strong>{group.selected}</strong></p>}
+      {group?.selected&&<p className="mt-1 text-sm break-words">{error?"Последний подтверждённый выбор:":"Выбран:"} <strong>{group.selected}</strong></p>}
       {state?.groupUnavailable&&<p className="mt-2 text-sm text-ink-soft">Группа недоступна. Можно сменить режим или обновить состояние.</p>}
       {!state&&!error&&<p role="status" className="mt-2 text-sm text-ink-soft">Получаем список…</p>}
       {group&&<>
         <div className="my-3"><SearchField density="toolbar" value={query} onValueChange={setQuery} label="Поиск сервера" placeholder="Поиск сервера"/></div>
-        {!group.selectable&&<p className="text-sm text-ink-soft">Группа управляет выбором автоматически.</p>}
+        {!group.selectable&&<p className="text-sm text-ink-soft">Ручной выбор в этой группе сейчас недоступен.</p>}
         <ul className="divide-y divide-border" aria-label="Список серверов">
           {candidates.map(name=><li key={name} className="py-2">
-            <ActionButton size="md" className="w-full justify-between !h-auto min-h-8 whitespace-normal text-left" variant={name===group.selected?"accent":"text"}
-              aria-pressed={name===group.selected} disabled={disabled||!group.selectable}
+            <ActionButton size="md" className="w-full justify-between h-auto! min-h-8 whitespace-normal text-left" variant={name===group.selected?"accent":"text"}
+              aria-pressed={name===group.selected} disabled={disabled||!group.selectable} aria-disabled={Boolean(pending&&pending!=="select:"+name)}
               actionState={pending==="select:"+name?"pending":"idle"}
               onClick={()=>run({op:"select",name,group:group.name,expectedMode:state.mode},"select:"+name)}>
               <span className="min-w-0 break-all">{name}</span>{name===group.selected&&<span aria-hidden="true">✓</span>}

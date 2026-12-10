@@ -7,3 +7,7 @@ Public repository: do not commit actual local configs, credentials, VPN profiles
 ## Branch policy
 
 `main` is the only working branch and the only source for the live checkout. Commit and push all work there. Preserve commit history with ordinary merge commits when integrating legacy branches. Do not create or maintain parallel working branches. Owner-authorized integration may preserve explicitly marked WIP; device verification remains required before claiming runtime success.
+
+## VPN panel module
+
+The optional native entrypoint is `modules/vpn-panel/index.js`. The independently installed build package `vpn-app` owns its modules: `modules/ui` (React presentation and WebKit port), `modules/controller` (injected use cases, local helper composition) and `modules/pack` (build delivery). The existing Mihomo daemon package owns the credential source and controller transport. Only the scoped status projection enters the WebView. No automatic VPN mutation, daemon lifecycle or profile changes. Run `npm run test:vpn`; build and native smoke remain separate gates.

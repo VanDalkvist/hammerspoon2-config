@@ -15,3 +15,8 @@ private/
 *.key
 
 modules/varc-seeds.generated.js
+
+# Local VPN build artifacts and task-local design receipts
+vpn-app/dist/
+vpn-app/ui-receipt.json
+vpn-app/ui-verification.json
