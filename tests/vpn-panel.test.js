@@ -6,7 +6,7 @@ function fixture({installed=true}={}){
   const views=[],tasks=[],timers=[];
   const item={setTooltip(){},setClickCallback(fn){this.click=fn;}};
   const hs={
-    fs:{homeDirectory:()=>"/synthetic",exists:()=>installed,read:()=>"<html>fixture</html>"},
+    fs:{homeDirectory:()=>"/synthetic",exists:()=>installed,read:p=>p.endsWith("/current")?"gen-demo\n":"<html>fixture</html>"},
     menubar:{create:()=>item},
     mouse:{getCurrentScreen:()=>({frame:{x:0,y:0,w:800,h:800}}),absolutePosition:()=>({x:400,y:0})},
     ui:{
@@ -29,6 +29,7 @@ test("fixed task argv, single flight, result only to original window",()=>{
   const v=f.views[0];assert.equal(v.message(msg(1)),"accepted");
   assert.equal(v.message(msg(2)),"busy");
   assert.equal(f.tasks.length,1);assert.equal(f.tasks[0].bin,"/bin/sh");
+  assert.ok(f.tasks[0].args[3].endsWith("/gen-demo/vpn-helper.mjs"));
   assert.deepEqual(JSON.parse(f.tasks[0].args[4]),{op:"read"});
   f.item.click();f.item.click();
   const next=f.views[1];assert.equal(next.message(msg(1)),"busy");
@@ -40,7 +41,7 @@ test("fixed task argv, single flight, result only to original window",()=>{
 });
 test("timeout reports uncertainty and retains task ownership until actual exit",()=>{
   const f=fixture();start(f.hs);f.item.click();const v=f.views[0];
-  assert.equal(v.message(msg(1,{op:"mode",mode:"direct",expectedMode:"rule"})),"accepted");
+  assert.equal(v.message(msg(1,{op:"power",enabled:false})),"accepted");
   f.timers[0].fn();assert.match(v.results[0],/unconfirmed/);assert.equal(f.tasks[0].killed,true);
   assert.equal(v.message(msg(2)),"busy");
   f.tasks[0].exit(1);assert.equal(v.results.length,1);

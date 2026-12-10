@@ -1,5 +1,5 @@
 import {readFile,mkdir,writeFile,copyFile,rename,rm,mkdtemp} from "node:fs/promises";
-import {join} from "node:path";
+import {join,basename} from "node:path";
 import {createHash} from "node:crypto";
 
 const hash=text=>createHash("sha256").update(text).digest("base64");
@@ -15,11 +15,16 @@ export async function pack({dist}) {
 
 export async function install({dist,target}) {
   await mkdir(target,{recursive:true,mode:0o700});
-  const staging=await mkdtemp(join(target,"stage-"));
+  const generation=await mkdtemp(join(target,"gen-"));
+  let committed=false;
   try {
-    for(const file of ["panel.html","vpn-helper.cjs"])await copyFile(join(dist,file),join(staging,file));
-    // Native panel is activated only after both artifacts exist. The helper is backwards
-    // safe within this first release; install while the panel is closed.
-    for(const file of ["vpn-helper.cjs","panel.html"])await rename(join(staging,file),join(target,file));
-  } finally {await rm(staging,{recursive:true,force:true});}
+    for(const file of ["panel.html","vpn-helper.mjs"])await copyFile(join(dist,file),join(generation,file));
+    // Both assets belong to one immutable generation. A single atomic pointer
+    // replacement publishes it; old windows retain their original generation.
+    const pointer=join(generation,"pointer.tmp");
+    await writeFile(pointer,basename(generation)+"\n",{flag:"wx",mode:0o600});
+    await rename(pointer,join(target,"current"));
+    committed=true;
+    return basename(generation);
+  }finally{if(!committed)await rm(generation,{recursive:true,force:true});}
 }

@@ -10,12 +10,12 @@ export function createBridge(host,clock=globalThis) {
       if(pending)return Promise.resolve({ok:false,code:"busy"});
       return new Promise(resolve=>{
         const id=++next;
-        const uncertain=command.op==="read"?"unavailable":"unconfirmed";
+        const uncertain=["read","probe"].includes(command.op)?"unavailable":"unconfirmed";
         const finish=code=>{
           if(pending?.id!==id)return;
           clock.clearTimeout(pending.timer);pending=null;resolve({ok:false,code});
         };
-        pending={id,resolve,timer:clock.setTimeout(()=>finish(uncertain),22000)};
+        pending={id,resolve,timer:clock.setTimeout(()=>finish(uncertain),39000)};
         try {
           Promise.resolve(host.webkit.messageHandlers.vpnRequest.postMessage(JSON.stringify({id,command})))
             .then(ack=>{if(ack!=="accepted")finish(ack==="busy"?"busy":ack==="unavailable"?"unavailable":uncertain);},()=>finish(uncertain));

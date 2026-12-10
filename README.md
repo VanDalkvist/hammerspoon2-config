@@ -70,11 +70,11 @@ Install/link builds the portable Seeds public entry from the exact Git SDK pin (
 
 ## VPN microapp (development WIP)
 
-Optional native menu-bar panel for the existing Mihomo controller. A React view uses Vanya UI components and tokens. It displays the selected proxy and TUN state, supports Rule / Global / Direct routing and selects a member of the configured selector (GLOBAL in Global mode). Direct changes routing mode only; daemon, TUN and profiles remain untouched. Searches are local. Only confirmed controller readback updates the current selection. Errors require a fresh read before another mutation.
+Optional native menu-bar panel for the existing Mihomo controller. React + Vanya UI, live subscription selection, original node names, current selection and latency. Separate general and AI controls target existing GENERAL-GATE and AI-GATE selectors. Subscription node selection can mirror into AI-NODES and explicitly restores Rule when necessary. Global/Direct mode is shown as observed state only. Missing routing gates disable commands; no config migration, TUN mutation or daemon lifecycle operation. A controller response is not a traffic protection guarantee.
 
-The panel runs no permanent service. A short-lived local Node helper uses the public `mihomo-daemon` package and its existing private credential loader. WebView receives a scoped projection; no credentials or arbitrary controller request interface. No automatic activation before local artifacts are installed.
+The short-lived Node helper composes the shared `mihomo-daemon/vpn-control` service and private connection loader. No credentials, subscription URLs or arbitrary REST request interface in the WebView. Assets are installed as complete immutable generations, switched with one local pointer; no automatic activation before local artifacts exist.
 
-After the provider publishes a matching `0.*` SemVer tag (expected `v0.1.0` is missing as of this source checkpoint), use Node 26+ on the Mac and authenticated Git access:
+After the provider publishes the compatible SemVer release (0.2.0), use Node 26+ on the Mac and authenticated Git access:
 
 ```sh
 npm --prefix vpn-app install --ignore-scripts
@@ -82,4 +82,4 @@ npm --prefix vpn-app run install:panel
 npm run test:vpn
 ```
 
-Close the existing VPN panel before installing new assets. Reload Hammerspoon after installation; click VPN in the menu bar. A copied configuration also requires the normal copy installer to include the new native entrypoint. A linked checkout uses the existing live entrypoint. To disable, remove the local `vpn-panel` generated asset directory while the panel is closed and reload. The existing dashboard and desktop utilities remain unchanged. Actual npm resolution, Vanya UI build/visual gate and macOS click are pending; this is source WIP. See [plan](docs/superpowers/plans/2026-12-10-vpn-microapp.md) and [review log](docs/arch-improvement/review-log.md).
+Reload Hammerspoon after installing. Click VPN in the menu bar. Copy-mode users also need the normal copy installer for the native entrypoint. To disable, remove the local `vpn-panel/current` pointer and reload. Old generations may be removed manually after all windows close. Existing dashboard/desktop utilities stay available. Vanya UI adoption, dependency resolution, actual build and native acceptance remain independent gates. See [plan](docs/superpowers/plans/2026-12-10-vpn-microapp.md) and [review log](docs/arch-improvement/review-log.md).
