@@ -1,0 +1,7 @@
+@import "@vanya/ui/tokens.css";
+@source "./";
+@source "../../node_modules/@vanya/ui/src";
+@source "../../node_modules/@vanya/ui/modules";
+
+html,body,#root { min-height:100%; }
+body { margin:0; background:var(--ground); color:var(--ink); font-family:var(--vanya-brand-font-sans),sans-serif; }

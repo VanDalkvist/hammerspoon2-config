@@ -1,0 +1,25 @@
+{
+  "name": "@vanya/hammerspoon-vpn",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {"node": ">=26"},
+  "scripts": {
+    "test": "node --test modules/controller/*.test.mjs",
+    "build": "vite build && esbuild modules/controller/cli.mjs --bundle --platform=node --format=cjs --target=node26 --outfile=dist/vpn-helper.cjs && node modules/pack/cli.mjs build",
+    "install:panel": "npm run build && node modules/pack/cli.mjs install",
+    "lint:design": "node --input-type=module -e \"import '@vanya/ui/lint'\""
+  },
+  "dependencies": {
+    "@vanya/ui": "git+ssh://git@github.com/VanDalkvist/vanya-ui.git#semver:5.*",
+    "mihomo-daemon": "git+ssh://git@github.com/VanDalkvist/mihomo-daemon.git#semver:0.*",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.0.0",
+    "tailwindcss": "^4.0.0",
+    "vite": "8.3.6",
+    "esbuild": "0.25.0"
+  }
+}

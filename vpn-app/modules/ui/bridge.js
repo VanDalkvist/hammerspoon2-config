@@ -1,0 +1,25 @@
+// WebKit bridge is the only UI port; no network, credentials or arbitrary URLs.
+export function createBridge(host,clock=globalThis) {
+  let next=0,pending=null;
+  host.__vpnDeliver=(id,result)=>{
+    if(pending?.id!==id)return;
+    const {resolve,timer}=pending;pending=null;clock.clearTimeout(timer);resolve(result);
+  };
+  return {
+    request(command) {
+      if(pending)return Promise.resolve({ok:false,code:"busy"});
+      return new Promise(resolve=>{
+        const id=++next;
+        const finish=code=>{
+          if(pending?.id!==id)return;
+          clock.clearTimeout(pending.timer);pending=null;resolve({ok:false,code});
+        };
+        pending={id,resolve,timer:clock.setTimeout(()=>finish(command.op==="read"?"unavailable":"unconfirmed"),22000)};
+        try {
+          Promise.resolve(host.webkit.messageHandlers.vpnRequest.postMessage(JSON.stringify({id,command})))
+            .then(ack=>{if(ack!=="accepted")finish(ack==="busy"?"busy":"unavailable");},()=>finish(command.op==="read"?"unavailable":"unconfirmed"));
+        } catch { finish("unavailable"); }
+      });
+    }
+  };
+}
