@@ -15,7 +15,7 @@ test('Built CLI artifact composes public provider, loads private local config an
   const home=await mkdtemp(join(tmpdir(),'vpn-cli-'));
   t.after(()=>rm(home,{recursive:true,force:true}));
   const a='Demo 🇫🇮',b='Demo 🇳🇱',secret='fixture-token';
-  let selected=a,ai=a,general='DIRECT',aiGate='REJECT',mode='rule',missing=false;
+  let selected=a,ai=a,general='DIRECT',aiGate='REJECT',mode='rule',missing=false,missingManual=false,disjoint=false;
   const calls=[];
   const selector=(now,all)=>({type:'Selector',now,all});
   const server=createServer(async(req,res)=>{
@@ -33,7 +33,7 @@ test('Built CLI artifact composes public provider, loads private local config an
     }
     const values={
       '/version':{version:'fixture'},'/configs':{mode,tun:{enable:true},secret},
-      '/proxies':{proxies:{PROXY:selector(selected,[a,b]),...(!missing?{'AI-NODES':selector(ai,[a,b]),'GENERAL-GATE':selector(general,['PROXY','DIRECT']),'AI-GATE':selector(aiGate,['AI-NODES','REJECT'])}:{})}},
+      '/proxies':{proxies:{...(!missingManual?{PROXY:selector(selected,disjoint?[a]:[a,b])}:{}),...(!missing?{'AI-NODES':selector(ai,[a,b]),'GENERAL-GATE':selector(general,['PROXY','DIRECT']),'AI-GATE':selector(aiGate,['AI-NODES','REJECT'])}:{})}},
       '/providers/proxies':{providers:{demo:{name:'Demo',vehicleType:'HTTP',url:'fixture-private-url',proxies:[{name:a,type:'Trojan'},{name:b,type:'Vless'}]}}}
     };
     if(!Object.hasOwn(values,path)){res.writeHead(404).end();return;}
@@ -74,5 +74,15 @@ test('Built CLI artifact composes public provider, loads private local config an
   assert.equal(partial.state.controls.select,true);
   assert.equal(partial.state.controls.general.canEnable,false);
   assert.equal(partial.state.controls.ai.canDisable,false);
+  missing=false;missingManual=true;calls.length=0;
+  const independent=await run({op:'aiPower',enabled:false});
+  assert.equal(independent.ok,true,'valid AI disable must survive missing ordinary selector');
+  assert.equal(independent.state.controls.select,false);
+  assert.deepEqual(writes(),['/proxies/AI-GATE']);
+  missingManual=false;disjoint=true;calls.length=0;
+  const separate=await run({op:'selectAi',name:b});
+  assert.equal(separate.ok,true,'AI candidates must not depend on ordinary membership');
+  assert.equal(separate.state.aiSelection.selected,b);
+  assert.ok(separate.state.aiSelection.candidates.includes(b));
   const count=calls.length;assert.equal((await run({op:'arbitrary'})).ok,false);assert.equal(calls.length,count);
 });
