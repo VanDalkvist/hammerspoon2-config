@@ -77,7 +77,7 @@ try{
       return {viewport:[innerWidth,innerHeight],scroll:[document.documentElement.scrollWidth,document.documentElement.scrollHeight],firstRow:first?rect(first):null,visibleRows:rows.filter(e=>{const r=e.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight}).length,totalRows:rows.length,summary:summary?rect(summary):null,bodyFont:getComputedStyle(document.body).fontFamily,bodyColor:getComputedStyle(document.body).color,bodyBg:getComputedStyle(document.body).backgroundColor,buttons:[...document.querySelectorAll('button')].slice(0,6).map(e=>({label:e.getAttribute('aria-label')||e.innerText,rect:rect(e),disabled:e.disabled,pressed:e.getAttribute('aria-pressed')})),text:main?.innerText.slice(0,1200)};
     });
     assert.equal(geometry.scroll[0],geometry.viewport[0],'horizontal overflow in '+name);
-    if(name==='01-normal-light'){assert.ok(geometry.firstRow.y<=250,'top region exceeds 250px');assert.ok(geometry.visibleRows>=10,'fewer than 10 full rows at 370x540');}
+    if(name==='01-normal-light'){assert.ok(geometry.firstRow.y<=55,'first server must start by 55px');assert.ok(geometry.visibleRows>=14,'at least 14 full rows at 370x540');}
     const data=await page.screenshot({type:'jpeg',quality:68,animations:'disabled'});
     const b64=data.toString('base64'),chunks=b64.match(/.{1,640}/g);
     console.log('AUDIT_GEOMETRY '+name+' '+JSON.stringify(geometry));
