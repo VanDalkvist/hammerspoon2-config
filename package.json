@@ -6,7 +6,7 @@
     "build:seeds": "esbuild @vanya/arc-sdk/seeds --bundle --platform=neutral --format=cjs --target=es2022 --outfile=modules/varc-seeds.generated.js",
     "test:jobs": "node tests/job-actions.test.js",
     "test:pm2": "node tests/pm2-status.test.js && node tests/service-sections.test.js && node tests/backup-job.test.js && node tests/local-backup-status.test.js && node tests/local-backup-report.test.js",
-    "test:vpn": "npm --prefix vpn-app test"
+    "test:vpn": "node --test tests/vpn-panel.test.js && npm --prefix vpn-app test"
   },
   "devDependencies": {
     "@vanya/arc-sdk": "git+ssh://git@github.com/VanDalkvist/varc-sdk.git#e070d830eda664b47b7777c409913b5d38452352",

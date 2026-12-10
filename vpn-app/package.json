@@ -1,11 +1,13 @@
 {
   "name": "@vanya/hammerspoon-vpn",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "type": "module",
-  "engines": {"node": ">=26"},
+  "engines": {
+    "node": ">=26"
+  },
   "scripts": {
-    "test": "node --test modules/controller/*.test.mjs",
+    "test": "node --test modules/controller/*.test.mjs modules/ui/*.test.js",
     "build": "vite build && esbuild modules/controller/cli.mjs --bundle --platform=node --format=cjs --target=node26 --outfile=dist/vpn-helper.cjs && node modules/pack/cli.mjs build",
     "install:panel": "npm run build && node modules/pack/cli.mjs install",
     "lint:design": "node --input-type=module -e \"import '@vanya/ui/lint'\""
