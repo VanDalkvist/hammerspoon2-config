@@ -10,8 +10,8 @@ import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
 
 const exec=promisify(execFile);
-const cli=fileURLToPath(new URL(process.env.VPN_TEST_HELPER==='built'?'../../dist/vpn-helper.mjs':'./cli.mjs',import.meta.url));
-test('Selected CLI artifact composes public provider, loads private local config and confirms writes',async t=>{
+const cli=fileURLToPath(new URL('../../dist/vpn-helper.mjs',import.meta.url));
+test('Built CLI artifact composes public provider, loads private local config and confirms writes',async t=>{
   const home=await mkdtemp(join(tmpdir(),'vpn-cli-'));
   t.after(()=>rm(home,{recursive:true,force:true}));
   const a='Demo 🇫🇮',b='Demo 🇳🇱',secret='fixture-token';
