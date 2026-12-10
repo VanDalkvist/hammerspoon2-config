@@ -58,3 +58,6 @@ Scope filter: READY for bounded source changes and synthetic/local HTTP checks; 
 - [ ] Owner creates isolated `hammerspoon-vpn-ci` Worker/Builds target; agent verifies nondeploying settings and triggers exact main SHA once. Existing production resources unchanged.
 - [ ] Read actual build logs, test/build status and dependency receipt; fix observed deterministic failures. Preserve Mac native acceptance as a separate gate.
 - [ ] Review cross-host concurrent mutations, real browser/Ultimate SDK and independent S9 evidence before accepting.
+
+## Owner correction — native one-off CI
+Use the existing provider build infrastructure and ordinary package commands directly. Remove the dedicated CI orchestration script. Keep the actual artifact tests and all product build commands. No new worker/application, no deployed VPN surface.
