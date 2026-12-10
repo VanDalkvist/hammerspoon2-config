@@ -23,3 +23,14 @@ Development stage, MAIN-001, MOD-001, DEP-001, SemVer. Existing Hammerspoon menu
 ## Checkpoint
 
 Source WIP commits: `451c02049aa80e317128e5607c0359ed47e060f8`, `e8415bb812e2ef7f093c2c56ca553899b160972f`, `8c3f81bd8e4f9b4ded518e67178ec9fa9cf2cc91`. Root version 0.3.0; optional app 0.1.1. Synthetic test outcome: 13/13 PASS on exact six read-back blobs (shared panelFrame extracted from existing source; Hammerspoon API simulated). S9 independent architecture/product and UI pipeline remain NOT_VERIFIED. No live daemon or device mutation. Next gate: published provider tag, authenticated Mac npm install/build, design verification and native read/selection/mode smoke. See review log.
+
+## VPN-02 corrected scope after self-review
+
+Owner requested existing VPN-client subscription and server semantics. Supersedes the original one-flat-selector / Global mutation assumptions; see [review log](../../arch-improvement/review-log.md), VPN-02. Preserve native Hammerspoon delivery and React/Vanya UI. Public API behavior only; private client source stays private.
+
+- [ ] Resolve common owner and public contract for subscription discovery and selection, preferably an explicit module in the existing daemon integration package; validate the two actual consumers.
+- [ ] Port and independently test live provider projection: GET /proxies plus GET /providers/proxies, configured Selector membership, supported leaf proxies, unknown/history latency, verbatim Unicode names, configured ungrouped nodes. Never return subscription URLs or raw configuration.
+- [ ] Preserve selection in Direct, explicit server choice enables Rule, and Power changes runtime Rule/Direct only. Preserve observed Global mode on select; keep mode and selector distinct. Confirm actual writes with readback; test partial and unknown outcomes. No service/config/TUN mutation, subscription importer or background polling added by this slice.
+- [ ] Replace Hammerspoon duplicated REST/business logic with the shared public capability; render subscription picker and server list in Vanya UI. Do not import existing host-specific UI.
+- [ ] Fix helper bundling, generation installation, dependency publication/resolution and UI adoption; run actual build, Vanya UI gates and device read-only smoke. Use a scripted controller for mutations.
+- [ ] Convert RED review probes into real green contract tests; run both consumers' relevant checks and independent architecture/product review. Keep existing VPN working until acceptance.
