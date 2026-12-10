@@ -50,8 +50,10 @@ test('Built CLI artifact composes public provider, loads private local config an
   const before=await run({op:'read'});assert.equal(before.ok,true);assert.equal(before.state.enabled,false);
   assert.deepEqual(before.state.providers[0].nodes.map(n=>n.name),[a,b]);
   assert.ok(calls.every(c=>c.method==='GET'&&c.authorized));
+  calls.length=0;
   const after=await run({op:'select',name:b});assert.equal(after.ok,true);assert.equal(after.state.activeProxy,b);
-  assert.equal(after.state.aiProxy,b);assert.equal(after.state.aiEnabled,false);assert.equal(after.state.enabled,true);
+  assert.deepEqual(calls.filter(c=>c.method!=='GET').map(c=>c.path),['/proxies/PROXY'],"server selection is a single explicit selector mutation");
+  assert.equal(ai,a);assert.equal(general,'DIRECT');assert.equal(after.state.mode,'rule');
   missing=true;calls.length=0;
   const partial=await run({op:'select',name:a});
   assert.equal(partial.ok,true,"valid manual selector works without routing gates");
