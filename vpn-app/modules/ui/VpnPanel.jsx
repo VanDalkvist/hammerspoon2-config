@@ -1,15 +1,15 @@
 import React,{useEffect,useRef,useState} from "react";
-import {ActionButton,SearchField,SelectField,Divider,useTheme} from "@vanya/ui";
+import {ActionButton,Badge,SearchField,SelectField,Divider,Disclosure,useTheme} from "@vanya/ui";
 
 const messages={
-  unavailable:"Контроллер недоступен. Обновите состояние.",
+  unavailable:"Контроллер недоступен. Проверьте запуск Mihomo.",
   offline:"Нет связи с Mihomo. Проверьте запуск контроллера.",
   auth:"Проверьте авторизацию Mihomo.",
   config:"Проверьте локальные настройки подключения Mihomo.",
-  api:"Mihomo отклонил запрос. Обновите состояние.",
-  unconfirmed:"Часть операций могла выполниться. Обновите состояние.",
-  busy:"Предыдущий запрос ещё выполняется. Обновите состояние.",
-  invalid:"Действие недоступно. Проверьте группы и выбранный сервер."
+  api:"Mihomo отклонил запрос.",
+  unconfirmed:"Переключение не подтверждено.",
+  busy:"Предыдущий запрос ещё выполняется.",
+  invalid:"Действие недоступно для текущего маршрута."
 };
 const reasonText={
   gate:"Группа маршрутизации отсутствует или имеет другую структуру",
@@ -19,57 +19,51 @@ const reasonText={
 };
 const routes=[
   {op:"power",kind:"general",label:"Обычный VPN",off:"Напрямую"},
-  {op:"aiPower",kind:"ai",label:"AI VPN",off:"Заблокирован"}
+  {op:"aiPower",kind:"ai",label:"AI VPN",off:"Блокировка"}
 ];
 function latency(value){return typeof value==="number"&&value>0?Math.round(value)+" мс":"—";}
 function defaultProvider(state){
   const found=state.providers.find(p=>p.nodes.some(n=>n.name===state.activeProxy));
   return found?.id||state.providers[0]?.id||"";
 }
-function RouteRow({definition,state,stale,pending,run}){
+function unavailableText(route){
+  return route.reason==="mode"?"Нужен режим Rule":route.reason==="group"?"Проверьте ручную группу":"Нет группы маршрута";
+}
+function RouteRow({definition,state,stale,pending,run,children}){
   const {op,kind,label,off}=definition;
-  const route=state.controls[kind];
-  const reason=route.reason==="gate"?route.label+": "+reasonText.gate:reasonText[route.reason];
-  const available=route.canEnable||route.canDisable;
-  const keyFor=enabled=>op+":"+enabled;
-  const disabledFor=enabled=>stale||!(enabled?route.canEnable:route.canDisable);
-  const pendingFor=enabled=>Boolean(pending&&pending!==keyFor(enabled));
-  const actionState=enabled=>pending===keyFor(enabled)?"pending":"idle";
-  if(!available)return <div className="flex items-center justify-between gap-2 min-w-0">
-    <span className="text-sm">{label}</span>
-    <span role="status" title={reason} className="text-meta text-ink-soft">
-      {route.reason==="mode"?"Нужен Rule":route.reason==="group"?"Другая группа":"Нет группы"}
-    </span>
-  </div>;
-  if(route.selected===null)return <div className="flex items-center justify-between gap-2 min-w-0">
-    <span className="text-sm">{label}</span>
-    <div className="flex gap-1">
-      {[true,false].map(enabled=><ActionButton key={String(enabled)} size="sm"
-        aria-label={label+": "+(enabled?"включить":"выключить")}
-        disabled={disabledFor(enabled)} aria-disabled={pendingFor(enabled)}
-        actionState={actionState(enabled)} onClick={()=>run({op,enabled},keyFor(enabled))}>{enabled?"Включить":"Выключить"}</ActionButton>)}
+  const route=state.controls[kind],available=route.canEnable||route.canDisable;
+  const status=stale?"Последнее состояние":route.selected===null?"Состояние неизвестно":null;
+  return <div data-route={kind} className="grid gap-1 min-w-0">
+    <div className="flex items-center justify-between gap-2 min-w-0">
+      <span className="text-sm font-medium">{label}</span>
+      {available?<div role="group" aria-label={label} className="flex shrink-0 gap-1">
+        {[true,false].map(enabled=>{
+          const key=op+":"+enabled,selected=route.selected===enabled;
+          const text=enabled?"Через VPN":off;
+          return <ActionButton key={key} size="md" className="w-28 justify-center"
+            variant={selected?"accent":"text"} aria-label={label+": "+text} aria-pressed={selected}
+            disabled={stale||!(enabled?route.canEnable:route.canDisable)}
+            aria-disabled={Boolean(pending&&pending!==key)} actionState={pending===key?"pending":"idle"}
+            onClick={()=>{if(!selected)void run({op,enabled},key);}}>{text}</ActionButton>;
+        })}
+      </div>:<span role="status" title={route.label+": "+(reasonText[route.reason]||"Неизвестно")} className="text-meta text-ink-soft">{unavailableText(route)}</span>}
     </div>
-  </div>;
-  const target=!route.selected;
-  return <div className="min-w-0">
-    <ActionButton size="sm" className="w-full justify-between" variant={route.selected?"accent":"text"}
-      aria-label={label} aria-pressed={route.selected} pressedLabels={{on:"Через VPN",off}}
-      disabled={disabledFor(target)} aria-disabled={pendingFor(target)} actionState={actionState(target)}
-      onClick={()=>run({op,enabled:target},keyFor(target))}>{label}</ActionButton>
-    {route.reason==="node"&&<p role="status" className="text-meta text-ink-soft">{kind==="ai"?"Выберите AI-сервер в настройках.":"Выберите сервер."}</p>}
+    {children}
+    {status&&available&&<p role="status" className="text-meta text-ink-soft">{status}</p>}
+    {route.reason==="node"&&<p role="status" className="text-meta text-ink-soft">{kind==="ai"?"Выберите AI-сервер.":"Выберите обычный сервер."}</p>}
   </div>;
 }
 
-export function VpnPanel({controller}) {
+export function VpnPanel({controller}){
   useTheme();
   const [state,setState]=useState(null),[providerId,setProviderId]=useState(""),[query,setQuery]=useState("");
   const [searchOpen,setSearchOpen]=useState(false);
   const [delays,setDelays]=useState(null),[pending,setPending]=useState(""),[error,setError]=useState(""),[probeError,setProbeError]=useState("");
   const locked=useRef(false);
-  async function run(command,key) {
+  async function run(command,key){
     if(locked.current)return;
     locked.current=true;setPending(key);
-    try {
+    try{
       const result=await controller.request(command);
       const probeOnly=command.op==="probe"&&result?.scope==="probe"&&result.state;
       if((result?.ok||probeOnly)&&result.state){
@@ -91,70 +85,86 @@ export function VpnPanel({controller}) {
   const activePing=state?.activeProxy&&delays&&Object.hasOwn(delays,state.activeProxy)?delays[state.activeProxy]:state?.activeDelay;
   return <main className="min-w-0 p-3 text-ink">
     <header className="flex items-center justify-between gap-2">
-      <h1 className="min-w-0 flex-1 truncate text-sm font-medium" title={state?.activeProxy||undefined}>
-        {state?.activeProxy||(!state&&!error?"Подключение…":"Сервер не выбран")}
-      </h1>
-      {state&&<span className="shrink-0 text-meta text-ink-soft tabular-nums">{latency(activePing)}</span>}
-      <ActionButton size="sm" actionState={actionState("read")} aria-disabled={pendingFor("read")} onClick={()=>run({op:"read"},"read")}>Обновить</ActionButton>
+      <h1 className="text-sm font-medium">VPN</h1>
+      <div className="flex min-w-0 items-center gap-1">
+        <Badge size="sm" tone={stale?"warning":state?"success":"pending"} label={stale?"Состояние неизвестно":state?"Mihomo доступен":"Подключение"}/>
+        <ActionButton size="md" variant={stale?"prominent":"text"} actionState={actionState("read")} aria-disabled={pendingFor("read")} onClick={()=>run({op:"read"},"read")}>Обновить</ActionButton>
+      </div>
     </header>
-    {error&&<p role="alert" className="my-1 text-sm text-ink-soft">{state?"Данные устарели. ":""}{error}</p>}
+    {error&&<div role="alert" className="my-1 grid gap-1">
+      <p className="text-sm font-medium">{state?"Данные устарели":"Не удалось получить состояние"}</p>
+      <p className="text-sm text-ink">{error} Нажмите «Обновить».</p>
+    </div>}
     {state&&<>
-      <Divider orientation="horizontal"/>
-      <section aria-label="Маршрутизация" className="grid gap-1">
-        {routes.map(definition=><RouteRow key={definition.op} definition={definition} state={state} stale={stale} pending={pending} run={run}/>)}
-        {state.mode!=="rule"&&<p role="status" className="text-meta text-ink-soft">Режим {state.mode}: правила обходятся.</p>}
-        <details className="text-meta text-ink-soft">
-          <summary className="cursor-pointer">Настройки маршрутизации</summary>
-          <div className="grid gap-1 py-1">
+      <section aria-label="Маршрутизация" className="grid gap-2 mt-1">
+        <RouteRow definition={routes[0]} state={state} stale={stale} pending={pending} run={run}>
+          <div className="flex min-w-0 items-center justify-between gap-2 text-sm text-ink-soft">
+            <span data-route-server="general" className="min-w-0 break-words">{state.activeProxy||"Сервер не выбран"}</span>
+            <span className="shrink-0 text-meta tabular-nums">{latency(activePing)}</span>
+          </div>
+        </RouteRow>
+        <RouteRow definition={routes[1]} state={state} stale={stale} pending={pending} run={run}>
+          {state.aiSelection.candidates.length>0?<SelectField density="toolbar" label="AI-сервер"
+            value={state.aiSelection.selected||""} emptyLabel="Выберите сервер" allowEmpty={!state.aiSelection.selected}
+            title={state.aiSelection.selected||"Выберите AI-сервер"} disabled={stale||Boolean(pending)}
+            options={state.aiSelection.candidates.map(name=>({value:name,label:name}))}
+            onChange={event=>{const name=event.currentTarget.value;if(name&&name!==state.aiSelection.selected)void run({op:"selectAi",name},"selectAi");}}/>
+          :<p className="text-meta text-ink-soft">AI-серверы недоступны. Проверьте группы в диагностике.</p>}
+        </RouteRow>
+        {state.mode!=="rule"&&<p role="status" className="text-sm text-ink">Режим {state.mode}: маршруты не применяются. Выберите Rule в Mihomo.</p>}
+        <Disclosure summary="Диагностика" className="text-meta text-ink-soft">
+          <div className="grid gap-1">
             <p>Mihomo · {state.mode} · TUN {state.tunEnabled==null?"—":state.tunEnabled?"вкл.":"выкл."}</p>
             <p>Ручная группа: {state.group}</p>
             {routes.map(definition=>{
               const route=state.controls[definition.kind];
               return <p key={definition.op}>{route.label}: {route.reason?reasonText[route.reason]:"доступна"}</p>;
             })}
-            {state.aiSelection.candidates.length>0&&<SelectField density="toolbar" label="AI-сервер"
-              value={state.aiSelection.selected||""} emptyLabel="Выберите сервер" allowEmpty={!state.aiSelection.selected}
-              disabled={stale||Boolean(pending)}
-              options={state.aiSelection.candidates.map(name=>({value:name,label:name}))}
-              onChange={event=>{const name=event.currentTarget.value;if(name)void run({op:"selectAi",name},"selectAi");}}/>}
+            <p>Показаны настройки маршрутов. Фактический сетевой трафик не проверяется.</p>
           </div>
-        </details>
+        </Disclosure>
       </section>
       <Divider orientation="horizontal"/>
       <section aria-label="Выбор VPN-сервера">
-        {probeError&&<p role="status" className="text-meta text-ink-soft">Пинг: {probeError}</p>}
-        {!state.controls.select&&<p role="status" className="text-meta text-ink-soft">Ручной выбор недоступен для этой группы.</p>}
-        {providers.length>0?<><div className="flex min-w-0 flex-wrap items-center gap-1">
-          <SelectField density="toolbar" className="min-w-0 flex-1" label="Подписка" allowEmpty={false} value={providerId}
-            onChange={event=>{setProviderId(event.currentTarget.value);setQuery("");}}
-            options={providers.map(p=>({value:p.id,label:p.name+" · "+p.nodes.length}))}/>
-          <ActionButton size="sm" aria-expanded={searchOpen} aria-controls="server-search"
-            onClick={()=>{setSearchOpen(open=>!open);setQuery("");}}>Поиск</ActionButton>
-          <ActionButton size="sm" actionState={actionState("probe")} disabled={stale} aria-disabled={pendingFor("probe")}
-            onClick={()=>run({op:"probe"},"probe")}>Пинг</ActionButton>
-        </div>
-        {searchOpen&&<div id="server-search" className="my-1">
-          <SearchField autoFocus density="toolbar" value={query} onValueChange={setQuery} label="Поиск сервера" placeholder="Поиск сервера"/>
-        </div>}
-        <ul className="mt-1" aria-label="Список серверов">
-          {candidates.map(node=>{
-            const key="select:"+node.name,active=node.name===state.activeProxy;
-            const ping=delays&&Object.hasOwn(delays,node.name)?delays[node.name]:node.delay;
-            return <li key={node.name} className="min-w-0">
-              <ActionButton size="sm" className="w-full justify-start h-auto! min-h-7 whitespace-normal text-left" variant={active?"accent":"text"}
-                aria-pressed={active} disabled={selectionDisabled} aria-disabled={pendingFor(key)}
-                actionState={actionState(key)} onClick={()=>run({op:"select",name:node.name},key)}>
-                <span className="min-w-0 flex-1 break-words">{node.name}</span>
-                <span className="w-16 shrink-0 text-right text-meta text-ink-soft tabular-nums">{latency(ping)}</span>
-                <span className="w-4 shrink-0 text-right" aria-hidden="true">{active?"✓":""}</span>
-              </ActionButton>
-            </li>;
-          })}
-        </ul>
-        {!candidates.length&&<p className="text-sm text-ink-soft">Нет подходящих серверов.</p>}
-        </>:<p className="text-sm text-ink-soft">В ручной группе нет доступных серверов.</p>}
+        {probeError&&<p role="status" className="text-meta text-ink-soft">Пинг: {probeError} Повторите измерение.</p>}
+        {providers.length>0&&providers.some(p=>p.nodes.length>0)?<>
+          <div className="flex min-w-0 items-center gap-2">
+            <SelectField density="toolbar" className="min-w-0 flex-1" label="Подписка" allowEmpty={false} value={providerId}
+              title={provider?.name} onChange={event=>{setProviderId(event.currentTarget.value);setQuery("");}}
+              options={providers.map(p=>({value:p.id,label:p.name}))}/>
+            <span data-provider-count className="shrink-0 text-meta tabular-nums text-ink-soft">{provider?.nodes.length??0}</span>
+          </div>
+          <div className="flex min-w-0 items-center justify-between gap-1">
+            <span className="text-meta text-ink-soft">{stale?"Последние серверы":"Серверы"}</span>
+            <div className="flex items-center gap-1">
+              <ActionButton size="md" aria-expanded={searchOpen} aria-controls={searchOpen?"server-search":undefined}
+                onClick={()=>{setSearchOpen(open=>!open);setQuery("");}}>Поиск</ActionButton>
+              <ActionButton size="md" actionState={actionState("probe")} disabled={stale} aria-disabled={pendingFor("probe")}
+                onClick={()=>run({op:"probe"},"probe")}>Пинг</ActionButton>
+            </div>
+          </div>
+          {!state.controls.select&&<p role="status" className="text-meta text-ink-soft">Выбор сервера недоступен. Проверьте ручную группу в диагностике.</p>}
+          {searchOpen&&<div id="server-search" className="my-1">
+            <SearchField autoFocus density="toolbar" value={query} onValueChange={setQuery} label="Поиск сервера" placeholder="Поиск сервера"/>
+          </div>}
+          <ul className="mt-1" aria-label="Список серверов">
+            {candidates.map(node=>{
+              const key="select:"+node.name,active=node.name===state.activeProxy;
+              const ping=delays&&Object.hasOwn(delays,node.name)?delays[node.name]:node.delay;
+              return <li key={node.name} className="min-w-0">
+                <ActionButton size="sm" className="w-full justify-start h-auto! min-h-7 whitespace-normal text-left" variant={active?"accent":"text"}
+                  aria-pressed={active} aria-disabled={selectionDisabled||pendingFor(key)}
+                  actionState={actionState(key)} onClick={()=>{if(!active)void run({op:"select",name:node.name},key);}}>
+                  <span className="min-w-0 flex-1 break-words">{node.name}</span>
+                  <span className="w-16 shrink-0 text-right text-meta text-ink-soft tabular-nums">{latency(ping)}</span>
+                  <span className="w-4 shrink-0 text-right" aria-hidden="true">{active?"✓":""}</span>
+                </ActionButton>
+              </li>;
+            })}
+          </ul>
+          {!candidates.length&&<p role="status" className="text-sm text-ink-soft">{query.trim()?"Нет совпадений. Измените запрос.":"В подписке нет доступных серверов. Выберите другую подписку."}</p>}
+        </>:<p role="status" className="text-sm text-ink">Нет доступных серверов. Проверьте подписки и ручную группу в диагностике, затем обновите состояние.</p>}
       </section>
     </>}
   </main>;
 }
-
