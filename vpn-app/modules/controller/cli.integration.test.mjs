@@ -1,0 +1,56 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createServer} from 'node:http';
+import {once} from 'node:events';
+import {mkdtemp,mkdir,writeFile,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {execFile} from 'node:child_process';
+import {promisify} from 'node:util';
+
+const exec=promisify(execFile);
+const cli=fileURLToPath(new URL('./cli.mjs',import.meta.url));
+test('CLI composes public provider, loads private local config and confirms writes',async t=>{
+  const home=await mkdtemp(join(tmpdir(),'vpn-cli-'));
+  t.after(()=>rm(home,{recursive:true,force:true}));
+  const a='Demo 🇫🇮',b='Demo 🇳🇱',secret='fixture-token';
+  let selected=a,ai=a,general='DIRECT';
+  const calls=[];
+  const selector=(now,all)=>({type:'Selector',now,all});
+  const server=createServer(async(req,res)=>{
+    const path=req.url;let body='';for await(const chunk of req)body+=chunk;
+    calls.push({path,method:req.method,authorized:req.headers.authorization===`Bearer ${secret}`});
+    if(req.headers.authorization!==`Bearer ${secret}`){res.writeHead(401).end();return;}
+    if(req.method==='PUT'){
+      const name=JSON.parse(body).name;
+      if(path==='/proxies/PROXY')selected=name;
+      else if(path==='/proxies/AI-NODES')ai=name;
+      else if(path==='/proxies/GENERAL-GATE')general=name;
+      else{res.writeHead(400).end();return;}
+      res.writeHead(204).end();return;
+    }
+    const values={
+      '/version':{version:'fixture'},'/configs':{mode:'rule',tun:{enable:true},secret},
+      '/proxies':{proxies:{PROXY:selector(selected,[a,b]),'AI-NODES':selector(ai,[a,b]),'GENERAL-GATE':selector(general,['PROXY','DIRECT']),'AI-GATE':selector('REJECT',['AI-NODES','REJECT'])}},
+      '/providers/proxies':{providers:{demo:{name:'Demo',vehicleType:'HTTP',url:'fixture-private-url',proxies:[{name:a,type:'Trojan'},{name:b,type:'Vless'}]}}}
+    };
+    if(!Object.hasOwn(values,path)){res.writeHead(404).end();return;}
+    res.setHeader('content-type','application/json');res.end(JSON.stringify(values[path]));
+  });
+  server.listen(0,'127.0.0.1');await once(server,'listening');
+  t.after(()=>{server.closeAllConnections();server.close();});
+  await mkdir(join(home,'Projects'));
+  await writeFile(join(home,'Projects','.env'),`MIHOMO_API_URL=http://127.0.0.1:${server.address().port}\nMIHOMO_API_SECRET=${secret}\n`,{mode:0o600});
+  const run=async command=>{
+    const {stdout}=await exec(process.execPath,[cli,JSON.stringify(command)],{env:{...process.env,HOME:home},timeout:10000});
+    assert.ok(!stdout.includes(secret));assert.ok(!stdout.includes('fixture-private-url'));
+    return JSON.parse(stdout);
+  };
+  const before=await run({op:'read'});assert.equal(before.ok,true);assert.equal(before.state.enabled,false);
+  assert.deepEqual(before.state.providers[0].nodes.map(n=>n.name),[a,b]);
+  assert.ok(calls.every(c=>c.method==='GET'&&c.authorized));
+  const after=await run({op:'select',name:b});assert.equal(after.ok,true);assert.equal(after.state.activeProxy,b);
+  assert.equal(after.state.aiProxy,b);assert.equal(after.state.aiEnabled,false);assert.equal(after.state.enabled,true);
+  const count=calls.length;assert.equal((await run({op:'arbitrary'})).ok,false);assert.equal(calls.length,count);
+});

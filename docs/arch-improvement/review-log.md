@@ -55,3 +55,33 @@ Review-only of main `b3a3b6020610185d6e01ff59501b2a15d6053df6`. Owner requested 
 - `node --test review.test.mjs`: 0 PASS, 4 FAIL. RED repro retained as [vpn-02-parity.review.mjs](vpn-02-parity.review.mjs) with repository-relative import. It is intentionally excluded from the default green suite until remediation changes the contract; replace with normal acceptance tests in repair slice.
 - Local GitHub DNS resolution failed, package install/build and actual native/WebKit journey NOT_RUN. The prior 13/13 is a historical reported result; this cycle independently establishes only the six original tests and four new failures.
 - S9 architecture verdict FAIL; product gate NOT_RUN, acceptance FAIL. No independent reviewer available. No remediation claimed.
+
+## Cycle VPN-03 — 2026-12-10 — shared service repair
+
+### Scope and architecture
+Public reference Ultimate extensions at `c9a1b24b38ea653d1781de764baa43991c359f26` establishes independent GENERAL-GATE and AI-GATE semantics. Fowler: https://martinfowler.com/articles/refactoring-dependencies.html and https://martinfowler.com/articles/injection.html . Presentation/domain/data separation and explicit composition; provider owns Mihomo projection and routing use cases. Host queues and delivery stay host-owned. Rules baseline ai-meatbags/arch-rules 1.1.1 at `7071d05cb9c099e42f3923111700401cc0dbfe65`; AP-010/011/012/014/017/018/020/021/025/074 bodies reviewed. Full rule disposition remains incomplete. Earlier VPN-02 global-mode assumptions superseded by current public gate contract. No global Direct/Global write, no new daemon, no YAML/TUN/service changes. Private standalone legacy client remains unchanged pending confirmation of its active runtime contract.
+
+### Source delivery
+- mihomo-daemon: `ee741e2fbe9bddde8fdb44a2eb61d0824ce427ad`, `86dc95814a08dccd5a092cb9eae8dc15c7fcad2d` (0.2.1). Shared vpn-control public capability; typed injected port; exact gate validation; distinguish subscription and configured nodes; authoritative enabled/aiEnabled/controlsReady; stop partial writes, confirm observed outcome. Source published through existing SemVer publisher: tag v0.2.1 package and service/adapter/contracts blobs match main.
+- Hammerspoon: `a450c1a9603f75ba62322cdc0ab21a799f11bdda`, `178cb62ba050c5931581a60f2b48c640d523ab3f`, `d589e4acebaa0fff915cc2e29db2020fe86f094b` (root 0.4.2, app 0.2.2). Thin helper, subscriptions/search/pings, separate toggles, explicit stale state, ESM, atomic generation pointer, strict Vanya UI config, local fonts and source/compiled CSS build gates.
+- Ultimate public: `de184e3ee4d009f487b3d31e84132d6c6fd28b62`, `a562a8079d025259931ad0ec83f1af961bedea6a`, `f3a9d26598692ed7df7284babf50b589b70fc674` (0.2.2). Existing public client consumes provider gitlink at 86dc958; duplicated adapter/service removed; host queue and Solid UI retained; authoritative route flags and disabled mutations for invalid configuration.
+
+### VPN-02 disposition
+- V02-01/02/03/04: source fixed; real HTTP contract tests PASS, including Direct with empty selection, subscription filtering and Rule restoration after gate preparation.
+- V02-05: ESM source corrected; actual bundle NOT_RUN.
+- V02-06: release tag exists and exact source blobs checked; native npm resolution NOT_RUN (container DNS).
+- V02-07: shared public module and both public host consumers wired; source CLI walking skeleton PASS; Ultimate SDK typecheck and full suite NOT_RUN.
+- V02-08: atomic asset generation install tested on local filesystem PASS.
+- V02-09: stale state and design build gates wired; actual lint/build/visual/browser/native acceptance NOT_RUN.
+- V02-10: exact fresh source/HTTP evidence below; independent circuits NOT_RUN. Historical failing probes remain available at `dec073a05c1d130f834294a092632546f4306387`, replaced by regular tests in current source.
+
+### Executed verification
+Node 22.16.0, isolated reconstructed trees with file contents checked by Git blob hashes; not full repository checkouts and not Node 26 target.
+- Provider: `node --experimental-strip-types --test --test-timeout=30000 modules/vpn-control/control.test.ts` — 8 PASS. Real local HTTP, scripted controller, no live Mihomo.
+- Hammerspoon: `node --test tests/vpn-panel.test.js vpn-app/modules/controller/index.test.mjs vpn-app/modules/pack/index.test.mjs vpn-app/modules/ui/bridge.test.js` — 12 PASS. Native/JS bridge mocked; installation filesystem real; existing panelFrame copied verbatim as isolated dependency.
+- Hammerspoon CLI: `NODE_OPTIONS=--experimental-strip-types node --test vpn-app/modules/controller/cli.integration.test.mjs` — 1 PASS, actual child process, provider public entry, synthetic HOME/.env, bearer auth, GET read, confirmed selector writes, no exported secret or URL, reject arbitrary operation. Uses exact published provider source via local test symlink; npm resolution not exercised.
+- Total 21 passed / 0 failed on executed slices. No claims for full repo suites.
+- Actual package install blocked by GitHub DNS and unavailable package cache. React compilation, strict design lint, compiled CSS, font rendering, browser and Mac smoke NOT_RUN. Native installed Ultimate SDK unavailable. Gitleaks and independent S9 reviewer circuits NOT_RUN. No live deployment or VPN changes.
+
+### Verdict
+Source remediation delivered on main. S9 acceptance **BLOCKED / NOT_VERIFIED** until target Node 26+ install/build, design receipts, actual host smoke and independent architecture/product review. The previous missing release tag blocker is resolved. No unapproved SHA override or fabricated lockfile.

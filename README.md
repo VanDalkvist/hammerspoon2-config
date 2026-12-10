@@ -74,12 +74,12 @@ Optional native menu-bar panel for the existing Mihomo controller. React + Vanya
 
 The short-lived Node helper composes the shared `mihomo-daemon/vpn-control` service and private connection loader. No credentials, subscription URLs or arbitrary REST request interface in the WebView. Assets are installed as complete immutable generations, switched with one local pointer; no automatic activation before local artifacts exist.
 
-After the provider publishes the compatible SemVer release (0.2.1 or later within 0.*), use Node 26+ on the Mac and authenticated Git access:
+The provider release v0.2.1 is published. Use Node 26+ on the Mac and authenticated Git access:
 
 ```sh
 npm --prefix vpn-app install --ignore-scripts
-npm --prefix vpn-app run install:panel
 npm run test:vpn
+npm --prefix vpn-app run install:panel
 ```
 
-Reload Hammerspoon after installing. Click VPN in the menu bar. Copy-mode users also need the normal copy installer for the native entrypoint. To disable, remove the local `vpn-panel/current` pointer and reload. Old generations may be removed manually after all windows close. Existing dashboard/desktop utilities stay available. Vanya UI adoption, dependency resolution, actual build and native acceptance remain independent gates. See [plan](docs/superpowers/plans/2026-12-10-vpn-microapp.md) and [review log](docs/arch-improvement/review-log.md).
+Reload Hammerspoon after installing. Click VPN in the menu bar. Copy-mode users also need the normal copy installer for the native entrypoint. To disable, remove the local `vpn-panel/current` pointer and reload. Old generations may be removed manually after all windows close. Existing dashboard/desktop utilities stay available. The build runs the strict Vanya UI source lint and compiled CSS check before installation. Actual dependency resolution, build, browser verification and native acceptance remain pending. See [plan](docs/superpowers/plans/2026-12-10-vpn-microapp.md) and [review log](docs/arch-improvement/review-log.md).

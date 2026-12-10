@@ -43,8 +43,10 @@ Architecture baseline ai-meatbags/arch-rules 1.1.1 @ 7071d05cb9c099e42f392311170
 
 Scope filter: READY for bounded source changes and synthetic/local HTTP checks; real deployment and independent acceptance BLOCKED. Current public extension is a real consumer of the same provider; share common logic and update its dependency and imports, preserving host UI and settings. The older private standalone client's active runtime is unconfirmed; its different rule/direct contract must be migrated only with explicit evidence of intended gate behavior; do not silently change its live contract. Existing BB untouched.
 
-- [ ] Provider: public vpn-control API; projection and gate-aware service on injected port; tests against scripted HTTP and replacement port.
-- [ ] Consumer: Hammerspoon helper uses public API, React subscription and node selection, independent ordinary/AI toggles, no global mode mutations; keep stale data explicit; actual native build remains gated.
-- [ ] Current Ultimate public source: consume shared logic, no duplicated provider projection/use case; preserve UI/host queue. Verify dependency pin and tests where possible.
-- [ ] Delivery: ESM-consistent Node artifact, single atomic generation pointer, build adoption/receipts, release tag resolution; no unverified fallback.
-- [ ] Verify and record exact readback, actual execution and unresolved gates. No live VPN mutations.
+- [x] Provider: public vpn-control API; projection and gate-aware service on injected port; scripted HTTP contract tests PASS.
+- [x] Consumer: Hammerspoon helper uses public API, React subscription and node selection, independent ordinary/AI toggles, no global mode mutations; keep stale data explicit; actual native build remains gated.
+- [x] Current Ultimate public source: consume shared logic, no duplicated provider projection/use case; preserve UI/host queue. Gitlink readback PASS; SDK typecheck and suite pending.
+- [x] Delivery source: ESM-consistent Node artifact, single atomic generation pointer, strict Vanya UI config and published provider v0.2.1 tag; no unverified fallback.
+- [ ] Actual package install, build, compiled CSS, browser and native acceptance.
+- [x] Record exact source readback and 21 executed checks (8 provider, 13 Hammerspoon including CLI/HTTP). No live VPN mutations.
+- [ ] Independent architecture and product review, full catalog disposition, SDK typecheck and full target suites.
