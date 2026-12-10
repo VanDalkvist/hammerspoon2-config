@@ -9,6 +9,10 @@ export function parseCommand(value) {
     return {op:value.op,enabled:value.enabled};
   return null;
 }
+function errorCode(error) {
+  const code=error?.code;
+  return code==="conflict"?"unconfirmed":["invalid","auth","config","offline","api"].includes(code)?code:"unavailable";
+}
 export function createCommandHandler(service) {
   return async function execute(input,signal) {
     const command=parseCommand(input);
@@ -16,16 +20,16 @@ export function createCommandHandler(service) {
     try{
       if(command.op==="read")return {ok:true,state:await service.read(signal)};
       if(command.op==="probe"){
-        const delays=await service.probe(signal);
-        return {ok:true,state:await service.read(signal),delays};
+        const result=await service.probe(signal);
+        if(result.kind==="measurement_failed")return {ok:false,scope:"probe",state:result.state,code:errorCode(result.cause)};
+        return {ok:true,state:result.state,delays:result.delays};
       }
       const state=command.op==="select"?await service.select(command.name,signal):
         command.op==="selectAi"?await service.selectAi(command.name,signal):
         command.op==="power"?await service.power(command.enabled,signal):await service.aiPower(command.enabled,signal);
       return {ok:true,state};
     }catch(error){
-      const code=error?.code;
-      return {ok:false,code:code==="conflict"?"unconfirmed":["invalid","auth","config","offline","api"].includes(code)?code:"unavailable"};
+      return {ok:false,code:errorCode(error)};
     }
   };
 }

@@ -21,7 +21,7 @@ test("conflict and error details are sanitized; no automatic retry",async()=>{
   assert.equal(calls,1);
 });
 test("probe returns observed latency and fresh snapshot",async()=>{
-  const execute=createCommandHandler({probe:async()=>({A:12,B:null}),read:async()=>({mode:"rule"})});
+  const execute=createCommandHandler({probe:async()=>({kind:"measured",state:{mode:"rule"},delays:{A:12,B:null}})});
   assert.deepEqual(await execute({op:"probe"},signal),{ok:true,state:{mode:"rule"},delays:{A:12,B:null}});
 });
 
@@ -31,4 +31,12 @@ test("AI selection uses its own injected command",async()=>{
   assert.deepEqual(await execute({op:"selectAi",name:"Demo"},signal),{ok:true,state});
   assert.deepEqual(calls,[["Demo",signal]]);
   assert.equal(parseCommand({op:"selectAi",name:"Demo",group:"GLOBAL"}),null);
+});
+
+test("only measurement failure with fresh snapshot is scoped to probe; failed refresh is not",async()=>{
+  const state={mode:"rule"},cause=Object.assign(Error("private fixture"),{code:"api"});
+  const partial=createCommandHandler({probe:async()=>({kind:"measurement_failed",state,cause})});
+  assert.deepEqual(await partial({op:"probe"},signal),{ok:false,scope:"probe",state,code:"api"});
+  const failed=createCommandHandler({probe:async()=>{throw Object.assign(Error("private fixture"),{code:"offline"});}});
+  assert.deepEqual(await failed({op:"probe"},signal),{ok:false,code:"offline"});
 });

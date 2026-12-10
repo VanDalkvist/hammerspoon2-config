@@ -37,8 +37,8 @@ test("packed panel exercises independent route actions, search, pending and erro
   virtualConsole.on("jsdomError",error=>{
     if(error.type!=="css parsing"&&error.type!=="css-parsing")errors.push(error.cause?.message||error.detail?.message||error.message);
   });
-  const missing={selected:null,canEnable:false,canDisable:false,reason:"gate"};
-  const route=selected=>({selected,canEnable:true,canDisable:true,reason:null});
+  const missing={label:"Sample route",selected:null,canEnable:false,canDisable:false,reason:"gate"};
+  const route=selected=>({label:"Sample route",selected,canEnable:true,canDisable:true,reason:null});
   let state={group:"PROXY",mode:"rule",tunEnabled:true,activeProxy:"Demo A",activeDelay:42,
     controls:{select:true,general:missing,ai:missing},aiSelection:{selected:null,candidates:[]},
     providers:[{id:"one",name:"Demo",kind:"subscription",nodes:[{name:"Demo A",delay:42},{name:"Demo B",delay:53}]},
@@ -49,8 +49,8 @@ test("packed panel exercises independent route actions, search, pending and erro
     window.webkit={messageHandlers:{vpnRequest:{postMessage(raw){
       const {id,command}=JSON.parse(raw);calls.push(command);
       let result={ok:true,state};
-      if(command.op==="read"&&readFails)result={ok:false,code:"offline"};
-      else if(command.op==="probe"&&probeFails)result={ok:false,code:"api"};
+      if((command.op==="read"||command.op==="probe")&&readFails)result={ok:false,code:"offline"};
+      else if(command.op==="probe"&&probeFails)result={ok:false,scope:"probe",state,code:"api"};
       else if(command.op==="select"&&mutationFails)result={ok:false,code:"unconfirmed"};
       else {
         if(command.op==="select")state={...state,activeProxy:command.name};
@@ -101,12 +101,16 @@ test("packed panel exercises independent route actions, search, pending and erro
   routeButton("AI VPN").click();await until(()=>routeButton("AI VPN").getAttribute("aria-pressed")==="true");
   assert.deepEqual(calls.at(-1),{op:"aiPower",enabled:true});
   doc.querySelector("details").open=true;
+  assert.ok(doc.querySelector("details").textContent.includes("Sample route"));
   choose(select("AI-сервер"),"Demo B");await until(()=>state.aiSelection.selected==="Demo B"&&!select("AI-сервер").disabled);
   assert.deepEqual(calls.at(-1),{op:"selectAi",name:"Demo B"});
   assert.equal(state.activeProxy,"Demo B");
   probeFails=true;button("Пинг").click();await until(()=>doc.body.textContent.includes("Пинг: Mihomo отклонил запрос"));
   assert.ok(nodes().every(b=>!b.disabled));assert.equal(routeButton("Обычный VPN").disabled,false);
   probeFails=false;button("Пинг").click();await until(()=>!doc.body.textContent.includes("Пинг: Mihomo отклонил запрос"));
+  readFails=true;button("Пинг").click();await until(()=>doc.querySelector('[role="alert"]')?.textContent.includes("Нет связи"));
+  assert.ok(nodes().every(b=>b.disabled));assert.equal(routeButton("AI VPN").disabled,true);
+  readFails=false;button("Обновить").click();await until(()=>!doc.querySelector('[role="alert"]')&&nodes().every(b=>!b.disabled));
   mutationFails=true;nodes()[0].click();await until(()=>doc.querySelector('[role="alert"]'));
   assert.ok(nodes().every(b=>b.disabled));
   mutationFails=false;readFails=true;button("Обновить").click();await until(()=>doc.querySelector('[role="alert"]')?.textContent.includes("Нет связи"));
