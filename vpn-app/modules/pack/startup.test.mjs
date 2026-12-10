@@ -76,7 +76,7 @@ test("packed panel exercises independent route actions, search, pending and erro
   const button=label=>Array.from(doc.querySelectorAll("button")).find(b=>b.textContent.trim()===label);
   const routeButton=label=>doc.querySelector('button[aria-label="'+label+': Через VPN"]');
   const blocked=b=>b.disabled||b.getAttribute("aria-disabled")==="true";
-  const select=label=>Array.from(doc.querySelectorAll("select")).find(s=>s.parentElement.textContent.includes(label));
+  const select=label=>Array.from(doc.querySelectorAll("select")).find(s=>s.getAttribute("aria-label")===label||s.parentElement.textContent.includes(label));
   function choose(control,value){control.value=value;control.dispatchEvent(new dom.window.Event("change",{bubbles:true}));}
   await until(()=>nodes().length===2);
   assert.ok(nodes().every(b=>!blocked(b)));assert.equal(doc.querySelectorAll('section[aria-label="Маршрутизация"] button').length,0);

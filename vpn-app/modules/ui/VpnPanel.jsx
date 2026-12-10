@@ -33,14 +33,19 @@ function RouteRow({definition,state,stale,pending,run,children}){
   const {op,kind,label,off}=definition;
   const route=state.controls[kind],available=route.canEnable||route.canDisable;
   const status=stale?"Последнее состояние":route.selected===null?"Состояние неизвестно":null;
-  return <div data-route={kind} className="grid gap-1 min-w-0">
+  return <div data-route={kind} className="grid gap-0 min-w-0">
     <div className="flex items-center justify-between gap-2 min-w-0">
-      <span className="text-sm font-medium">{label}</span>
+      <div className="min-w-0 flex-1">
+        {kind==="ai"&&state.aiSelection.candidates.length>0?children:<>
+          <span className="text-sm font-medium">{label}</span>
+          {kind==="general"&&children}
+        </>}
+      </div>
       {available?<div role="group" aria-label={label} className="flex shrink-0 gap-1">
         {[true,false].map(enabled=>{
           const key=op+":"+enabled,selected=route.selected===enabled;
           const text=enabled?"Через VPN":off;
-          return <ActionButton key={key} size="md" className="w-28 justify-center"
+          return <ActionButton key={key} size="sm" className="w-24 justify-center"
             variant={selected?"accent":"text"} aria-label={label+": "+text} aria-pressed={selected}
             disabled={stale||!(enabled?route.canEnable:route.canDisable)}
             aria-disabled={Boolean(pending&&pending!==key)} actionState={pending===key?"pending":"idle"}
@@ -48,7 +53,7 @@ function RouteRow({definition,state,stale,pending,run,children}){
         })}
       </div>:<span role="status" title={route.label+": "+(reasonText[route.reason]||"Неизвестно")} className="text-meta text-ink-soft">{unavailableText(route)}</span>}
     </div>
-    {children}
+    {kind==="ai"&&state.aiSelection.candidates.length===0&&children}
     {status&&available&&<p role="status" className="text-meta text-ink-soft">{status}</p>}
     {route.reason==="node"&&<p role="status" className="text-meta text-ink-soft">{kind==="ai"?"Выберите AI-сервер.":"Выберите обычный сервер."}</p>}
   </div>;
@@ -88,7 +93,7 @@ export function VpnPanel({controller}){
       <h1 className="text-sm font-medium">VPN</h1>
       <div className="flex min-w-0 items-center gap-1">
         <Badge size="sm" tone={stale?"warning":state?"success":"pending"} label={stale?"Состояние неизвестно":state?"Mihomo доступен":"Подключение"}/>
-        <ActionButton size="md" variant={stale?"prominent":"text"} actionState={actionState("read")} aria-disabled={pendingFor("read")} onClick={()=>run({op:"read"},"read")}>Обновить</ActionButton>
+        <ActionButton size="sm" variant={stale?"prominent":"text"} actionState={actionState("read")} aria-disabled={pendingFor("read")} onClick={()=>run({op:"read"},"read")}>Обновить</ActionButton>
       </div>
     </header>
     {error&&<div role="alert" className="my-1 grid gap-1">
@@ -96,15 +101,15 @@ export function VpnPanel({controller}){
       <p className="text-sm text-ink">{error} Нажмите «Обновить».</p>
     </div>}
     {state&&<>
-      <section aria-label="Маршрутизация" className="grid gap-2 mt-1">
+      <section aria-label="Маршрутизация" className="grid gap-1 mt-1">
         <RouteRow definition={routes[0]} state={state} stale={stale} pending={pending} run={run}>
-          <div className="flex min-w-0 items-center justify-between gap-2 text-sm text-ink-soft">
-            <span data-route-server="general" className="min-w-0 break-words">{state.activeProxy||"Сервер не выбран"}</span>
+          <div className="flex min-w-0 items-center gap-1 text-meta text-ink-soft">
+            <span data-route-server="general" title={state.activeProxy||undefined} className="min-w-0 truncate">{state.activeProxy||"Сервер не выбран"}</span>
             <span className="shrink-0 text-meta tabular-nums">{latency(activePing)}</span>
           </div>
         </RouteRow>
         <RouteRow definition={routes[1]} state={state} stale={stale} pending={pending} run={run}>
-          {state.aiSelection.candidates.length>0?<SelectField density="toolbar" label="AI-сервер"
+          {state.aiSelection.candidates.length>0?<SelectField density="default" label="AI VPN" aria-label="AI-сервер"
             value={state.aiSelection.selected||""} emptyLabel="Выберите сервер" allowEmpty={!state.aiSelection.selected}
             title={state.aiSelection.selected||"Выберите AI-сервер"} disabled={stale||Boolean(pending)}
             options={state.aiSelection.candidates.map(name=>({value:name,label:name}))}
@@ -124,7 +129,7 @@ export function VpnPanel({controller}){
           </div>
         </Disclosure>
       </section>
-      <Divider orientation="horizontal"/>
+      <Divider orientation="horizontal" className="my-1"/>
       <section aria-label="Выбор VPN-сервера">
         {probeError&&<p role="status" className="text-meta text-ink-soft">Пинг: {probeError} Повторите измерение.</p>}
         {providers.length>0&&providers.some(p=>p.nodes.length>0)?<>
@@ -137,9 +142,9 @@ export function VpnPanel({controller}){
           <div className="flex min-w-0 items-center justify-between gap-1">
             <span className="text-meta text-ink-soft">{stale?"Последние серверы":"Серверы"}</span>
             <div className="flex items-center gap-1">
-              <ActionButton size="md" aria-expanded={searchOpen} aria-controls={searchOpen?"server-search":undefined}
+              <ActionButton size="sm" aria-expanded={searchOpen} aria-controls={searchOpen?"server-search":undefined}
                 onClick={()=>{setSearchOpen(open=>!open);setQuery("");}}>Поиск</ActionButton>
-              <ActionButton size="md" actionState={actionState("probe")} disabled={stale} aria-disabled={pendingFor("probe")}
+              <ActionButton size="sm" actionState={actionState("probe")} disabled={stale} aria-disabled={pendingFor("probe")}
                 onClick={()=>run({op:"probe"},"probe")}>Пинг</ActionButton>
             </div>
           </div>
