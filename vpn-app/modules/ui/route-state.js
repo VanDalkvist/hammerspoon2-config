@@ -1,10 +1,7 @@
-// Present observed selector intent separately from controller availability.
+// Presentation only: the provider owns route selection and command capability.
 export function routePresentation(state,op){
-  if(!state||state.mode!=="rule"||!state.controlsReady)return {selected:null,degraded:false};
-  const gate=op==="power"?state.generalGate:state.aiGate;
-  const on=op==="power"?"PROXY":"AI-NODES";
-  const off=op==="power"?"DIRECT":"REJECT";
-  const selected=gate?.selected===on?true:gate?.selected===off?false:null;
+  if(!state)return {selected:null,canEnable:false,canDisable:false,reason:null,degraded:false};
+  const control=op==="power"?state.controls.general:state.controls.ai;
   const active=op==="power"?state.enabled:state.aiEnabled;
-  return {selected,degraded:selected===true&&active!==true};
+  return {...control,degraded:control.selected===true&&active!==true};
 }

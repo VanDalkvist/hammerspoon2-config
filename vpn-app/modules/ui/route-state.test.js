@@ -1,14 +1,16 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {routePresentation} from "./route-state.js";
-const state={mode:"rule",controlsReady:true,generalGate:{selected:"PROXY"},aiGate:{selected:"AI-NODES"},enabled:false,aiEnabled:false};
-test("configured route with unavailable node stays selected and degraded",()=>{
-  for(const op of ["power","aiPower"])assert.deepEqual(routePresentation(state,op),{selected:true,degraded:true});
+const control={selected:true,canEnable:false,canDisable:true,reason:"node"};
+const state={controls:{general:control,ai:control},enabled:false,aiEnabled:false};
+test("configured route without eligible node stays selected and can be disabled",()=>{
+  for(const op of ["power","aiPower"])assert.deepEqual(routePresentation(state,op),{...control,degraded:true});
 });
-test("explicit Direct and Reject are separate from degraded proxy and bypassed rules",()=>{
-  const disabled={...state,generalGate:{selected:"DIRECT"},aiGate:{selected:"REJECT"}};
-  for(const op of ["power","aiPower"]) {
-    assert.deepEqual(routePresentation(disabled,op),{selected:false,degraded:false});
-    assert.deepEqual(routePresentation({...disabled,mode:"global"},op),{selected:null,degraded:false});
-  }
+test("independent routes and unavailable selection are projected from provider policy",()=>{
+  const general={selected:false,canEnable:true,canDisable:true,reason:null};
+  const ai={selected:null,canEnable:false,canDisable:false,reason:"gate"};
+  const partial={...state,controls:{general,ai}};
+  assert.deepEqual(routePresentation(partial,"power"),{...general,degraded:false});
+  assert.deepEqual(routePresentation(partial,"aiPower"),{...ai,degraded:false});
+  assert.equal(routePresentation(null,"power").selected,null);
 });
