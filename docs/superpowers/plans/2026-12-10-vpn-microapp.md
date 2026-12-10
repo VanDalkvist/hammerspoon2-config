@@ -15,7 +15,11 @@ Development stage, MAIN-001, MOD-001, DEP-001, SemVer. Existing Hammerspoon menu
 
 ## Slices
 
-- [ ] Pure controller use case and tests for mode, group, membership, readback and uncertainty.
-- [ ] React panel with shared Vanya UI controls; native bridge with serialized requests and bounded output.
-- [ ] Optional build/package/install; explicit local assets, no secrets. Preserve existing installs.
+- [x] Pure controller use case and tests for mode, group, membership, readback and uncertainty.
+- [x] React panel with shared Vanya UI controls; native bridge with serialized requests and bounded output.
+- [x] Optional build/package/install source; explicit local assets, no secrets. Preserve existing installs. Actual dependency install remains blocked.
 - [ ] Readback, independent architecture/product review, local build/UI pipeline/device smoke. Record actual status in ledger.
+
+## Checkpoint
+
+Source WIP commits: `451c02049aa80e317128e5607c0359ed47e060f8`, `e8415bb812e2ef7f093c2c56ca553899b160972f`, `8c3f81bd8e4f9b4ded518e67178ec9fa9cf2cc91`. Root version 0.3.0; optional app 0.1.1. Synthetic test outcome: 13/13 PASS on exact six read-back blobs (shared panelFrame extracted from existing source; Hammerspoon API simulated). S9 independent architecture/product and UI pipeline remain NOT_VERIFIED. No live daemon or device mutation. Next gate: published provider tag, authenticated Mac npm install/build, design verification and native read/selection/mode smoke. See review log.
