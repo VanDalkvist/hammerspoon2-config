@@ -83,3 +83,7 @@ npm --prefix vpn-app run install:panel
 ```
 
 Reload Hammerspoon after installing. Click VPN in the menu bar. Copy-mode users also need the normal copy installer for the native entrypoint. To disable, remove the local `vpn-panel/current` pointer and reload. Old generations may be removed manually after all windows close. Existing dashboard/desktop utilities stay available. The build runs the strict Vanya UI source lint and compiled CSS check before installation. Actual dependency resolution, build, browser verification and native acceptance remain pending. See [plan](docs/superpowers/plans/2026-12-10-vpn-microapp.md) and [review log](docs/arch-improvement/review-log.md).
+
+### VPN CI (Cloudflare Workers Builds)
+
+`npm run ci:vpn` installs the VPN package only, using anonymous HTTPS for public Git-backed packages in the build process while retaining source SemVer declarations. It reports the exact Git checkout, Node/npm, package versions and lock digest; runs native-bridge and source tests, strict Vanya UI lint, production build and compiled CSS check; then exercises the actual bundled helper against a synthetic loopback server and checks the packed HTML/CSP. CI never calls local install or deploy. See [CI setup](https://github.com/VanDalkvist/cloudflare-deploy/blob/main/docs/operations/hammerspoon-vpn-ci.md). A provider run and macOS native verification are still required.

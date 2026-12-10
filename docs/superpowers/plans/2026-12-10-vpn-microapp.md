@@ -50,3 +50,11 @@ Scope filter: READY for bounded source changes and synthetic/local HTTP checks; 
 - [ ] Actual package install, build, compiled CSS, browser and native acceptance.
 - [x] Record exact source readback and 21 executed checks (8 provider, 13 Hammerspoon including CLI/HTTP). No live VPN mutations.
 - [ ] Independent architecture and product review, full catalog disposition, SDK typecheck and full target suites.
+
+## VPN-04 — Cloudflare CI and re-review
+
+- [x] Add source-owned `npm run ci:vpn`, public HTTPS dependency resolution scoped to ephemeral build, actual bundle smoke and packed asset verification.
+- [x] Distinguish observed route selection and degraded node, label AI REJECT explicitly.
+- [ ] Owner creates isolated `hammerspoon-vpn-ci` Worker/Builds target; agent verifies nondeploying settings and triggers exact main SHA once. Existing production resources unchanged.
+- [ ] Read actual build logs, test/build status and dependency receipt; fix observed deterministic failures. Preserve Mac native acceptance as a separate gate.
+- [ ] Review cross-host concurrent mutations, real browser/Ultimate SDK and independent S9 evidence before accepting.

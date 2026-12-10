@@ -1,16 +1,17 @@
 {
   "name": "@vanya/hammerspoon-vpn",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "private": true,
   "type": "module",
   "engines": {
     "node": ">=26"
   },
   "scripts": {
-    "test": "node --test modules/controller/*.test.mjs modules/ui/*.test.js modules/pack/*.test.mjs",
+    "test": "node --test modules/controller/*.test.mjs modules/ui/*.test.js modules/pack/index.test.mjs",
     "build": "npm run lint:design && vite build && node --input-type=module -e \"import '@vanya/ui/check-built'\" && esbuild modules/controller/cli.mjs --bundle --platform=node --format=esm --target=node26 --outfile=dist/vpn-helper.mjs && node modules/pack/cli.mjs build",
     "install:panel": "npm run build && node modules/pack/cli.mjs install",
-    "lint:design": "vanya-ui-lint"
+    "lint:design": "vanya-ui-lint",
+    "test:built": "VPN_TEST_HELPER=built node --test modules/controller/cli.integration.test.mjs modules/pack/built.test.mjs"
   },
   "dependencies": {
     "@vanya/ui": "git+ssh://git@github.com/VanDalkvist/vanya-ui.git#semver:5.*",

@@ -2,6 +2,7 @@ import React,{useEffect,useRef,useState} from "react";
 import {createRoot} from "react-dom/client";
 import {ActionButton,Badge,SearchField,SelectField,Divider,useTheme} from "@vanya/ui";
 import {createBridge} from "./bridge.js";
+import {routePresentation} from "./route-state.js";
 import "./style.css";
 
 const messages={
@@ -43,8 +44,6 @@ export function VpnPanel({controller}) {
   const candidates=(provider?.nodes||[]).filter(n=>n.name.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
   const stale=Boolean(error);
   const disabled=!state||stale||!state.controlsReady;
-  const generalOn=state?.enabled===true;
-  const aiOn=state?.aiEnabled===true;
   const pendingFor=key=>Boolean(pending&&pending!==key);
   const actionState=key=>pending===key?"pending":"idle";
   return <main className="min-w-0 p-4 text-ink">
@@ -53,7 +52,7 @@ export function VpnPanel({controller}) {
       <ActionButton size="md" actionState={actionState("read")} aria-disabled={pendingFor("read")} onClick={()=>run({op:"read"},"read")}>Обновить</ActionButton>
     </header>
     <div className="mt-2 flex flex-wrap items-center gap-2">
-      <Badge size="sm" label={stale?"Устаревшие данные":pending==="read"?"Обновление":state?"Контроллер доступен":"Подключение"} tone={stale?"warning":pending==="read"||!state?"pending":"success"}/>
+      <Badge size="sm" label={stale?(state?"Устаревшие данные":"Контроллер недоступен"):pending==="read"?"Обновление":state?"Контроллер доступен":"Подключение"} tone={stale?"warning":pending==="read"||!state?"pending":"success"}/>
       {state&&<span className="text-meta text-ink-soft">Режим: {state.mode}</span>}
       {state?.tunEnabled!=null&&<span className="text-meta text-ink-soft">TUN: {state.tunEnabled?"вкл.":"выкл."}</span>}
     </div>
@@ -63,20 +62,20 @@ export function VpnPanel({controller}) {
     <Divider orientation="horizontal"/>
     <section aria-label="Маршрутизация">
       {[
-        {key:"power",label:"Обычный VPN",active:generalOn},
-        {key:"aiPower",label:"AI VPN",active:aiOn},
-      ].map(({key,label,active})=><div key={key} className="flex items-center justify-between gap-2 py-1">
+        {key:"power",label:"Обычный VPN",offLabel:"Напрямую"},
+        {key:"aiPower",label:"AI VPN",offLabel:"Блокировать"},
+      ].map(({key,label,offLabel})=>{const route=routePresentation(state,key);return <div key={key} className="py-1"><div className="flex items-center justify-between gap-2">
         <h2 className="text-sm font-medium">{label}</h2>
         <div role="group" aria-label={label} className="flex shrink-0 gap-1">
           {[true,false].map(enabled=>{
             const action=key+":"+enabled;
-            return <ActionButton key={String(enabled)} size="md" variant={state?.mode==="rule"&&state.controlsReady&&active===enabled?"accent":"text"}
-              aria-pressed={Boolean(state?.mode==="rule"&&state.controlsReady&&active===enabled)} disabled={disabled}
+            return <ActionButton key={String(enabled)} size="md" variant={route.selected===enabled?"accent":"text"}
+              aria-pressed={Boolean(route.selected===enabled)} disabled={disabled}
               aria-disabled={pendingFor(action)} actionState={actionState(action)}
-              onClick={()=>run({op:key,enabled},action)}>{enabled?"Вкл.":"Выкл."}</ActionButton>;
+              onClick={()=>run({op:key,enabled},action)}>{enabled?"Через VPN":offLabel}</ActionButton>;
           })}
         </div>
-      </div>)}
+      </div>{route.degraded&&<p role="status" className="text-sm text-ink-soft">Маршрут выбран, сервер недоступен.</p>}</div>;})}
       {state?.aiProxy&&<p className="text-meta text-ink-soft break-words">AI: {state.aiProxy}</p>}
     </section>
     <Divider orientation="horizontal"/>
