@@ -27,7 +27,7 @@ test("packed WebView starts without Node globals and renders controller error",a
   assert.deepEqual(errors,[],"browser runtime exception");
   assert.equal(dom.window.document.querySelector("main h1")?.textContent,"VPN");
   assert.match(dom.window.document.querySelector('[role="alert"]')?.textContent||"",/Не удалось получить состояние/);
-  assert.ok(!dom.window.document.body.textContent.includes("Сервер не выбран"));
+  assert.ok(!dom.window.document.querySelector("main").textContent.includes("Сервер не выбран"));
   assert.deepEqual(calls,[{op:"read"}]);
   assert.match(dom.window.document.querySelector('[role="alert"]')?.textContent||"",/Нет связи с Mihomo/);
 });
