@@ -13,3 +13,10 @@
 - Cause: implicit routing transitions combined with manual selection; duplicated domain projection in adapter/service.
 - Use next time: keep explicit operations single-target, make global mode read-only for this product, derive snapshot once from port observations in the service. Test exact native writes and failures; run packed DOM interactions plus native acceptance separately. Monitor Cloudflare to terminal result.
 - Evidence: VPN-08 review-log, red build 189aed48 and green daf05e0e.
+
+## 2026-12-10 — semantic independence and query freshness
+- VPN-09/10: zero cycles and syntactic DI can coexist with cross-route semantic coupling.
+- Keep provider-specific selector binding and decoding in the adapter; domain intersects independent membership facts and owns command eligibility. Test missing/malformed neighboring selector and disjoint membership with actual native HTTP fixture and injected port.
+- Composition entry owns mount/host wiring. Test component import separately from packed startup.
+- A failed measurement permits continued use of controls only with a fresh successful snapshot. Unknown refresh/transport outcome marks stale; verify both recovery branches in packed UI.
+- Evidence: VPN-10 review log, red 9f5ed93f, green a896cec8.
