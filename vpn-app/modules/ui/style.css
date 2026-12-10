@@ -1,7 +1,12 @@
+@import "@fontsource/manrope/400.css";
+@import "@fontsource/manrope/500.css";
+@import "@fontsource/manrope/600.css";
+@import "@fontsource/manrope/700.css";
+@import "@fontsource/jetbrains-mono/400.css";
 @import "@vanya/ui/tokens.css";
 @source "./";
 @source "../../node_modules/@vanya/ui/src";
 @source "../../node_modules/@vanya/ui/modules";
 
 html,body,#root { min-height:100%; }
-body { margin:0; background:var(--ground); color:var(--ink); font-family:var(--vanya-brand-font-sans),sans-serif; }
+body { margin:0; background:var(--ground); color:var(--ink); font-family:var(--font-sans),sans-serif; }

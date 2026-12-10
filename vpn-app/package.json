@@ -1,6 +1,6 @@
 {
   "name": "@vanya/hammerspoon-vpn",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "private": true,
   "type": "module",
   "engines": {
@@ -8,15 +8,17 @@
   },
   "scripts": {
     "test": "node --test modules/controller/*.test.mjs modules/ui/*.test.js modules/pack/*.test.mjs",
-    "build": "vite build && esbuild modules/controller/cli.mjs --bundle --platform=node --format=esm --target=node22 --outfile=dist/vpn-helper.mjs && node modules/pack/cli.mjs build",
+    "build": "npm run lint:design && vite build && node --input-type=module -e \"import '@vanya/ui/check-built'\" && esbuild modules/controller/cli.mjs --bundle --platform=node --format=esm --target=node26 --outfile=dist/vpn-helper.mjs && node modules/pack/cli.mjs build",
     "install:panel": "npm run build && node modules/pack/cli.mjs install",
-    "lint:design": "node --input-type=module -e \"import '@vanya/ui/lint'\""
+    "lint:design": "vanya-ui-lint"
   },
   "dependencies": {
     "@vanya/ui": "git+ssh://git@github.com/VanDalkvist/vanya-ui.git#semver:5.*",
     "mihomo-daemon": "git+ssh://git@github.com/VanDalkvist/mihomo-daemon.git#semver:0.*",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "@fontsource/manrope": "5.2.8",
+    "@fontsource/jetbrains-mono": "5.2.8"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.0.0",
