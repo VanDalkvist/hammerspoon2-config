@@ -20,3 +20,9 @@
 - Composition entry owns mount/host wiring. Test component import separately from packed startup.
 - A failed measurement permits continued use of controls only with a fresh successful snapshot. Unknown refresh/transport outcome marks stale; verify both recovery branches in packed UI.
 - Evidence: VPN-10 review log, red 9f5ed93f, green a896cec8.
+
+## 2026-12-10 — compact product review and route verification
+- Actual browser geometry catches layout regressions even with green functional/DS checks. Preserve baseline and impose measured ready-state budget; rejected 314px/8 visible, improved 249px/10.
+- Packed inline JS appears in body.textContent: query actual rendered main for negative UI assertions.
+- Selector existence and readback do not establish rule routing; AI/ordinary gate verification must inspect active /rules and actual traffic. Never infer live Mac config from historical installer.
+- Evidence: VPN-12 ledger and original browser captures.
