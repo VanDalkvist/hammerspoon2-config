@@ -177,6 +177,8 @@ try{
   await assertColor('button[aria-label="Проверить интернет"] svg','--vpn-green');await assertColor('[data-selected-summary]','--vpn-green');
   await shot('01-normal-light');
   await starred(names[4]).click();await page.waitForFunction(name=>[...document.querySelectorAll('button')].some(b=>b.getAttribute('aria-label')==='Избранное: '+name&&b.getAttribute('aria-pressed')==='true'),names[4]);
+  await page.mouse.move(1,1);
+  await page.waitForFunction(name=>{const el=[...document.querySelectorAll('.vpn-row-star')].find(b=>b.getAttribute('aria-label')==='Избранное: '+name);return el?.getAttribute('aria-pressed')==='true'&&getComputedStyle(el).opacity==='1'&&getComputedStyle(el.querySelector('svg')).fill!=='none';},names[4]);
   await starred(other[0]).click();await page.waitForFunction(name=>[...document.querySelectorAll('button')].some(b=>b.getAttribute('aria-label')==='Избранное: '+name&&b.getAttribute('aria-pressed')==='true'),other[0]);
   const startWrites=writes.length,startCommands=commands.length;
   await button('Избранное').click();assert.equal(await nodes().count(),3);assert.equal(await nodes().first().getAttribute('title'),names[7]);
@@ -211,6 +213,9 @@ try{
   assert.equal(await page.getByRole('combobox',{name:'Подписка'}).inputValue(),'');
   await page.waitForFunction(name=>[...document.querySelectorAll('button')].some(b=>b.getAttribute('aria-label')==='Избранное: '+name&&b.getAttribute('aria-pressed')==='true'),names[4]);
   assert.equal(await starred(other[0]).getAttribute('aria-pressed'),'false');
+  await page.mouse.move(1,1);
+  await page.waitForFunction(name=>{const el=[...document.querySelectorAll('.vpn-row-star')].find(b=>b.getAttribute('aria-label')==='Избранное: '+name);return el&&getComputedStyle(el).opacity==='1';},names[4]);
+  assert.equal(await starred(other[0]).evaluate(el=>getComputedStyle(el).opacity),'0');
   await pin.waitFor({state:'visible'});assert.equal(await pin.getAttribute('title'),other[0]);
   // Regression: first ordinary row must be clickable even while the selected node is pinned below.
   await choose('Germany');await page.waitForFunction(()=>document.querySelector('[data-selected-flag]')?.textContent==='🇩🇪');await ready();
@@ -256,6 +261,7 @@ try{
   assert.match(await refreshNotice.textContent(),/1 из 1 обновлено/);
   assert.deepEqual(await listGeometry(),beforeNotice,'operation receipt must not shift list');
   assert.equal(await refreshNotice.evaluate(el=>getComputedStyle(el.closest('.vpn-notifications')).position),'absolute');
+  await shot('07a-refresh-success');
   await refreshNotice.getByRole('button',{name:'Закрыть'}).click();await ready();
   await button('Избранное').click();failSubscription=true;n=await completed();await button('Обновить подписки').click();await awaitResponse(n);
   await refreshNotice.waitFor();assert.match(await refreshNotice.textContent(),/1 из 2 обновлено/);

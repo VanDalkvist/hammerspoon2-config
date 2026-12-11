@@ -71,7 +71,7 @@ body {background:var(--vpn-bg);color:var(--vpn-ink);font-family:var(--font-sans)
 .vpn-shell .vpn-star[aria-pressed=true] {color:var(--vpn-warn);}
 .vpn-shell .vpn-star[aria-pressed=true] svg {fill:currentColor;color:var(--vpn-warn);}
 .vpn-shell .vpn-row-star {width:24px;height:28px;opacity:0;}
-.vpn-row:hover .vpn-row-star,.vpn-row:has(:focus-visible) .vpn-row-star {opacity:1;}
+.vpn-shell .vpn-row-star[aria-pressed=true],.vpn-row:hover .vpn-row-star,.vpn-row:has(:focus-visible) .vpn-row-star {opacity:1;}
 .vpn-row-star svg {width:14px;height:14px;}
 .vpn-list-mode {font-size:var(--vpn-small);color:var(--vpn-muted);}
 .vpn-ms[data-latency-source=lastKnown] {text-decoration:underline dotted;text-underline-offset:2px;}
@@ -89,11 +89,11 @@ body {background:var(--vpn-bg);color:var(--vpn-ink);font-family:var(--font-sans)
 .vpn-shell .vpn-detail-action {min-height:28px;}
 .vpn-empty {padding:24px 8px;text-align:center;color:var(--vpn-muted);}
 .vpn-notifications {position:absolute;z-index:5;right:9px;bottom:9px;left:9px;display:flex;flex-direction:column;align-items:flex-end;gap:4px;max-height:50%;overflow-y:auto;pointer-events:none;}
-.vpn-notice {width:max-content;max-width:100%;padding:7px 9px;color:var(--vpn-ink);background:var(--vpn-bg);border:1px solid var(--vpn-line);border-radius:var(--radius-sm);overflow-wrap:anywhere;pointer-events:auto;font-size:var(--vpn-small);box-shadow:0 2px 8px #00000018;}
+.vpn-notice {width:max-content;max-width:100%;padding:7px 9px;color:var(--vpn-ink);background:var(--vpn-bg);border:1px solid var(--vpn-line);border-radius:var(--radius-sm);overflow-wrap:anywhere;pointer-events:auto;font-size:var(--vpn-small);box-shadow:var(--shadow-control-menu);}
 .vpn-operation-notice {display:flex;align-items:flex-start;gap:6px;}
 .vpn-notice-content {min-width:0;}
 .vpn-notice[data-success=true] strong {color:var(--vpn-green);}
-.vpn-shell .vpn-notice-close {height:20px;width:20px;line-height:1;font-size:16px;}
+.vpn-shell .vpn-notice-close {height:20px;width:20px;line-height:1;font-size:var(--size-md-font);}
 .vpn-notice p {margin:4px 0;}
 @media(max-width:340px){
   .vpn-shell {padding:0 6px;}
