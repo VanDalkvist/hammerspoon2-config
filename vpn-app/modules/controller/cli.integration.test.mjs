@@ -31,6 +31,11 @@ test('Built CLI artifact composes public provider, loads private local config an
       else{res.writeHead(400).end();return;}
       res.writeHead(204).end();return;
     }
+    if(path.startsWith('/proxies/')&&path.includes('/delay?')){
+      const name=decodeURIComponent(path.split('/')[2]);
+      if(name!=='DIRECT'&&name!==selected){res.writeHead(404).end();return;}
+      res.setHeader('content-type','application/json');res.end(JSON.stringify({delay:name==='DIRECT'?20:125}));return;
+    }
     const values={
       '/version':{version:'fixture'},'/configs':{mode,tun:{enable:true},secret},
       '/proxies':{proxies:{...(!missingManual?{PROXY:selector(selected,disjoint?[a]:[a,b])}:{}),...(!missing?{'AI-NODES':selector(ai,[a,b]),'GENERAL-GATE':selector(general,['PROXY','DIRECT']),'AI-GATE':selector(aiGate,['AI-NODES','REJECT'])}:{})}},
@@ -84,5 +89,8 @@ test('Built CLI artifact composes public provider, loads private local config an
   assert.equal(separate.ok,true,'AI candidates must not depend on ordinary membership');
   assert.equal(separate.state.aiSelection.selected,b);
   assert.ok(separate.state.aiSelection.candidates.includes(b));
+  disjoint=false;calls.length=0;
+  const health=await run({op:'health'});assert.equal(health.ok,true);assert.equal(health.health.node,'ok');assert.equal(health.health.direct,'ok');assert.equal(health.health.delay,125);
+  assert.equal(calls.filter(c=>c.path.includes('/delay?')).length,2);assert.deepEqual(writes(),[]);
   const count=calls.length;assert.equal((await run({op:'arbitrary'})).ok,false);assert.equal(calls.length,count);
 });

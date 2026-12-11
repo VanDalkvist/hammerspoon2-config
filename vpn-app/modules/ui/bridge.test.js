@@ -36,3 +36,18 @@ test("explicit host refusal releases lock",async()=>{
   assert.equal((await f.bridge.request({op:"read"})).code,"busy");
   assert.equal(f.timers.size,0);
 });
+
+test("native favorite and health ports stay independent of user selector request; older samples ignored",async()=>{
+  const f=fixture();
+  const native=[];
+  f.host.webkit.messageHandlers.vpnFavorites={postMessage(raw){native.push(JSON.parse(raw));return Promise.resolve(JSON.stringify({ok:true,names:["A"]}));}};
+  f.host.webkit.messageHandlers.vpnHealth={postMessage(){return Promise.resolve(JSON.stringify({seq:1,health:null}));}};
+  const first=f.bridge.request({op:"read"});
+  assert.deepEqual(await f.bridge.favorites("toggle","A"),{ok:true,names:["A"]});
+  assert.deepEqual(native,[{op:"toggle",name:"A"}]);
+  const seen=[];const unsubscribe=f.bridge.subscribeHealth(r=>seen.push(r.seq));
+  f.host.__vpnHealth({seq:2,health:null});
+  await f.bridge.refreshHealth();assert.deepEqual(seen,[2]);
+  unsubscribe();f.host.__vpnHealth({seq:3,health:null});assert.deepEqual(seen,[2]);
+  f.host.__vpnDeliver(f.sent[0].id,{ok:true});await first;
+});

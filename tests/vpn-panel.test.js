@@ -129,3 +129,15 @@ test("native menu samples even with no window, invalidates during selection, and
   assert.equal(f.item.title,"🇩🇪 88 ms");
   assert.ok(v.results.some(s=>s.includes("__vpnHealth")&&s.includes("88")));
 });
+
+test("expired or invalid sample cannot claim fresh menu latency; stop prevents future polling",()=>{
+  const {createMonitor}=require("../modules/vpn-panel/monitor.js");
+  const f=fixture();let now=1000;
+  const monitor=createMonitor({hs:f.hs,item:f.item,generation:()=>({helper:"/synthetic/helper"}),busy:()=>false,publish:()=>{},now:()=>now});
+  f.timers.find(t=>t.seconds===0.1).fn();
+  f.tasks[0].stream("stdout",JSON.stringify({ok:true,state:{mode:"rule",tunEnabled:true,activeProxy:"🇫🇮 A"},health:{selected:"🇫🇮 A",delay:100,node:"ok",direct:"failed"}}));f.tasks[0].exit(0);
+  assert.equal(f.item.title,"🇫🇮 100 ms");
+  now+=75001;assert.equal(JSON.parse(monitor.handle(JSON.stringify({op:"read"}))).health,null);assert.equal(f.item.title,"—");
+  monitor.refresh();f.tasks[1].stream("stdout",JSON.stringify({ok:true,state:{mode:"rule",tunEnabled:true,activeProxy:"other"},health:{selected:"🇫🇮 A",delay:100,node:"ok",direct:"ok"}}));f.tasks[1].exit(0);assert.equal(f.item.title,"—");
+  monitor.stop();monitor.refresh();assert.equal(f.tasks.length,2);
+});

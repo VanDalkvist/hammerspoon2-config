@@ -16,8 +16,9 @@ const html=new URL('../../dist/panel.html',import.meta.url).href;
 const names=['🇩🇪 Germany','🇳🇱 Netherlands','🇳🇱 Netherlands #2','🇱🇻 Latvia','🇫🇮 Finland','🇸🇪 Sweden','🇪🇪 Estonia','🇪🇺 Demo EU #4','🇵🇱 Poland','🇫🇷 France','🇬🇧 United Kingdom','🇺🇸 United States','🇨🇦 Canada','🇯🇵 Japan','🇸🇬 Singapore','🇦🇺 Australia'];
 const other=['🇨🇭 Switzerland','🇳🇴 Norway'];
 const aiOnly='AI-only — long independent subscription node '+ '日本語'.repeat(18);
-let selected=names[7], ai=names[4], general='DIRECT', aiGate='REJECT', missing=false, mode='rule', empty=false, offline=false, failWrite=false, failProbe=false;
-const writes=[], commands=[], errors=[], nativeActions=[];
+let selected=names[7], ai=names[4], general='DIRECT', aiGate='REJECT', missing=true, mode='rule', empty=false, offline=false, failWrite=false, failProbe=false, failNode=false, failDirect=false;
+const writes=[], commands=[], errors=[], nativeActions=[], healthCalls=[], favoriteNames=new Set();
+let healthSeq=0;
 const selector=(now,all)=>({type:'Selector',now,all});
 const node=(name,i)=>({name,type:'Vless',history:[{delay:i===0?0:100+i*43}]});
 const server=createServer(async(req,res)=>{
@@ -34,6 +35,12 @@ const server=createServer(async(req,res)=>{
     else if(path==='/proxies/AI-GATE')aiGate=name;
     else{res.writeHead(400).end();return}
     res.writeHead(204).end();return;
+  }
+  if(path.startsWith('/proxies/')&&path.endsWith('/delay')){
+    const name=path.slice('/proxies/'.length,-'/delay'.length);
+    if(name==='DIRECT'?failDirect:failNode){res.writeHead(503).end();return;}
+    if(name!=='DIRECT'&&name!==selected){res.writeHead(404).end();return;}
+    res.setHeader('content-type','application/json');res.end(JSON.stringify({delay:name==='DIRECT'?20:125}));return;
   }
   if(path==='/group/PROXY/delay'&&failProbe){res.writeHead(503).end();return}
   const all=empty?[]:[...names,...other];
@@ -60,21 +67,46 @@ try{
   const page=await browser.newPage({viewport:{width:370,height:540},deviceScaleFactor:1,colorScheme:'light'});
   page.on('pageerror',err=>errors.push(err.message));
   page.on('console',msg=>{if(msg.type()==='error')errors.push(msg.text())});
+  const invoke=async command=>{
+    const {stdout}=await exec(process.execPath,[cli,JSON.stringify(command)],{env:{...process.env,HOME:home,MIHOMO_API_URL:'http://127.0.0.1:'+server.address().port,MIHOMO_API_SECRET:'synthetic-fixture',MIHOMO_PROXY_GROUP:'PROXY'},timeout:15000});
+    return JSON.parse(stdout);
+  };
   await page.exposeBinding('auditRequest',async(_source,raw)=>{
     const {id,command}=JSON.parse(raw);commands.push(command);
-    const {stdout}=await exec(process.execPath,[cli,JSON.stringify(command)],{env:{...process.env,HOME:home,MIHOMO_API_URL:'http://127.0.0.1:'+server.address().port,MIHOMO_API_SECRET:'synthetic-fixture',MIHOMO_PROXY_GROUP:'PROXY'},timeout:15000});
-    return {id,result:JSON.parse(stdout)};
+    return {id,result:await invoke(command)};
+  });
+  await page.exposeBinding('auditHealth',async()=>{
+    healthCalls.push({op:'health'});
+    const result=await invoke({op:'health'});
+    return JSON.stringify({seq:++healthSeq,at:result.ok?Date.now():0,state:result.ok?result.state:null,health:result.ok?result.health:null,error:result.ok?null:result.code});
+  });
+  await page.exposeBinding('auditFavorites',(_source,raw)=>{
+    const {op,name}=JSON.parse(raw);
+    if(op==='toggle'){if(favoriteNames.has(name))favoriteNames.delete(name);else favoriteNames.add(name);}
+    return JSON.stringify({ok:true,names:[...favoriteNames]});
   });
   await page.exposeBinding('auditSettings',(_source,raw)=>{const {op}=JSON.parse(raw);nativeActions.push(op);return op==='openConfig'?'opened':'copied';});
-  await page.addInitScript(()=>{try{localStorage.setItem('vanya_theme','dark');}catch{}window.__auditCompleted=0;window.webkit={messageHandlers:{vpnRequest:{postMessage(raw){
-    window.auditRequest(raw).then(({id,result})=>{window.__vpnDeliver(id,result);window.__auditCompleted++;});return Promise.resolve('accepted');
-  }},vpnSettings:{postMessage(raw){return window.auditSettings(raw);}}}}});
+  await page.addInitScript(()=>{
+    try{localStorage.setItem('vanya_theme','dark');}catch{}
+    window.__auditCompleted=0;
+    window.webkit={messageHandlers:{
+      vpnRequest:{postMessage(raw){
+        window.auditRequest(raw).then(({id,result})=>{
+          window.__vpnDeliver(id,result);window.__auditCompleted++;
+          if(result.ok)window.auditHealth().then(value=>window.__vpnHealth(JSON.parse(value)));
+        });return Promise.resolve('accepted');
+      }},
+      vpnHealth:{postMessage(){return window.auditHealth();}},
+      vpnFavorites:{postMessage(raw){return window.auditFavorites(raw);}},
+      vpnSettings:{postMessage(raw){return window.auditSettings(raw);}}
+    }};
+  });
   const shot=async(name)=>{
     await page.evaluate(()=>document.fonts.ready);
     await page.waitForTimeout(100);
     const geometry=await page.evaluate(()=>{
       const rect=e=>{const r=e.getBoundingClientRect();return {x:Math.round(r.x),y:Math.round(r.y),w:Math.round(r.width),h:Math.round(r.height)}};
-      const rows=[...document.querySelectorAll('ul li button')];
+      const rows=[...document.querySelectorAll('ul li.vpn-row')];
       const first=rows[0]; const summary=document.querySelector('summary'); const main=document.querySelector('main');
       const region=document.querySelector('.vpn-list');
       const clip=region?.getBoundingClientRect();
@@ -84,7 +116,7 @@ try{
     assert.equal(geometry.scroll[0],geometry.viewport[0],'horizontal overflow in '+name);
     assert.ok(geometry.toolbar.h<=48,'toolbar height exceeds 48px');
     if(geometry.listViewport)assert.ok(geometry.listViewport.top>=geometry.toolbar.y+geometry.toolbar.h,'scroll region must start below toolbar');
-    if(name==='04-ai-selection'){assert.ok(geometry.firstRow.y<geometry.listViewport.top,'fixture must scroll and clip first row');assert.ok(geometry.visibleRows<geometry.totalRows,'clipped rows must not count as visible');}
+    if(name==='04-scrolled'){assert.ok(geometry.firstRow.y<geometry.listViewport.top,'fixture must scroll and clip first row');assert.ok(geometry.visibleRows<geometry.totalRows,'clipped rows must not count as visible');}
     if(['01-normal-light','05-missing-gates','09-narrow'].includes(name)){assert.ok(geometry.firstRow.y<=55,'first server must start by 55px');assert.ok(geometry.visibleRows>=(name==='09-narrow'?12:14),'server density budget');}
     const data=await page.screenshot({type:'jpeg',quality:68,animations:'disabled'});
     const b64=data.toString('base64'),chunks=b64.match(/.{1,640}/g);
@@ -92,51 +124,66 @@ try{
     console.log('AUDIT_SHA '+name+' '+createHash('sha256').update(data).digest('hex')+' '+data.length);
     for(let i=0;i<chunks.length;i++)console.log('AUDIT_SHOT '+name+' '+(i+1)+'/'+chunks.length+' '+chunks[i]);
   };
-  const button=(name)=>page.getByRole('button',{name,exact:true});
+  const button=name=>page.getByRole('button',{name,exact:true});
   const completed=()=>page.evaluate(()=>window.__auditCompleted);
-  const awaitResponse=async n=>{await page.waitForFunction(n=>window.__auditCompleted>n,n);await page.waitForFunction(()=>!document.querySelector('button[aria-busy="true"]'));};
-  const refresh=async()=>{await button('Настройки').click();const n=await completed();await button('Обновить').click();await awaitResponse(n);await button('Назад').click();};
+  const awaitResponse=async n=>{await page.waitForFunction(n=>window.__auditCompleted>n,n);await page.waitForFunction(()=>!document.querySelector('.vpn-node[aria-busy="true"]'));};
   const open=async()=>{await page.goto(html);await page.locator('main header').waitFor();await awaitResponse(0);};
-  const choose=async name=>{const n=await completed();await page.locator('ul button').filter({hasText:name}).first().click();await awaitResponse(n);};
-  const toggle=async name=>{const n=await completed();await button(name).click();await awaitResponse(n);};
-  await open();await page.waitForFunction(()=>document.documentElement.dataset.theme==='light');await page.getByRole('button',{name:/Demo EU/}).waitFor();assert.equal(await page.locator('[data-selected-flag="general"]').textContent(),'🇪🇺');assert.equal(await page.locator('[data-provider-count]').textContent(),'16');await shot('01-normal-light');
-  const start=writes.length;
-  await button('Поиск').click();await page.getByRole('searchbox').fill('Finland');await page.getByRole('button',{name:/Finland/}).waitFor();await shot('02-search');
-  await choose('Finland');assert.equal(await page.locator('[data-selected-flag="general"]').textContent(),'🇫🇮');assert.equal(selected,names[4]);assert.deepEqual(writes.slice(start),[{path:'/proxies/PROXY',name:names[4]}]);assert.equal(general,'DIRECT');assert.equal(aiGate,'REJECT');
-  await page.keyboard.press('Escape');assert.equal(await button('Поиск').evaluate(el=>el===document.activeElement),true);
-  await toggle('Обычный VPN: маршрут');assert.equal(general,'PROXY');assert.equal(aiGate,'REJECT');
-  await toggle('AI VPN: маршрут');assert.equal(aiGate,'AI-NODES');assert.equal(general,'PROXY');
-  await page.emulateMedia({colorScheme:'dark'});await page.waitForFunction(()=>document.documentElement.dataset.theme==='dark');await shot('03-enabled-dark');
-  await page.emulateMedia({colorScheme:'light'});await page.waitForFunction(()=>document.documentElement.dataset.theme==='light');await page.emulateMedia({colorScheme:'dark'});await page.waitForFunction(()=>document.documentElement.dataset.theme==='dark');
-  const beforeAi=writes.length, beforeScope=commands.length;
-  await button('AI-серверы').click();await page.getByRole('button',{name:/AI-only/}).waitFor();
-  assert.equal(commands.length,beforeScope);assert.equal(await page.locator('[data-selected-flag="ai"]').textContent(),'🇫🇮');assert.equal(await page.locator('[data-selected-flag="general"]').count(),0);assert.equal(await button('Пинг').isDisabled(),true);
-  assert.equal(await page.locator('ul button .vpn-ms').filter({hasText:/мс/}).count(),0);
-  await choose('AI-only');assert.equal(await page.locator('[data-selected-flag]').count(),0);assert.equal(ai,aiOnly);assert.equal(selected,names[4]);assert.deepEqual(writes.slice(beforeAi),[{path:'/proxies/AI-NODES',name:aiOnly}]);await shot('04-ai-selection');
+  const nodes=()=>page.locator('.vpn-node');
+  const choose=async name=>{const n=await completed();await nodes().filter({hasText:name}).first().click();await awaitResponse(n);};
+  const starred=name=>button('Избранное: '+name);
+  const selectProvider=id=>page.getByRole('combobox',{name:'Подписка'}).selectOption(id);
+  const ready=async()=>{await page.waitForFunction(()=>document.querySelector('[data-selected-summary]')?.textContent.endsWith('125 ms'));};
+  const refresh=async()=>{await button('Настройки').click();const n=await completed();await button('Обновить').click();await awaitResponse(n);await button('Назад').click();};
+  await open();await page.waitForFunction(()=>document.documentElement.dataset.theme==='light');await ready();
+  assert.equal(await page.locator('[data-selected-flag]').textContent(),'🇪🇺');
+  assert.equal(await page.locator('[data-provider-count]').textContent(),'18');assert.equal(await nodes().count(),18);
+  assert.equal(await page.locator('button[data-route],input[type=search]').count(),0);
+  assert.equal(await button('Проверить интернет').getAttribute('data-health'),'ok');
+  await shot('01-normal-light');
+  await starred(names[4]).click();await page.waitForFunction(name=>[...document.querySelectorAll('button')].some(b=>b.getAttribute('aria-label')==='Избранное: '+name&&b.getAttribute('aria-pressed')==='true'),names[4]);
+  await starred(other[0]).click();await page.waitForFunction(name=>[...document.querySelectorAll('button')].some(b=>b.getAttribute('aria-label')==='Избранное: '+name&&b.getAttribute('aria-pressed')==='true'),other[0]);
+  const startWrites=writes.length,startCommands=commands.length;
+  await button('Избранное').click();assert.equal(await nodes().count(),3);assert.equal(await nodes().first().getAttribute('title'),names[7]);
+  assert.equal(writes.length,startWrites);assert.equal(commands.length,startCommands);
+  await shot('02-favorites');
+  await choose('Switzerland');await page.waitForFunction(()=>document.querySelector('[data-selected-flag]')?.textContent==='🇨🇭');await ready();
+  assert.equal(selected,other[0]);assert.deepEqual(writes.slice(startWrites),[{path:'/proxies/PROXY',name:other[0]}]);
+  assert.equal(await nodes().first().getAttribute('title'),other[0]);
+  await starred(other[0]).click();await page.waitForFunction(()=>document.querySelectorAll('.vpn-node').length===2);
+  assert.equal(await nodes().first().getAttribute('title'),other[0]);assert.equal(await starred(other[0]).getAttribute('aria-pressed'),'false');
+  await page.emulateMedia({colorScheme:'dark'});await page.waitForFunction(()=>document.documentElement.dataset.theme==='dark');await shot('03-favorites-dark');
+  await button('Избранное').click();await selectProvider('demo');assert.equal(await nodes().count(),16);
+  await button('Избранное').click();assert.equal(await nodes().count(),2);assert.equal(await nodes().first().getAttribute('title'),other[0]);
+  await button('Избранное').click();assert.equal(await page.getByRole('combobox',{name:'Подписка'}).inputValue(),'demo');
+  await selectProvider('');await nodes().last().scrollIntoViewIfNeeded();await shot('04-scrolled');
+  await open();await ready();assert.equal(await page.getByRole('combobox',{name:'Подписка'}).inputValue(),'');
+  await page.waitForFunction(name=>[...document.querySelectorAll('button')].some(b=>b.getAttribute('aria-label')==='Избранное: '+name&&b.getAttribute('aria-pressed')==='true'),names[4]);
+  assert.equal(await starred(other[0]).getAttribute('aria-pressed'),'false');
+  await choose('Germany');await page.waitForFunction(()=>document.querySelector('[data-selected-flag]')?.textContent==='🇩🇪');await ready();
+  assert.equal(general,'DIRECT');assert.equal(aiGate,'REJECT');assert.equal(await nodes().count(),18);await shot('05-missing-gates');
+  failNode=true;await button('Проверить интернет').click();
+  await page.waitForFunction(()=>document.querySelector('[data-selected-summary]')?.dataset.health==='failed');
+  assert.equal(await button('Проверить интернет').getAttribute('data-health'),'ok');
+  assert.ok((await page.locator('[data-selected-summary]').textContent()).endsWith('—'));await shot('05b-node-failed');
+  failNode=false;failDirect=true;await button('Проверить интернет').click();
+  await page.waitForFunction(()=>document.querySelector('button[aria-label="Проверить интернет"]')?.dataset.health==='failed');await ready();
+  failDirect=false;await button('Проверить интернет').click();await page.waitForFunction(()=>document.querySelector('button[aria-label="Проверить интернет"]')?.dataset.health==='ok');
   await button('Настройки').click();const beforeSettings=commands.length;
-  await button('Скопировать команду запуска').click();await page.getByRole('status',{name:''}).filter({hasText:'Команда запуска скопирована'}).waitFor();
+  await button('Скопировать команду запуска').click();await page.getByRole('status').filter({hasText:'Команда запуска скопирована'}).waitFor();
   await button('Скопировать команду остановки').click();await page.getByRole('status').filter({hasText:'Команда остановки скопирована'}).waitFor();
   await button('Открыть конфиг Mihomo ↗').click();await page.getByRole('status').filter({hasText:'Запрос на открытие отправлен'}).waitFor();
-  assert.deepEqual(nativeActions,['copyStart','copyStop','openConfig']);assert.equal(commands.length,beforeSettings);
-  await shot('04b-diagnostics');await page.keyboard.press('Escape');assert.equal(await button('Настройки').evaluate(el=>el===document.activeElement),true);
-  await button('Обычные серверы').click();assert.equal(await page.getByRole('combobox',{name:'Подписка'}).inputValue(),'demo');
-  ai='DIRECT';await refresh();assert.equal(await button('AI VPN: маршрут').getAttribute('data-degraded'),'true');assert.equal(await button('AI VPN: маршрут').getAttribute('data-on'),'false');assert.ok(await button('AI VPN: маршрут').isEnabled());
-  await toggle('AI VPN: маршрут');assert.equal(aiGate,'REJECT');ai=aiOnly;await refresh();
-  missing=true;await refresh();assert.equal(await page.locator('button[data-route]:disabled').count(),2);await shot('05-missing-gates');
-  await choose('Germany');assert.equal(selected,names[0]);
-  failProbe=true;await toggle('Пинг');await page.getByText(/Пинг: Mihomo/).waitFor();assert.equal(await page.getByRole('button',{name:/Germany/}).isEnabled(),true);
-  failProbe=false;await toggle('Пинг');await page.getByText(/Пинг: Mihomo/).waitFor({state:'hidden'});
-  failWrite=true;await choose('Netherlands #2');await page.getByRole('alert').waitFor();assert.equal(await page.locator('[data-selected-flag]').count(),0);assert.equal(await page.getByRole('button',{name:/Germany/}).isDisabled(),true);await shot('06-write-error');failWrite=false;await refresh();await page.getByRole('alert').waitFor({state:'hidden'});
-  empty=true;await refresh();await page.getByText(/Нет доступных серверов\. Проверьте подписки/).waitFor();await shot('07-empty');
-  offline=true;await open();await page.getByRole('alert').waitFor();assert.ok((await page.getByRole('alert').innerText()).includes('Не удалось получить состояние'));await shot('08-cold-error');
-  offline=false;empty=false;missing=false;await refresh();await page.getByRole('alert').waitFor({state:'hidden'});
+  assert.deepEqual(nativeActions,['copyStart','copyStop','openConfig']);assert.equal(commands.length,beforeSettings);await shot('06-settings');
+  await page.keyboard.press('Escape');assert.equal(await button('Настройки').evaluate(el=>el===document.activeElement),true);
+  failWrite=true;await choose('Netherlands #2');await page.getByRole('alert').waitFor();assert.ok(await nodes().first().isDisabled());await shot('07-write-error');
+  failWrite=false;await refresh();await page.getByRole('alert').waitFor({state:'hidden'});await ready();
+  empty=true;await refresh();await page.getByText(/Нет доступных серверов\. Проверьте подписки/).waitFor();await shot('08-empty');
+  offline=true;await open();await page.getByRole('alert').waitFor();assert.ok((await page.getByRole('alert').innerText()).includes('Не удалось получить состояние'));await shot('08b-cold-error');
+  offline=false;empty=false;await refresh();await page.getByRole('alert').waitFor({state:'hidden'});await ready();
   await page.setViewportSize({width:320,height:480});await shot('09-narrow');
-  mode='direct';await refresh();assert.equal(await page.locator('button[data-route]:disabled').count(),2);
-  mode='rule';general=null;await refresh();assert.ok(await button('Обычный VPN: маршрут').isDisabled());
-  await button('Настройки').click();const n=await completed();await button('Обычный VPN: Напрямую').click();await awaitResponse(n);assert.equal(general,'DIRECT');
-  await button('Адреса интерфейса').click();await page.locator('[data-vui-markup-layer]').waitFor({state:'attached'});await button('Адреса интерфейса').click();
-  await button('Назад').click();assert.equal(await button('Обычный VPN: маршрут').getAttribute('aria-pressed'),'false');
-  console.log('AUDIT_RESULT '+JSON.stringify({happy:true,empty:true,recovery:true,writes,commands:commands.length,nativeActions,errors}));
+  await button('Настройки').click();await button('Адреса интерфейса').click();await page.locator('[data-vui-markup-layer]').waitFor({state:'attached'});await button('Адреса интерфейса').click();await button('Назад').click();
+  assert.ok(commands.every(c=>['read','select'].includes(c.op)));
+  assert.ok(writes.every(w=>w.path==='/proxies/PROXY'));
+  console.log('AUDIT_RESULT '+JSON.stringify({happy:true,empty:true,recovery:true,favorites:true,health:true,writes,commands:commands.length,healthCalls:healthCalls.length,nativeActions,errors}));
   assert.deepEqual(errors,[]);
 }finally{
   await browser?.close();server.closeAllConnections();server.close();await rm(home,{recursive:true,force:true});
