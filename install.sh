@@ -18,7 +18,7 @@ fi
 mkdir -p "$BACKUP/modules"
 
 # Explicit public runtime files; keep local overrides outside this list.
-for name in vpn-panel/index.js vpn-panel/settings.js local-backup-report/index.js local-backup-status/index.js screenshots.js desktop-utilities.js desktop-logic.js menu-ui.js ferma-jobs.js backup-job.js job-actions.js varc-publisher.js varc-seeds.generated.js service-sections.js clipboard-history.js pm2-status.js browser-url.js memory-monitor.js approvals.js; do
+for name in vpn-panel/index.js vpn-panel/settings.js vpn-panel/favorites.js vpn-panel/monitor.js vpn-panel/task.js local-backup-report/index.js local-backup-status/index.js screenshots.js desktop-utilities.js desktop-logic.js menu-ui.js ferma-jobs.js backup-job.js job-actions.js varc-publisher.js varc-seeds.generated.js service-sections.js clipboard-history.js pm2-status.js browser-url.js memory-monitor.js approvals.js; do
   test -f "$ROOT/modules/$name"
   mkdir -p "$(dirname "$CONFIG/modules/$name")" "$(dirname "$BACKUP/modules/$name")"
   if [ -f "$CONFIG/modules/$name" ]; then

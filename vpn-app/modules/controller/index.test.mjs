@@ -40,3 +40,10 @@ test("only measurement failure with fresh snapshot is scoped to probe; failed re
   const failed=createCommandHandler({probe:async()=>{throw Object.assign(Error("private fixture"),{code:"offline"});}});
   assert.deepEqual(await failed({op:"probe"},signal),{ok:false,code:"offline"});
 });
+
+test("health is a payload-free read capability delegated to provider",async()=>{
+  const state={mode:"rule"},health={selected:"A",delay:31,node:"ok",direct:"failed"};
+  const execute=createCommandHandler({health:async s=>{assert.equal(s,signal);return {state,health};}});
+  assert.deepEqual(await execute({op:"health"},signal),{ok:true,state,health});
+  assert.equal(parseCommand({op:"health",url:"http://example.test"}),null);
+});

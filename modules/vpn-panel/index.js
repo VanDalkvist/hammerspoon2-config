@@ -1,6 +1,9 @@
 // Native lifecycle and transport only. No credentials or raw controller responses here.
 const {panelFrame}=require("../menu-ui.js");
 const {createSettingsHandler}=require("./settings.js");
+const {createFavoritesHandler}=require("./favorites.js");
+const {createMonitor}=require("./monitor.js");
+const {runHelper}=require("./task.js");
 function start(hs) {
   const dir=hs.fs.homeDirectory()+"/.config/Hammerspoon2/vpn-panel";
   const exists=p=>typeof hs.fs.exists==="function"?hs.fs.exists(p):!!hs.fs.attributes(p);
@@ -13,12 +16,15 @@ function start(hs) {
     return exists(html)&&exists(helper)?{html,helper}:null;
   }
   const settings=createSettingsHandler(hs,exists);
+  const favorites=createFavoritesHandler(hs.userdefaults);
   if(!generation())return false;
   if(typeof hs.ui?.webview!=="function"||typeof hs.ui?.window!=="function")return false;
   const item=hs.menubar.create(false);
-  item.title="VPN";
-  item.setTooltip("Управление Mihomo");
-  let session=null,inflight=null;
+  let session=null,inflight=false;
+  const monitor=createMonitor({hs,item,generation,busy:()=>inflight,publish:receipt=>{
+    const current=session;if(!current)return;
+    try{current.wv.evalJSResult("window.__vpnHealth?.("+JSON.stringify(receipt)+");",()=>{});}catch{}
+  }});
   function close(){
     const prior=session;session=null;
     if(prior)try{prior.window.destroy();}catch{}
@@ -34,29 +40,16 @@ function start(hs) {
     try{envelope=JSON.parse(raw);}catch{return "unavailable";}
     const {id,command}=envelope||{};
     if(!Number.isSafeInteger(id)||id<1||!command||!["read","select","selectAi","power","aiPower","probe"].includes(command.op))return "unavailable";
-    const uncertain=()=>({ok:false,code:["read","probe"].includes(command.op)?"unavailable":"unconfirmed"});
-    let task,timer,output="",overflow=false,finished=false,reported=false;
-    const report=result=>{if(!reported){reported=true;deliver(current,id,result);}};
-    const finish=code=>{
-      if(finished)return;
-      finished=true;try{timer?.stop();}catch{}inflight=null;
-      let result=uncertain();
-      if(code===0&&!overflow)try{const parsed=JSON.parse(output);if(typeof parsed.ok==="boolean")result=parsed;}catch{}
-      report(result);
-    };
-    try{
-      inflight={};
-      const script='export PATH="$HOME/.local/bin:$HOME/.bun/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:$PATH"; exec node "$1" "$2"';
-      task=hs.task.create("/bin/sh",["-c",script,"vpn-panel",current.helper,JSON.stringify(command)],finish,null,(stream,data)=>{
-        if(stream!=="stdout"||finished||overflow)return;
-        if(output.length+data.length>1200000){overflow=true;output="";}else output+=data;
-      });
-      inflight.task=task;
-      timer=hs.timer.doAfter(35,()=>{report(uncertain());try{task.kill9();}catch{}});
-      if(task.start()===false){finish(1);return "accepted";}try{task.closeInput();}catch{}
-      return "accepted";
-    }catch{try{task?.kill9();}catch{}finish(1);return "accepted";}
+    const mutation=!["read","probe"].includes(command.op);
+    inflight=true;
+    if(mutation)monitor.invalidate();
+    runHelper(hs,current.helper,command,{
+      onResult(result){deliver(current,id,result);},
+      onExit(){inflight=false;monitor.refresh();}
+    });
+    return "accepted";
   }
+
   item.setClickCallback(()=>{
     if(session){close();return;}
     let win,wv,attached=false;
@@ -74,6 +67,8 @@ function start(hs) {
       const current={window:win,wv,helper:assets.helper};session=current;
       wv.onMessage("vpnRequest",raw=>request(current,raw));
       wv.onMessage("vpnSettings",raw=>session===current?settings(raw):"unavailable");
+      wv.onMessage("vpnFavorites",raw=>session===current?favorites(raw):JSON.stringify({ok:false}));
+      wv.onMessage("vpnHealth",raw=>session===current?monitor.handle(raw):JSON.stringify(null));
       wv.loadHTML(html);
       win.onHide(()=>{if(session===current)close();}).show();
     }catch{
@@ -83,6 +78,6 @@ function start(hs) {
       console.error("[VPN] Panel unavailable");
     }
   });
-  return {close};
+  return {close,stop(){monitor.stop();close();}};
 }
 module.exports={start};

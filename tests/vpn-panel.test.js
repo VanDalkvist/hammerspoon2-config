@@ -3,13 +3,15 @@ const assert=require("node:assert/strict");
 const {start}=require("../modules/vpn-panel/index.js");
 
 function fixture({installed=true}={}){
-  const views=[],tasks=[],timers=[],clipboard=[],opened=[];
+  const views=[],tasks=[],timers=[],ticks=[],clipboard=[],opened=[];
+  const prefs=new Map();
   let plist={Label:"io.github.metacubex.mihomo",ProgramArguments:["/opt/homebrew/bin/mihomo","-d","/synthetic/Mihomo config"]},copyOK=true,openOK=true,configExists=true;
   const item={setTooltip(){},setClickCallback(fn){this.click=fn;}};
   const hs={
     fs:{homeDirectory:()=>"/synthetic",exists:p=>p.endsWith(".yaml")||p.endsWith(".yml")?configExists:installed,read:p=>p.endsWith("/current")?"gen-demo\n":"<html>fixture</html>"},
     menubar:{create:()=>item},
     plist:{fromFile:p=>{assert.equal(p,"/Library/LaunchDaemons/io.github.metacubex.mihomo.plist");return plist;}},
+    userdefaults:{get:key=>prefs.get(key)??null,set:(key,value)=>prefs.set(key,value)},
     pasteboard:{writeString:s=>{if(copyOK)clipboard.push(s);return copyOK;}},
     urlevent:{openURL:s=>{if(openOK)opened.push(s);return openOK;}},
     mouse:{getCurrentScreen:()=>({frame:{x:0,y:0,w:800,h:800}}),absolutePosition:()=>({x:400,y:0})},
@@ -17,10 +19,10 @@ function fixture({installed=true}={}){
       webview(){const v={results:[],handlers:{},onMessage(name,fn){this.handlers[name]=fn;if(name==="vpnRequest")this.message=fn;},evalJSResult(script){this.results.push(script);},loadHTML(){},destroy(){}};views.push(v);return v;},
       window(){return {titled(){return this;},windowTitle(){return this;},closable(){return this;},miniaturizable(){return this;},allowResize(){return this;},level(){return this;},webview(){},onHide(fn){this.hide=fn;return this;},show(){return this;},destroy(){}};}
     },
-    timer:{doAfter(_,fn){const t={fn,stop(){}};timers.push(t);return t;}},
+    timer:{doAfter(seconds,fn){const t={seconds,fn,stop(){}};timers.push(t);return t;},doEvery(seconds,fn){const t={seconds,fn,stop(){}};ticks.push(t);return t;}},
     task:{create(bin,args,exit,_,stream){const t={bin,args,exit,stream,start(){},closeInput(){},kill9(){this.killed=true;}};tasks.push(t);return t;}}
   };
-  return {hs,item,views,tasks,timers,clipboard,opened,setPlist:p=>{plist=p;},setCopyOK:v=>{copyOK=v;},setOpenOK:v=>{openOK=v;},setConfigExists:v=>{configExists=v;}};
+  return {hs,item,views,tasks,timers,ticks,prefs,clipboard,opened,setPlist:p=>{plist=p;},setCopyOK:v=>{copyOK=v;},setOpenOK:v=>{openOK=v;},setConfigExists:v=>{configExists=v;}};
 }
 const msg=(id,command={op:"read"})=>JSON.stringify({id,command});
 test("no assets means no active menu item",()=>{
@@ -39,16 +41,18 @@ test("fixed task argv, single flight, result only to original window",()=>{
   const next=f.views[1];assert.equal(next.message(msg(1)),"busy");
   f.tasks[0].stream("stdout",'{"ok":true,"state":{"mode":"rule"}}');f.tasks[0].exit(0);
   assert.equal(v.results.length,0);assert.equal(next.results.length,0);
+  assert.equal(JSON.parse(f.tasks[1].args[4]).op,"health");
   assert.equal(next.message(msg(2)),"accepted");
-  f.tasks[1].stream("stdout",'{"ok":true,"state":{"mode":"direct"}}');f.tasks[1].exit(0);
+  f.tasks[2].stream("stdout",'{"ok":true,"state":{"mode":"direct"}}');f.tasks[2].exit(0);
   assert.ok(next.results[0].includes("__vpnDeliver(2,"));
 });
 test("timeout reports uncertainty and retains task ownership until actual exit",()=>{
   const f=fixture();start(f.hs);f.item.click();const v=f.views[0];
   assert.equal(v.message(msg(1,{op:"power",enabled:false})),"accepted");
-  f.timers[0].fn();assert.match(v.results[0],/unconfirmed/);assert.equal(f.tasks[0].killed,true);
+  f.timers.find(t=>t.seconds===35).fn();assert.ok(v.results.some(result=>/unconfirmed/.test(result)));assert.equal(f.tasks[0].killed,true);
   assert.equal(v.message(msg(2)),"busy");
-  f.tasks[0].exit(1);assert.equal(v.results.length,1);
+  const deliveries=v.results.filter(result=>result.includes("__vpnDeliver")).length;
+  f.tasks[0].exit(1);assert.equal(v.results.filter(result=>result.includes("__vpnDeliver")).length,deliveries);
   assert.equal(v.message(msg(3)),"accepted");
 });
 test("unsupported operation never spawns a task",()=>{
@@ -87,4 +91,41 @@ test("settings copies fixed lifecycle commands and opens only the installed conf
   assert.equal(f.tasks.length,0,"settings must never run launchctl or spawn a helper");
   assert.equal(f.opened.length,2);
   f.item.click();f.item.click();assert.equal(act("copyStart"),"unavailable","closed session has no authority");
+});
+
+test("favorites persist across windows, are bounded, and do not spawn helper tasks",()=>{
+  const f=fixture();start(f.hs);f.item.click();
+  const handler=f.views[0].handlers.vpnFavorites;
+  const act=(fn,input)=>JSON.parse(fn(JSON.stringify(input)));
+  assert.deepEqual(act(handler,{op:"read"}),{ok:true,names:[]});
+  assert.deepEqual(act(handler,{op:"toggle",name:"🇫🇮 A"}),{ok:true,names:["🇫🇮 A"]});
+  assert.deepEqual(act(handler,{op:"toggle",name:"B"}),{ok:true,names:["🇫🇮 A","B"]});
+  f.item.click();f.item.click();
+  const next=f.views[1].handlers.vpnFavorites;
+  assert.deepEqual(act(next,{op:"read"}),{ok:true,names:["🇫🇮 A","B"]});
+  assert.deepEqual(act(next,{op:"toggle",name:"🇫🇮 A"}),{ok:true,names:["B"]});
+  assert.deepEqual(act(handler,{op:"toggle",name:"C"}),{ok:false});
+  assert.deepEqual(act(next,{op:"toggle",name:"C",key:"other"}),{ok:false});
+  assert.deepEqual(act(next,{op:"toggle",name:"\n"}),{ok:false});
+  assert.equal(f.tasks.length,0);
+});
+test("native menu samples even with no window, invalidates during selection, and resamples without blocking selection",()=>{
+  const f=fixture();start(f.hs);
+  assert.equal(f.item.title,"—");assert.equal(f.ticks[0].seconds,30);
+  f.timers.find(t=>t.seconds===0.1).fn();
+  assert.deepEqual(JSON.parse(f.tasks[0].args[4]),{op:"health"});
+  const sample=(name,delay)=>({ok:true,state:{mode:"rule",tunEnabled:true,activeProxy:name,providers:[]},health:{selected:name,delay,node:"ok",direct:"ok"}});
+  f.tasks[0].stream("stdout",JSON.stringify(sample("🇫🇮 A",123)));f.tasks[0].exit(0);
+  assert.equal(f.item.title,"🇫🇮 123 ms");
+  f.item.click();const v=f.views[0];
+  const receipt=JSON.parse(v.handlers.vpnHealth(JSON.stringify({op:"read"})));assert.equal(receipt.health.delay,123);
+  f.ticks[0].fn();assert.equal(JSON.parse(f.tasks[1].args[4]).op,"health");
+  assert.equal(v.message(msg(1,{op:"select",name:"🇩🇪 B"})),"accepted");
+  assert.equal(f.item.title,"—");
+  f.tasks[1].stream("stdout",JSON.stringify(sample("🇫🇮 A",111)));f.tasks[1].exit(0);assert.equal(f.item.title,"—");
+  f.tasks[2].stream("stdout",JSON.stringify({ok:true,state:{activeProxy:"🇩🇪 B"}}));f.tasks[2].exit(0);
+  assert.equal(JSON.parse(f.tasks[3].args[4]).op,"health");
+  f.tasks[3].stream("stdout",JSON.stringify(sample("🇩🇪 B",88)));f.tasks[3].exit(0);
+  assert.equal(f.item.title,"🇩🇪 88 ms");
+  assert.ok(v.results.some(s=>s.includes("__vpnHealth")&&s.includes("88")));
 });

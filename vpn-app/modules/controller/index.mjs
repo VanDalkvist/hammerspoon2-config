@@ -2,7 +2,7 @@
 export function parseCommand(value) {
   if(!value||typeof value!=="object"||Array.isArray(value))return null;
   const keys=Object.keys(value);
-  if(["read","probe"].includes(value.op)&&keys.length===1)return {op:value.op};
+  if(["read","probe","health"].includes(value.op)&&keys.length===1)return {op:value.op};
   if(["select","selectAi"].includes(value.op)&&keys.length===2&&typeof value.name==="string"&&value.name.length>0&&value.name.length<=4096&&!/[\u0000-\u001f\u007f]/u.test(value.name))
     return {op:value.op,name:value.name};
   if(["power","aiPower"].includes(value.op)&&keys.length===2&&typeof value.enabled==="boolean")
@@ -19,6 +19,7 @@ export function createCommandHandler(service) {
     if(!command)return {ok:false,code:"invalid"};
     try{
       if(command.op==="read")return {ok:true,state:await service.read(signal)};
+      if(command.op==="health")return {ok:true,...await service.health(signal)};
       if(command.op==="probe"){
         const result=await service.probe(signal);
         if(result.kind==="measurement_failed")return {ok:false,scope:"probe",state:result.state,code:errorCode(result.cause)};
