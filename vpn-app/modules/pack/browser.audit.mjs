@@ -137,7 +137,10 @@ try{
     const colors=await page.evaluate(({selector,token})=>({actual:getComputedStyle(document.querySelector(selector)).color,token:getComputedStyle(document.documentElement).getPropertyValue(token).trim()}),{selector,token});
     assert.match(colors.token,/^#[0-9a-f]{6}$/i,'expected VPN semantic color token');
     const rgb=colors.token.slice(1).match(/.{2}/g).map(part=>parseInt(part,16));
-    assert.equal(colors.actual,'rgb('+rgb.join(', ')+')','rendered status color '+selector);
+    const expected='rgb('+rgb.join(', ')+')';
+    // Shared controls animate color; wait for the real computed color to settle.
+    await page.waitForFunction(({selector,expected})=>getComputedStyle(document.querySelector(selector)).color===expected,{selector,expected},{timeout:3000});
+    assert.equal(await page.locator(selector).evaluate(el=>getComputedStyle(el).color),expected,'rendered status color '+selector);
   };
   const refresh=async()=>{await button('Настройки').click();const n=await completed();await button('Обновить').click();await awaitResponse(n);await button('Назад').click();};
   await open();await page.waitForFunction(()=>document.documentElement.dataset.theme==='light');await ready();
