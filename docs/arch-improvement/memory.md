@@ -57,3 +57,9 @@
 - Separate sampled health lane from mutation lane; invalidate by selection/epoch, bound timeout and expiry, keep DIRECT result separate from node result. A delay sample establishes endpoint reachability only. Keep native persistence and timers host-owned.
 - Test settled computed color on the visible SVG itself; shared ActionButton hover can override button color even with a passing attribute assertion. Browser audit must remain read-only for DS source inventory. Read terminal CI and inspect real captures before handing off.
 - Evidence: [VPN-24 plan](../superpowers/plans/2026-12-11-vpn-favorites-health.md), build d24a4939-734e-45f0-9859-7aed65072a49.
+
+## 2026-12-12 — VPN-25: install handoff and product refresh gap
+- Owner EALLOWGIT reproduced by supplied local log; CI and README explicitly allow Git dependencies while chat omitted that flag. Terminal green build alone cannot certify a different installation command. Keep one canonical project-scoped install/update contract; verify exact flags and restrictive npm policy; never change user's global npm config to solve package-specific install.
+- Copy-mode installer appending changed line-oriented try/catch entrypoint can leave unpaired try. Verify old installed configuration upgrade with syntax/one-registration fixture; linked checkout path remains distinct.
+- For subscription refresh use provider API PUT and per-provider receipt; reads and latency probes do not fetch subscription updates. Preserve independent observation and command outcome, invalidate health across content updates even if name remains the same. 
+- Evidence: VPN-25 review-log, owner installation receipt and VPN-24 exact source. Review-only; fixes not verified.

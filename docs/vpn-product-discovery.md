@@ -33,3 +33,7 @@ No code/config changes. Interface hierarchy and diagnostic mechanism are provisi
 
 ## Approved mock — implementation scope VPN-24
 Owner approved all-provider list with independent subscription filter, header star toggles favorites, per-row star toggles saved membership, active row stays visible in favorites. Implemented scope includes native menu bar and direct/selected-node sampling; profile/rules and exception editor are deferred. See [VPN-24 plan](superpowers/plans/2026-12-11-vpn-favorites-health.md). The earlier candidate VPN-23 gate migration is parked.
+
+## Owner clarification — refresh subscriptions (2026-12-12)
+- Always-visible refresh-subscription icon in the single-line daily header. Need to fetch refreshed subscription server/IP data; list read and latency probe are separate actions.
+- Candidate placement: next to subscription selector/count, before favorites and settings. Explicit selected HTTP subscription refresh, all/favorites refresh all HTTP subscriptions; tooltip states scope. Keep icon in favorites/empty/error modes, show pending and per-scope result, no automatic switching of server or removal of saved favorites. Re-read list after completion/partial failure; refresh selected-node measurement even if node name remains same. No config edits or automatic refresh interval in scope. See VPN-25 review-log. Proposed scope semantics and deadlines are implementation decisions, not device-verified behavior.
