@@ -1,5 +1,5 @@
 import React,{useEffect,useRef,useState} from "react";
-import {useTheme} from "@vanya/ui";
+import {ActionButton,Divider,ScrollRegion,useTheme} from "@vanya/ui";
 import {useMarkup} from "@vanya/ui/markup/react";
 import {defaultProvider,deriveList,deriveRoute} from "./presentation.js";
 
@@ -73,10 +73,10 @@ export function VpnPanel({controller}){
   }
   return <main className="vpn-shell" ref={setRoot} onKeyDown={keyboard}>
     {diagnostics?<><header className="vpn-toolbar" data-tag="Z03">
-      <button ref={backButton} className="vpn-icon" data-tag="E11" aria-label="Назад" title="Назад" onClick={closeDiagnostics}><Icon name="back"/></button>
+      <ActionButton ref={backButton} className="vpn-icon" data-tag="E11" aria-label="Назад" title="Назад" onClick={closeDiagnostics}><Icon name="back"/></ActionButton>
       <h1 className="vpn-title">Диагностика</h1>
-      <button className="vpn-icon" data-tag="E12" aria-label="Обновить" title="Обновить" disabled={busy} aria-busy={pending==="read"} onClick={()=>run({op:"read"},"read")}><Icon name="refresh"/></button>
-    </header><section className="vpn-diagnostics" aria-label="Диагностика маршрутов">
+      <ActionButton className="vpn-icon" data-tag="E12" aria-label="Обновить" title="Обновить" disabled={busy} actionState={pending==="read"?"pending":undefined} onClick={()=>run({op:"read"},"read")}>{pending!=="read"&&<Icon name="refresh"/>}</ActionButton>
+    </header><ScrollRegion className="vpn-diagnostics" label="Диагностика маршрутов" stableGutter={false}>
       {error&&<p role="alert">{state?"Данные устарели. ":"Не удалось получить состояние. "}{error}</p>}
       <dl><div><dt>Контроллер</dt><dd>{stale?"Состояние неизвестно":state?"Доступен":"Подключение"}</dd></div>
         {state&&<><div><dt>Режим</dt><dd>{state.mode} · TUN {state.tunEnabled==null?"—":state.tunEnabled?"вкл.":"выкл."}</dd></div><div><dt>Ручная группа</dt><dd>{state.group}</dd></div></>}
@@ -85,12 +85,12 @@ export function VpnPanel({controller}){
         <h2>{def.label}</h2><p>{observed?.label||"Маршрут"} · {route.selected===null?"Состояние неизвестно":route.selected?"Через VPN":def.kind==="ai"?"Блокировка":"Напрямую"}</p>
         {observed?.reason&&<p>{reasonText[observed.reason]}</p>}
         <p className="vpn-full-name">{(def.kind==="ai"?state?.aiSelection.selected:state?.activeProxy)||"Сервер неизвестен"}</p>
-        <div className="vpn-actions">{[true,false].map(enabled=><button key={String(enabled)} disabled={!(enabled?route.canEnable:route.canDisable)||route.selected===enabled}
-          aria-busy={pending===def.op} aria-label={def.label+": "+(enabled?"Через VPN":def.kind==="ai"?"Блокировка":"Напрямую")} onClick={()=>run({op:def.op,enabled},def.op)}>{pending===def.op?"…":enabled?"Через VPN":def.kind==="ai"?"Блокировка":"Напрямую"}</button>)}</div>
+        <div className="vpn-actions">{[true,false].map(enabled=><ActionButton key={String(enabled)} disabled={!(enabled?route.canEnable:route.canDisable)||route.selected===enabled}
+          actionState={pending===def.op?"pending":undefined} aria-label={def.label+": "+(enabled?"Через VPN":def.kind==="ai"?"Блокировка":"Напрямую")} onClick={()=>run({op:def.op,enabled},def.op)}>{enabled?"Через VPN":def.kind==="ai"?"Блокировка":"Напрямую"}</ActionButton>)}</div>
       </section>)}
       <p>Показаны настройки маршрутов. Фактический сетевой трафик не проверяется.</p>
-      <button className="vpn-detail-action" data-tag="E13" aria-pressed={markup!=="off"} onClick={()=>setMarkup(m=>m==="off"?"addresses":"off")}>Адреса интерфейса</button>
-    </section></>:<>
+      <ActionButton className="vpn-detail-action" data-tag="E13" aria-pressed={markup!=="off"} onClick={()=>setMarkup(m=>m==="off"?"addresses":"off")}>Адреса интерфейса</ActionButton>
+    </ScrollRegion></>:<>
     <header className="vpn-toolbar" data-tag="Z01" aria-label="Управление VPN">
       {status.map(({def,route,observed})=>{
         const chosen=def.kind==="ai"?state?.aiSelection.selected:state?.activeProxy;
@@ -104,7 +104,7 @@ export function VpnPanel({controller}){
             onClick={()=>{if(route.nextAction!==null)void run({op:def.op,enabled:route.nextAction},def.op);}}><span className="vpn-dot"/>{pending===def.op?"…":text}</button>
         </div>;
       })}
-      <span className="vpn-separator" aria-hidden="true"/>
+      <Divider orientation="vertical" className="vpn-separator"/>
       {searchOpen?<div className="vpn-search"><input ref={searchRef} data-tag="E05" type="search" aria-label="Поиск сервера" placeholder={scope==="ai"?"Поиск AI":"Поиск VPN"} value={query} onChange={event=>setQuery(event.currentTarget.value)}/></div>:
         <div className="vpn-provider">
           {scope==="general"?<select data-tag="E06" aria-label={"Подписка"} title={list.provider?.name||"Подписка"} value={providerId} disabled={!list.providers.length}
@@ -113,12 +113,12 @@ export function VpnPanel({controller}){
           </select>:<span className="vpn-name" title="Все AI-серверы">Все AI</span>}
           <span data-provider-count className="vpn-count" aria-label={"Серверов: "+list.count}>{list.count}</span>
         </div>}
-      <button ref={searchButton} className="vpn-icon" data-tag="E07" aria-label="Поиск" title={searchOpen?"Закрыть поиск":"Поиск"} aria-expanded={searchOpen} onClick={toggleSearch}><Icon name={searchOpen?"close":"search"}/></button>
-      {!searchOpen&&<button className="vpn-icon" data-tag="E08" aria-label="Пинг" title={scope==="ai"?"Измерение AI-задержки недоступно":"Измерить задержки"} disabled={pingBlocked} aria-busy={pending==="probe"} onClick={()=>run({op:"probe"},"probe")}><Icon name="ping"/></button>}
-      <button ref={settingsButton} className="vpn-icon" data-tag="E09" data-warning={warning} aria-label="Диагностика" title={warning?"Маршруты или состояние требуют проверки":"Диагностика и обновление"} onClick={openDiagnostics}><Icon name="settings"/></button>
+      <ActionButton ref={searchButton} className="vpn-icon" data-tag="E07" aria-label="Поиск" title={searchOpen?"Закрыть поиск":"Поиск"} aria-expanded={searchOpen} onClick={toggleSearch}><Icon name={searchOpen?"close":"search"}/></ActionButton>
+      {!searchOpen&&<ActionButton className="vpn-icon" data-tag="E08" aria-label="Пинг" title={scope==="ai"?"Измерение AI-задержки недоступно":"Измерить задержки"} disabled={pingBlocked} actionState={pending==="probe"?"pending":undefined} onClick={()=>run({op:"probe"},"probe")}>{pending!=="probe"&&<Icon name="ping"/>}</ActionButton>}
+      <ActionButton ref={settingsButton} className="vpn-icon" data-tag="E09" data-warning={warning} aria-label="Диагностика" title={warning?"Маршруты или состояние требуют проверки":"Диагностика и обновление"} onClick={openDiagnostics}><Icon name="settings"/></ActionButton>
     </header>
-    <section className="vpn-list" data-tag="Z02" aria-label={scope==="ai"?"AI-серверы":"Обычные серверы"}>
-      {error&&<div className="vpn-notice" role="alert"><strong>{state?"Данные устарели":"Не удалось получить состояние"}</strong><p>{error}</p><button className="vpn-detail-action" data-tag="E10" disabled={busy} onClick={()=>run({op:"read"},"read")}>Обновить</button></div>}
+    <ScrollRegion className="vpn-list" data-tag="Z02" label={scope==="ai"?"AI-серверы":"Обычные серверы"} stableGutter={false}>
+      {error&&<div className="vpn-notice" role="alert"><strong>{state?"Данные устарели":"Не удалось получить состояние"}</strong><p>{error}</p><ActionButton variant="accent" className="vpn-detail-action" data-tag="E10" disabled={busy} actionState={pending==="read"?"pending":undefined} onClick={()=>run({op:"read"},"read")}>Обновить</ActionButton></div>}
       {!error&&probeError&&scope==="general"&&<p role="status" className="vpn-notice">Пинг: {probeError} Повторите измерение.</p>}
       {!state&&!error&&<p className="vpn-empty" role="status">Подключение к Mihomo…</p>}
       {state&&<><ul aria-label="Список серверов">
@@ -130,6 +130,6 @@ export function VpnPanel({controller}){
           </button></li>;
         })}
       </ul>{!list.rows.length&&<p role="status" className="vpn-empty">{query.trim()?"Нет совпадений. Измените запрос.":scope==="ai"?"Нет доступных AI-серверов. Проверьте диагностику.":"Нет доступных серверов. Проверьте подписки и ручную группу в диагностике."}</p>}</>}
-    </section></>}
+    </ScrollRegion></>}
   </main>;
 }
