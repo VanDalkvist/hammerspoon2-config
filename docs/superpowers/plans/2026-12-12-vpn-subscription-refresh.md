@@ -8,11 +8,11 @@ Owner authorized fixing VPN-25 findings. Hammerspoon baseline 55833eeb2e99df0913
 - Version minor provider and app, patch host as appropriate. Exact Git pin if tag unsupported. Update README and existing ledger/memory.
 Scope READY, approval in current conversation. Independent S9 dispatch/device not available; report exact evidence.
 ## S6–S7 plan (reviewed)
-- [ ] Red regressions: delivery owner receipt and executable model/provider test; copy mode fixture.
-- [ ] Implement provider refresh and tests; no duplicated REST in consumer.
-- [ ] Implement unified installation and copy-init merge, model outcome and compact refresh button, native allowlist.
-- [ ] Update packed and browser tests; run exact Cloudflare build, check restrictive dependency setup, geometry, screenshots and negative cases; verify actual source diff.
-- [ ] Save terminal evidence, residual risk and learning.
+- [x] Red regressions: delivery owner receipt and executable model/provider test; copy mode fixture.
+- [x] Implement provider refresh and tests; no duplicated REST in consumer.
+- [x] Implement unified installation and copy-init merge, model outcome and compact refresh button, native allowlist.
+- [x] Update packed and browser tests; run exact Cloudflare build, check restrictive dependency setup, geometry, screenshots and negative cases; verify actual source diff.
+- [x] Save terminal evidence, residual risk and learning.
 Review: one semantic update operation with bounded per-provider attempts; user selects scope from current view, host validates, existing client and service own IO. No generic job framework, no direct WebView network. Copy mode upgrade is specifically necessary to deliver matching native handler and bundle. Preserve other modules and avoid automatic reload.
 
 ## Scope refresh (owner interruption)
@@ -24,3 +24,6 @@ Owner follow-up: row star only on hover/focus (keep click area and keyboard acce
 
 ## Supersession / continuity
 All outstanding acceptance criteria and later owner requests are consolidated in [VPN-27](2026-12-12-vpn-header-list-acceptance.md). VPN-26 remains implementation history; VPN-27 owns the combined delivery gate. No item is closed until verified.
+
+## Completion evidence
+Combined automated acceptance passed under VPN-27; see [terminal receipt and limits](2026-12-12-vpn-header-list-acceptance.md). Independent S9 and device smoke remain open. Provider final pin 21131fcf5747f8008284d216ab8095e47d72004a.
