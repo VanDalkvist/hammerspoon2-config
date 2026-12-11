@@ -86,3 +86,8 @@ When owner adds requirements while implementation is in progress, persist each i
 - Native URLTest records timestamped history. Manual delay overrides must expire when authoritative history/provider membership changes; keep last-known data separate from live health.
 - Native host and assets require exact protocol epoch and lifetime generation pin. New host refuses incompatible generation; old running host must reload. Validate copy->linked transition against real historical owned entrypoints and full installer publication/rollback with temp files. Shared host files stay owned by broader installer.
 - Evidence: [VPN-29](../superpowers/plans/2026-12-12-vpn29-contract-delivery.md), CI 5947ce83-dfa5-4018-a225-e514a562d234, 72/72, 8/8, zero browser errors. Native/independent verification incomplete.
+
+## VPN-30 learning
+- Persist view preferences in native fixed-key storage; WebView destruction resets React state. Retain requested subscription id through absent inventory and confirm writes.
+- Operation receipts belong in an overlay with explicit expiry/dismissal; compare actual row and viewport geometry before/after receipt. Persisted favorite stars remain visible independently of pointer focus.
+- Packed tests must wait for actual DOM readiness; optional guards avoid premature null dereference while preserving behavioral assertions. DS tokens apply to new notices. Evidence: VPN-30 plan and terminal CI 8d4718d3-f451-4990-8709-5026f9a37269.
