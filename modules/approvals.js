@@ -1,5 +1,5 @@
 // Native host composition. Only the installed, selected Approvals brick is trusted.
-const source='VanDalkvist/vanya-os';
+const source='VanDalkvist/varc-meat',suffix='/source/modules/approvals';
 function installedRoot(rows,home){
  if(!Array.isArray(rows))throw Error('approval_inventory_invalid');
  const matches=rows.filter(r=>r?.name==='approvals');
@@ -25,10 +25,11 @@ function start(hs,{run,load=path=>require(path),report=code=>console.log('[Appro
  const diagnostic=code=>{try{report(code)}catch{}};
  const ready=(async()=>{
   try{
-   const rows=JSON.parse(await invoke(home+'/Projects/varc-self-zero/bin/varc',['bricks','list']));
+   const rows=JSON.parse(await invoke('/usr/bin/env',['varc','bricks','list']));
    const root=installedRoot(rows,home);if(closed)return 'closed';if(!root)return 'not_selected';
-   const node=JSON.parse(await invoke('/usr/bin/env',['node','-e',"const r=require('node:module').createRequire(process.argv[1]+'/package.json');console.log(JSON.stringify({path:process.execPath,major:Number(process.versions.node.split('.')[0]),adapter:r.resolve('@vanya/approvals/hammerspoon'),bridge:r.resolve('@vanya/approvals/bridge')}))",root]));
-   if(typeof node?.path!=='string'||!node.path.startsWith('/')||!Number.isSafeInteger(node.major)||node.major<24||typeof node.adapter!=='string'||!node.adapter.startsWith(root+'/')||typeof node.bridge!=='string'||!node.bridge.startsWith(root+'/'))throw Error('approval_node_unavailable');
+   const node=JSON.parse(await invoke('/usr/bin/env',['node','-e',"const r=require('node:module').createRequire(process.argv[1]+'/package.json');console.log(JSON.stringify({path:process.execPath,major:Number(process.versions.node.split('.')[0]),adapter:r.resolve('vanya-os/approvals/hammerspoon'),bridge:r.resolve('vanya-os/approvals/bridge')}))",root]));
+   const nativeRoot=root.slice(0,-suffix.length)+'/node_modules/vanya-os/modules/approvals';
+   if(typeof node?.path!=='string'||!node.path.startsWith('/')||!Number.isSafeInteger(node.major)||node.major<24||node.adapter!==nativeRoot+'/hammerspoon.cjs'||node.bridge!==nativeRoot+'/bridge.mjs')throw Error('approval_node_unavailable');
    if(closed)return 'closed';
    const {createTaskBridge,createNotifications}=load(node.adapter);
    const granted=await hs.permissions.requestNotifications();if(closed)return 'closed';
