@@ -14,3 +14,7 @@ Status: discovery, no implementation or migration approval. Related: VPN-23 inci
 - Questions for discovery: when the failure happens, does the owner want the likely cause on opening, a single diagnostic action, or immediate guided recovery? What should the usual VPN on/off behavior mean for direct and AI traffic?
 
 No code/config changes. Interface hierarchy and diagnostic mechanism are provisional, pending owner feedback.
+
+## Owner clarification — header and connectivity
+- Owner prefers a simple Internet-health icon in the header; the header must remain minimal and single-line.
+- Candidate: reuse existing activity/ping slot as a connectivity indicator (healthy, impaired, unknown/stale), with detailed checks accessible on interaction. No extra permanent row or diagnostic dashboard. Favorites remain one-click within the dropdown, with selected node visible. AI-specific control remains undecided. Exact probe targets, cadence and meaning of green are design hypotheses requiring verified route semantics; no implementation or migration in this discovery step.
