@@ -71,7 +71,7 @@ body {background:var(--vpn-bg);color:var(--vpn-ink);font-family:var(--font-sans)
 .vpn-shell .vpn-star[aria-pressed=true] {color:var(--vpn-warn);}
 .vpn-shell .vpn-star[aria-pressed=true] svg {fill:currentColor;color:var(--vpn-warn);}
 .vpn-shell .vpn-row-star {width:24px;height:28px;opacity:0;}
-.vpn-row:hover .vpn-row-star,.vpn-row:focus-within .vpn-row-star {opacity:1;}
+.vpn-row:hover .vpn-row-star,.vpn-row:has(:focus-visible) .vpn-row-star {opacity:1;}
 .vpn-row-star svg {width:14px;height:14px;}
 .vpn-list-mode {font-size:var(--vpn-small);color:var(--vpn-muted);}
 .vpn-ms[data-latency-source=lastKnown] {text-decoration:underline dotted;text-underline-offset:2px;}
