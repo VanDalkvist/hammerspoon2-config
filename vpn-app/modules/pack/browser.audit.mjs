@@ -44,10 +44,15 @@ const server=createServer(async(req,res)=>{
     res.writeHead(204).end();return;
   }
   if(path.startsWith('/proxies/')&&path.endsWith('/delay')){
-    const name=path.slice('/proxies/'.length,-'/delay'.length);
-    if(name==='DIRECT'?failDirect:failNode){res.writeHead(503).end();return;}
-    if(name!=='DIRECT'&&name!==selected){res.writeHead(404).end();return;}
-    res.setHeader('content-type','application/json');res.end(JSON.stringify({delay:name==='DIRECT'?20:125}));return;
+    if(path!=='/proxies/DIRECT/delay'){res.writeHead(404).end();return;}
+    if(failDirect){res.writeHead(503).end();return;}
+    res.setHeader('content-type','application/json');res.end(JSON.stringify({delay:20}));return;
+  }
+  if(path.startsWith('/providers/proxies/')&&path.endsWith('/healthcheck')){
+    const expected='/providers/proxies/'+(other.includes(selected)?'other':'demo')+'/'+selected+'/healthcheck';
+    if(path!==expected){res.writeHead(404).end();return;}
+    if(failNode){res.writeHead(503).end();return;}
+    res.setHeader('content-type','application/json');res.end(JSON.stringify({delay:125}));return;
   }
   if(path==='/group/PROXY/delay'){groupProbes.push(path);if(failProbe){res.writeHead(503).end();return}}
   const all=empty?[]:[...names,...extra,...other];

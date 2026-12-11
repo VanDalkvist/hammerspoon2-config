@@ -33,9 +33,12 @@ test('Built CLI artifact composes public provider, loads private local config an
       res.writeHead(204).end();return;
     }
     if(path.startsWith('/proxies/')&&path.includes('/delay?')){
-      const name=decodeURIComponent(path.split('/')[2]);
-      if(name!=='DIRECT'&&name!==selected){res.writeHead(404).end();return;}
-      res.setHeader('content-type','application/json');res.end(JSON.stringify({delay:name==='DIRECT'?20:125}));return;
+      if(!path.startsWith('/proxies/DIRECT/delay?')){res.writeHead(404).end();return;}
+      res.setHeader('content-type','application/json');res.end(JSON.stringify({delay:20}));return;
+    }
+    if(path.startsWith('/providers/proxies/demo/')&&path.includes('/healthcheck?')){
+      if(decodeURIComponent(path.split('/')[4])!==selected){res.writeHead(404).end();return;}
+      res.setHeader('content-type','application/json');res.end(JSON.stringify({delay:125}));return;
     }
     const values={
       '/version':{version:'fixture'},'/configs':{mode,tun:{enable:true},secret},
@@ -63,14 +66,8 @@ test('Built CLI artifact composes public provider, loads private local config an
   assert.equal(ai,a);assert.equal(general,'DIRECT');assert.equal(after.state.mode,'rule');
   const writes=()=>calls.filter(c=>c.method!=='GET').map(c=>c.path);
   calls.length=0;
-  assert.equal((await run({op:'selectAi',name:b})).state.aiSelection.selected,b);
-  assert.equal((await run({op:'aiPower',enabled:true})).state.controls.ai.selected,true);
-  assert.equal((await run({op:'power',enabled:true})).state.controls.general.selected,true);
-  assert.deepEqual(writes(),['/proxies/AI-NODES','/proxies/AI-GATE','/proxies/GENERAL-GATE']);
-  mode='direct';calls.length=0;
-  assert.equal((await run({op:'power',enabled:false})).ok,false);
-  assert.equal((await run({op:'aiPower',enabled:false})).ok,false);
-  assert.deepEqual(writes(),[]);
+  for(const command of [{op:'selectAi',name:b},{op:'power',enabled:false},{op:'aiPower',enabled:true}])assert.deepEqual(await run(command),{ok:false,code:'invalid'});
+  assert.deepEqual(calls,[]);
   mode='rule';missing=true;calls.length=0;
   const partial=await run({op:'select',name:a});
   assert.equal(partial.ok,true,"valid manual selector works without routing gates");
@@ -81,18 +78,12 @@ test('Built CLI artifact composes public provider, loads private local config an
   assert.equal(partial.state.controls.general.canEnable,false);
   assert.equal(partial.state.controls.ai.canDisable,false);
   missing=false;missingManual=true;calls.length=0;
-  const independent=await run({op:'aiPower',enabled:false});
-  assert.equal(independent.ok,true,'valid AI disable must survive missing ordinary selector');
-  assert.equal(independent.state.controls.select,false);
-  assert.deepEqual(writes(),['/proxies/AI-GATE']);
-  missingManual=false;disjoint=true;calls.length=0;
-  const separate=await run({op:'selectAi',name:b});
-  assert.equal(separate.ok,true,'AI candidates must not depend on ordinary membership');
-  assert.equal(separate.state.aiSelection.selected,b);
-  assert.ok(separate.state.aiSelection.candidates.includes(b));
+  assert.equal((await run({op:'probe'})).ok,false);
+  assert.ok(calls.every(c=>!c.path.startsWith('/group/')));
+  missingManual=false;
   disjoint=false;calls.length=0;
   const health=await run({op:'health'});assert.equal(health.ok,true);assert.equal(health.health.node,'ok');assert.equal(health.health.direct,'ok');assert.equal(health.health.delay,125);
-  assert.equal(calls.filter(c=>c.path.includes('/delay?')).length,2);assert.deepEqual(writes(),[]);
+  assert.equal(calls.filter(c=>c.path.includes('/delay?')||c.path.includes('/healthcheck?')).length,2);assert.deepEqual(writes(),[]);
   calls.length=0;const refreshed=await run({op:'refreshSubscriptions',id:'demo'});assert.equal(refreshed.ok,true);assert.deepEqual(refreshed.outcomes,[{id:'demo',status:'updated'}]);assert.equal(refreshed.state.activeProxy,a);assert.deepEqual(writes(),['/providers/proxies/demo']);
   const count=calls.length;assert.equal((await run({op:'arbitrary'})).ok,false);assert.equal(calls.length,count);
 });
