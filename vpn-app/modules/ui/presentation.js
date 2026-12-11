@@ -17,8 +17,15 @@ export function deriveHealth(state,receipt,stale,pending,now=Date.now()){
   const name=!stale&&state?.providers.some(p=>p.nodes.some(n=>n.name===state.activeProxy))?state.activeProxy:null;
   const fresh=!stale&&receipt?.at>0&&now>=receipt.at&&now-receipt.at<=75000;
   const sample=fresh?receipt.health:null;
-  const same=Boolean(name&&sample?.selected===name&&pending?.op!=="select");
+  const same=Boolean(name&&sample?.selected===name&&!["select","refreshSubscriptions"].includes(pending?.op));
   const node=same?sample.node:"unknown";
   const delay=node==="ok"&&positive(sample.delay)&&state.mode==="rule"&&state.tunEnabled===true?sample.delay:null;
   return {name,flag:flag(name),direct:sample?.direct||"unknown",node,delay};
+}
+
+export function subscriptionLabel(name,count){return name+" ("+count+")";}
+export function refreshScope(state,providerId,favoritesOnly,stale){
+  const id=favoritesOnly||!providerId?null:providerId;
+  const available=!state||stale||state.providers.some(p=>p.refreshable===true&&(id===null||p.id===id));
+  return {id,available};
 }

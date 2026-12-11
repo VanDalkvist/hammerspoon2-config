@@ -16,5 +16,5 @@ export function useVpnModel(controller){
       dispatch({type:"settled",command,result:{ok:false,code:"unavailable"}});
     }finally{locked.current=false;}
   }
-  return {...model,providerId:selectedProvider(model),chooseProvider:id=>dispatch({type:"provider",id}),run};
+  return {...model,providerId:selectedProvider(model),chooseProvider:id=>dispatch({type:"provider",id}),dismiss:op=>dispatch({type:"dismiss",op}),run};
 }

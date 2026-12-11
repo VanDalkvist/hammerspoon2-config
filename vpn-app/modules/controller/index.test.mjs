@@ -47,3 +47,11 @@ test("health is a payload-free read capability delegated to provider",async()=>{
   assert.deepEqual(await execute({op:"health"},signal),{ok:true,state,health});
   assert.equal(parseCommand({op:"health",url:"http://example.test"}),null);
 });
+
+test("subscription refresh is scoped, validates the id and returns partial readback",async()=>{
+  const state={mode:"rule"},outcomes=[{id:"one",status:"updated"},{id:"two",status:"unconfirmed"}];
+  const execute=createCommandHandler({refreshSubscriptions:async(id,s)=>{assert.equal(id,null);assert.equal(s,signal);return {state,outcomes};}});
+  assert.deepEqual(await execute({op:"refreshSubscriptions",id:null},signal),{ok:false,scope:"refreshSubscriptions",state,outcomes,code:"unconfirmed"});
+  assert.equal(parseCommand({op:"refreshSubscriptions",id:"a",url:"https://example.test"}),null);
+  assert.equal(parseCommand({op:"refreshSubscriptions",id:"\n"}),null);
+});

@@ -28,3 +28,18 @@ test("health observations cannot replace pending mutation or newer receipt; fail
   m=health(m,{seq:2,state:null,error:"offline"});assert.equal(m.error,"offline");
   m=health(m,{seq:3,state:snapshot,error:null});assert.equal(m.error,null);assert.equal(m.snapshot.activeProxy,"A");
 });
+
+test("background read restores observation without erasing selection or partial refresh outcome; manual probe survives polling",()=>{
+  const pick={op:"select",name:"B"},probe={op:"probe"},refresh={op:"refreshSubscriptions",id:null};
+  let m=settle(start(initialModel,pick),pick,{ok:false,code:"unconfirmed"});
+  m=health(m,{seq:1,state:snapshot});
+  assert.equal(m.error,null);assert.equal(m.outcomes.select.code,"unconfirmed");
+  m=settle(start(m,probe),probe,{ok:true,state:snapshot,delays:{A:42}});
+  m=health(m,{seq:2,state:snapshot});assert.equal(m.delays.A,42);
+  m=start(m,refresh);assert.equal(m.delays,null);
+  m=settle(m,refresh,{ok:false,scope:"refreshSubscriptions",state:snapshot,outcomes:[{id:"one",status:"updated"},{id:"two",status:"unconfirmed"}],code:"unconfirmed"});
+  assert.equal(m.error,null);m=health(m,{seq:3,state:snapshot});
+  assert.equal(m.outcomes.refreshSubscriptions.items.length,2);
+  assert.equal(m.outcomes.select.code,"unconfirmed");
+  m=transition(m,{type:"dismiss",op:"select"});assert.equal(m.outcomes.select,undefined);
+});

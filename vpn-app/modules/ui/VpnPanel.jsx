@@ -1,7 +1,7 @@
 import React,{useEffect,useRef,useState} from "react";
 import {ActionButton,Divider,ScrollRegion} from "@vanya/ui";
 import {useMarkup} from "@vanya/ui/markup/react";
-import {deriveDailyList,deriveHealth} from "./presentation.js";
+import {deriveDailyList,deriveHealth,subscriptionLabel,refreshScope} from "./presentation.js";
 import {commandKey} from "./model.js";
 import {useVpnModel} from "./useVpnModel.js";
 import {useFavorites} from "./useFavorites.js";
@@ -20,14 +20,14 @@ const messages={
 const statusText={ok:"Доступен",failed:"Сбой теста",unknown:"Неизвестно"};
 function Icon({name}){
   return <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-    {name==="globe"?<><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></>:name==="star"?<path d="m12 3 2.8 5.8 6.4.9-4.6 4.5 1.1 6.3-5.7-3-5.7 3 1.1-6.3-4.6-4.5 6.4-.9L12 3z"/>:name==="settings"?<><path d="M10 2h4l.6 3.1 1.6.9 3-1 2 3.5-2.4 2.1v1.8l2.4 2.1-2 3.5-3-1-1.6.9L14 22h-4l-.6-3.1-1.6-.9-3 1-2-3.5 2.4-2.1v-1.8L2.8 9.5l2-3.5 3 1 1.6-.9L10 2z"/><circle cx="12" cy="12" r="3"/></>:name==="back"?<path d="m15 5-7 7 7 7"/>:<><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></>}
+    {name==="globe"?<><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></>:name==="ping"?<path d="M2 12h5l3-7 4 14 3-7h5"/>:name==="star"?<path d="m12 3 2.8 5.8 6.4.9-4.6 4.5 1.1 6.3-5.7-3-5.7 3 1.1-6.3-4.6-4.5 6.4-.9L12 3z"/>:name==="settings"?<><path d="M10 2h4l.6 3.1 1.6.9 3-1 2 3.5-2.4 2.1v1.8l2.4 2.1-2 3.5-3-1-1.6.9L14 22h-4l-.6-3.1-1.6-.9-3 1-2-3.5 2.4-2.1v-1.8L2.8 9.5l2-3.5 3 1 1.6-.9L10 2z"/><circle cx="12" cy="12" r="3"/></>:name==="back"?<path d="m15 5-7 7 7 7"/>:<><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></>}
   </svg>;
 }
 function latency(value){return typeof value==="number"&&value>0?Math.round(value)+" ms":"—";}
 export function VpnPanel({controller}){
   const [root,setRoot]=useState(null),[markup,setMarkup]=useState("off");
   useMarkup({root,scope:"vpn",mode:markup});
-  const {snapshot:state,pending:command,error:errorCode,receipt,providerId,chooseProvider,run}=useVpnModel(controller);
+  const {snapshot:state,pending:command,error:errorCode,receipt,providerId,chooseProvider,run,delays,outcomes,dismiss}=useVpnModel(controller);
   const favorites=useFavorites(controller);
   const [favoritesOnly,setFavoritesOnly]=useState(false),[diagnostics,setDiagnostics]=useState(false);
   const settingsButton=useRef(null),backButton=useRef(null),focusTarget=useRef("");
@@ -36,6 +36,7 @@ export function VpnPanel({controller}){
   const stale=Boolean(error),busy=Boolean(pending);
   const list=deriveDailyList(state,providerId,favoritesOnly,favorites.names);
   const health=deriveHealth(state,receipt,stale,command);
+  const refresh=refreshScope(state,providerId,favoritesOnly,stale);
   const selectedText=health.name||"Сервер неизвестен";
   useEffect(()=>{void run({op:"read"});},[]);
   useEffect(()=>{
@@ -70,23 +71,30 @@ export function VpnPanel({controller}){
       </div>
       <Divider orientation="vertical" className="vpn-separator"/>
       <div className="vpn-provider">
-        {favoritesOnly?<span className="vpn-name vpn-list-mode">Избранное</span>:<select data-tag="E06" aria-label="Подписка" title={list.provider?.name||"Все подписки"} value={providerId} disabled={!list.providers.length} onChange={event=>chooseProvider(event.currentTarget.value)}>
-          <option value="">Все подписки</option>{list.providers.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}
+        {favoritesOnly?<span className="vpn-name vpn-list-mode" data-provider-count>{subscriptionLabel("Избранное",list.count)}</span>:<select data-tag="E06" data-provider-count aria-label="Подписка" title={list.provider?.name||"Все подписки"} value={providerId} disabled={!list.providers.length} onChange={event=>chooseProvider(event.currentTarget.value)}>
+          <option value="">{subscriptionLabel("Все подписки",deriveDailyList(state,"",false,[]).count)}</option>{list.providers.map(p=><option key={p.id} value={p.id}>{subscriptionLabel(p.name,p.nodes.length)}</option>)}
         </select>}
-        <span className="vpn-count" data-provider-count aria-label={"Серверов: "+list.count}>{list.count}</span>
+
       </div>
+      <ActionButton className="vpn-icon" data-tag="E14" aria-label="Обновить подписки" title={refresh.available?(refresh.id?"Обновить выбранную подписку":"Обновить все HTTP-подписки"):"Нет доступных HTTP-подписок"} disabled={!refresh.available||busy&&pending!=="refreshSubscriptions"} actionState={pending==="refreshSubscriptions"?"pending":undefined} onClick={()=>run({op:"refreshSubscriptions",id:refresh.id})}>{pending!=="refreshSubscriptions"&&<Icon name="refresh"/>}</ActionButton>
+      <ActionButton className="vpn-icon" data-tag="E15" aria-label="Пинг серверов" title="Измерить задержки всех серверов ручной группы" disabled={!state?.controls.select||stale||busy&&pending!=="probe"} actionState={pending==="probe"?"pending":undefined} onClick={()=>run({op:"probe"})}>{pending!=="probe"&&<Icon name="ping"/>}</ActionButton>
       <ActionButton className="vpn-icon vpn-star" data-tag="E07" aria-label="Избранное" title={favoritesOnly?"Все серверы":"Только избранные"} aria-pressed={favoritesOnly} onClick={()=>setFavoritesOnly(v=>!v)}><Icon name="star"/></ActionButton>
       <ActionButton ref={settingsButton} className="vpn-icon" data-tag="E09" data-warning={stale} aria-label="Настройки" title="Настройки" onClick={openDiagnostics}><Icon name="settings"/></ActionButton>
     </header>
     <ScrollRegion className="vpn-list" data-tag="Z02" label="Серверы" stableGutter={false}>
       {error&&<div className="vpn-notice" role="alert"><strong>{state?"Данные устарели":"Не удалось получить состояние"}</strong><p>{error}</p><ActionButton variant="accent" className="vpn-detail-action" data-tag="E10" disabled={busy&&pending!=="read"} actionState={pending==="read"?"pending":undefined} onClick={()=>run({op:"read"})}>Обновить</ActionButton></div>}
+      {Object.entries(outcomes).map(([op,result])=><div key={op} className="vpn-notice" role="status" data-operation={op}>
+        <strong>{op==="refreshSubscriptions"?"Подписки: "+result.items.filter(x=>x.status==="updated").length+" из "+result.items.length+" обновлено":op==="probe"?"Пинг серверов не завершён":"Переключение не подтверждено"}</strong>
+        {(!result.ok||!result.readback)&&<p>{op==="refreshSubscriptions"?(result.items.length?result.items.filter(x=>x.status!=="updated").map(x=>list.providers.find(p=>p.id===x.id)?.name||x.id).join(", ")+" · обновление не подтверждено.":"Обновление подписок не подтверждено."):(messages[result.code]||messages.unavailable)}{!result.readback?" Состояние требует проверки.":""}</p>}
+        <ActionButton variant="accent" onClick={()=>dismiss(op)}>Закрыть</ActionButton>
+      </div>)}
       {favorites.error&&<div className="vpn-notice" role="status">Избранное недоступно. <ActionButton variant="accent" disabled={favorites.pending} onClick={favorites.reload}>Повторить</ActionButton></div>}
       {!state&&!error&&<p className="vpn-empty" role="status">Подключение к Mihomo…</p>}
       {state&&<><ul aria-label="Список серверов">
         {list.rows.map(row=>{
           const key="select:"+row.name;
           const current=row.selected&&!stale;
-          const value=current&&health.node!=="unknown"?health.delay:row.delay;
+          const value=current&&health.node!=="unknown"?health.delay:delays&&Object.hasOwn(delays,row.name)?delays[row.name]:row.delay;
           return <li key={row.name} className="vpn-row" data-current={current}>
             <button className="vpn-node" title={row.name} aria-pressed={current} aria-disabled={!row.eligible||stale||busy} aria-busy={pending===key} onClick={()=>selectNode(row)}>
               <span className="vpn-name">{row.name}</span><span className="vpn-ms" title={current&&health.node!=="unknown"?"Текущий тест":"Последнее измерение провайдера"}>{pending===key?"…":latency(value)}</span><span className="vpn-mark" aria-hidden="true">{current?"✓":""}</span>
