@@ -28,8 +28,9 @@ function start(hs,{run,load=path=>require(path),report=code=>console.log('[Appro
    const rows=JSON.parse(await invoke('/usr/bin/env',['varc','bricks','list']));
    const root=installedRoot(rows,home);if(closed)return 'closed';if(!root)return 'not_selected';
    const node=JSON.parse(await invoke('/usr/bin/env',['node','-e',"const r=require('node:module').createRequire(process.argv[1]+'/package.json');console.log(JSON.stringify({path:process.execPath,major:Number(process.versions.node.split('.')[0]),adapter:r.resolve('vanya-os/approvals/hammerspoon'),bridge:r.resolve('vanya-os/approvals/bridge')}))",root]));
-   const nativeRoot=root.slice(0,-suffix.length)+'/node_modules/vanya-os/modules/approvals';
-   if(typeof node?.path!=='string'||!node.path.startsWith('/')||!Number.isSafeInteger(node.major)||node.major<24||node.adapter!==nativeRoot+'/hammerspoon.cjs'||node.bridge!==nativeRoot+'/bridge.mjs')throw Error('approval_node_unavailable');
+   const nativeRoot=root.slice(0,-suffix.length)+'/node_modules/vanya-os/';
+   const withinNative=p=>typeof p==='string'&&p.startsWith(nativeRoot)&&p.slice(nativeRoot.length).split('/').every(x=>x&&x!=='.'&&x!=='..');
+   if(typeof node?.path!=='string'||!node.path.startsWith('/')||!Number.isSafeInteger(node.major)||node.major<24||!withinNative(node.adapter)||!withinNative(node.bridge)||node.adapter===node.bridge)throw Error('approval_node_unavailable');
    if(closed)return 'closed';
    const {createTaskBridge,createNotifications}=load(node.adapter);
    const granted=await hs.permissions.requestNotifications();if(closed)return 'closed';
