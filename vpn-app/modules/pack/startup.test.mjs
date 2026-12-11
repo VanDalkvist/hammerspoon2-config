@@ -4,7 +4,7 @@ import {readFile} from "node:fs/promises";
 import {setTimeout as delay} from "node:timers/promises";
 import {JSDOM,VirtualConsole} from "jsdom";
 
-async function fixture(t,{offline=false}={}){
+async function fixture(t,{offline=false,preferences={id:""}}={}){
   const html=await readFile(new URL("../../dist/panel.html",import.meta.url),"utf8");
   const errors=[],calls=[],nativeActions=[],favoriteCalls=[];
   let names=[],fails=false,seq=0,probeFails=false,partial=false;
@@ -35,6 +35,7 @@ async function fixture(t,{offline=false}={}){
         return Promise.resolve("accepted");
       }},
       vpnFavorites:{postMessage(raw){const {op,name}=JSON.parse(raw);favoriteCalls.push({op,name});if(op==="toggle")names=names.includes(name)?names.filter(n=>n!==name):[...names,name];return Promise.resolve(JSON.stringify({ok:true,names}));}},
+      vpnProviderChoice:{postMessage(raw){const body=JSON.parse(raw);if(body.op==="set"){if(preferences.fail)return Promise.resolve(JSON.stringify({ok:false}));preferences.id=body.id;}return Promise.resolve(JSON.stringify({ok:true,id:preferences.id}));}},
       vpnHealth:{postMessage(){return Promise.resolve(JSON.stringify(offline?null:receipt()));}},
       vpnSettings:{postMessage(raw){const {op}=JSON.parse(raw);nativeActions.push(op);return Promise.resolve(op==="openConfig"?"opened":"copied");}}
     }};
@@ -48,7 +49,7 @@ async function fixture(t,{offline=false}={}){
   const button=label=>Array.from(doc.querySelectorAll("button")).find(b=>b.getAttribute("aria-label")===label||b.textContent.trim()===label);
   const nodes=()=>Array.from(doc.querySelectorAll(".vpn-node"));
   const namesOfRows=()=>nodes().map(b=>b.title);
-  const chooseProvider=value=>{const select=doc.querySelector('select[aria-label="Подписка"]');select.value=value;select.dispatchEvent(new dom.window.Event("change",{bubbles:true}));};
+  const chooseProvider=async value=>{const select=doc.querySelector('select[aria-label="Подписка"]');await until(()=>!select.disabled);select.value=value;select.dispatchEvent(new dom.window.Event("change",{bubbles:true}));await delay(20);await until(()=>!select.disabled);};
   return {dom,doc,calls,nativeActions,favoriteCalls,until,button,nodes,namesOfRows,chooseProvider,setFails:v=>{fails=v;},setProbeFails:v=>{probeFails=v;},setPartial:v=>{partial=v;},emit:(node,direct)=>dom.window.__vpnHealth(receipt(node,direct))};
 }
 test("packed WebView renders honest cold error without power or AI controls",async t=>{
@@ -81,13 +82,13 @@ test("packed daily list, independent favorite writes, selection, sampled health 
   button("Избранное: 🇩🇪 Demo C").click();await until(()=>nodes().length===1&&button("Избранное: 🇩🇪 Demo C").getAttribute("aria-pressed")==="false");
   assert.deepEqual(namesOfRows(),["🇩🇪 Demo C"]);
   button("Избранное").click();await until(()=>nodes().length===3);
-  f.chooseProvider("one");await until(()=>nodes().length===2);
+  await f.chooseProvider("one");await until(()=>nodes().length===2);
   button("Избранное").click();await until(()=>namesOfRows().join("")==="🇩🇪 Demo C");
   button("Избранное").click();await until(()=>nodes().length===2);
   assert.equal(doc.querySelector("select").value,"one");
   assert.equal(doc.querySelector("select").selectedOptions[0].textContent,"Demo (2)");
-  f.chooseProvider("empty");await until(()=>doc.querySelector("main").textContent.includes("В этой подписке нет доступных серверов"));
-  f.chooseProvider("");await until(()=>nodes().length===3);
+  await f.chooseProvider("empty");await until(()=>doc.querySelector("main").textContent.includes("В этой подписке нет доступных серверов"));
+  await f.chooseProvider("");await until(()=>nodes().length===3);
   f.emit("failed","ok");await until(()=>button("Проверить интернет").dataset.health==="ok"&&doc.querySelector("[data-selected-summary]").dataset.health==="failed");
   assert.ok(doc.querySelector("[data-selected-summary]").textContent.endsWith("—"));
   assert.equal(nodes().find(n=>n.title==="🇩🇪 Demo C").querySelector(".vpn-ms").textContent,"64 ms");
@@ -118,7 +119,7 @@ test("packed subscription refresh scope, independent manual ping and persistent 
   assert.ok(nodes().every(n=>n.getAttribute("aria-disabled")==="false"));
   assert.equal(nodes().find(n=>n.title==="Demo B").querySelector(".vpn-ms").textContent,"91 ms");
   doc.querySelector('[data-operation="probe"] button').click();
-  f.chooseProvider("one");button("Обновить подписки").click();await until(()=>doc.querySelector('[data-operation="refreshSubscriptions"]'));
+  await f.chooseProvider("one");button("Обновить подписки").click();await until(()=>doc.querySelector('[data-operation="refreshSubscriptions"]'));
   assert.deepEqual(f.calls.at(-1),{op:"refreshSubscriptions",id:"one"});
   assert.equal(nodes().find(n=>n.title==="Demo B").querySelector(".vpn-ms").textContent,"53 ms");
   doc.querySelector('[data-operation="refreshSubscriptions"] button').click();
@@ -129,4 +130,32 @@ test("packed subscription refresh scope, independent manual ping and persistent 
   f.emit("ok","ok");await until(()=>doc.querySelector('[data-operation="refreshSubscriptions"]'));
   assert.equal(doc.querySelector('[role="alert"]'),null);
   assert.ok(f.calls.every(c=>["read","probe","refreshSubscriptions"].includes(c.op)));
+});
+
+test("packed WebView restores saved subscription on new document and explicit All persists",async t=>{
+  const preferences={id:""};
+  const a=await fixture(t,{preferences});
+  await a.until(()=>a.nodes().length===3);
+  await a.chooseProvider("two");await a.until(()=>a.namesOfRows().join("")==="🇩🇪 Demo C");
+  assert.equal(preferences.id,"two");a.dom.window.close();
+  const b=await fixture(t,{preferences});
+  await b.until(()=>b.doc.querySelector("select").value==="two"&&b.nodes().length===1);
+  preferences.fail=true;await b.chooseProvider("one");
+  await b.until(()=>b.doc.querySelector("main").textContent.includes("Выбор подписки не сохранён"));
+  assert.equal(b.doc.querySelector("select").value,"two");assert.equal(preferences.id,"two");
+  preferences.fail=false;await b.chooseProvider("");await b.until(()=>b.nodes().length===3);
+  b.dom.window.close();
+  const c=await fixture(t,{preferences});
+  await c.until(()=>c.nodes().length===3&&!c.doc.querySelector("select").disabled);
+  assert.equal(c.doc.querySelector("select").value,"");
+  assert.equal(preferences.id,"");
+});
+test("operation receipt is outside the scroll region and success expires",async t=>{
+  const f=await fixture(t);await f.until(()=>!f.button("Обновить подписки").disabled);
+  f.button("Обновить подписки").click();
+  await f.until(()=>f.doc.querySelector('[data-operation="refreshSubscriptions"]'));
+  const notice=f.doc.querySelector('[data-operation="refreshSubscriptions"]');
+  assert.ok(notice.closest(".vpn-notifications"));assert.equal(notice.closest(".vpn-list"),null);
+  await delay(5200);
+  assert.equal(f.doc.querySelector('[data-operation="refreshSubscriptions"]'),null);
 });

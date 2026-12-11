@@ -26,6 +26,18 @@ function Icon({name}){
     {name==="globe"?<><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></>:name==="ping"?<path d="M2 12h5l3-7 4 14 3-7h5"/>:name==="star"?<path d="m12 3 2.8 5.8 6.4.9-4.6 4.5 1.1 6.3-5.7-3-5.7 3 1.1-6.3-4.6-4.5 6.4-.9L12 3z"/>:name==="settings"?<><path d="M10 2h4l.6 3.1 1.6.9 3-1 2 3.5-2.4 2.1v1.8l2.4 2.1-2 3.5-3-1-1.6.9L14 22h-4l-.6-3.1-1.6-.9-3 1-2-3.5 2.4-2.1v-1.8L2.8 9.5l2-3.5 3 1 1.6-.9L10 2z"/><circle cx="12" cy="12" r="3"/></>:name==="back"?<path d="m15 5-7 7 7 7"/>:<><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></>}
   </svg>;
 }
+function OperationNotice({op,result,dismiss,children}){
+  const close=useRef(dismiss);close.current=dismiss;
+  useEffect(()=>{
+    if(!result.ok||!result.readback)return;
+    const timer=setTimeout(()=>close.current(op),5000);
+    return ()=>clearTimeout(timer);
+  },[op,result]);
+  return <div className="vpn-notice vpn-operation-notice" role="status" data-operation={op} data-success={result.ok&&result.readback}>
+    <div className="vpn-notice-content">{children}</div>
+    <ActionButton className="vpn-icon vpn-notice-close" aria-label="Закрыть" title="Закрыть" onClick={()=>dismiss(op)}>×</ActionButton>
+  </div>;
+}
 function latency(value){return typeof value==="number"&&value>0?Math.round(value)+" ms":"—";}
 export function VpnPanel({controller}){
   const [root,setRoot]=useState(null),[markup,setMarkup]=useState("off");
@@ -42,7 +54,7 @@ export function VpnPanel({controller}){
   const refresh=refreshScope(state,providerId,favoritesOnly,stale);
   const selectedText=health.name||"Сервер неизвестен";
   const activeRow=list.rows.find(row=>row.selected&&!stale);
-  const pinned=usePinnedSelection(root,activeRow?.name,JSON.stringify([diagnostics,list.rows.map(row=>row.name),outcomes,error,favorites.error]));
+  const pinned=usePinnedSelection(root,activeRow?.name,JSON.stringify([diagnostics,list.rows.map(row=>row.name)]));
   function jumpToSelected(){root?.querySelector('.vpn-list .vpn-row[data-current="true"]')?.scrollIntoView({block:"center"});}
   const measureRow=row=>rowMeasurement(row,health,delays,lastKnown);
   const latencyTitles={live:"Текущий тест",manual:"Последний массовый пинг",provider:"Последнее измерение провайдера",lastKnown:"Последняя известная задержка · свежий тест не подтвердил",unknown:"Нет измерения"};
@@ -92,14 +104,6 @@ export function VpnPanel({controller}){
     <div className="vpn-list-frame">
     {pinned&&activeRow&&<button className="vpn-pinned" data-pinned-selected aria-label={"Перейти к выбранному серверу: "+activeRow.name} title={activeRow.name} onClick={jumpToSelected}><span className="vpn-name">{activeRow.name}</span><span className="vpn-ms" title={latencyTitles[measureRow(activeRow).source]} data-latency-source={measureRow(activeRow).source}>{latency(measureRow(activeRow).delay)}</span></button>}
     <ScrollRegion className="vpn-list" data-tag="Z02" label="Серверы" stableGutter={false}>
-      {error&&<div className="vpn-notice" role="alert"><strong>{state?"Данные устарели":"Не удалось получить состояние"}</strong><p>{error}</p><ActionButton variant="accent" className="vpn-detail-action" data-tag="E10" disabled={busy&&pending!=="read"} actionState={pending==="read"?"pending":undefined} onClick={()=>run({op:"read"})}>Обновить</ActionButton></div>}
-      {Object.entries(outcomes).map(([op,result])=><div key={op} className="vpn-notice" role="status" data-operation={op}>
-        <strong>{op==="refreshSubscriptions"?"Подписки: "+result.items.filter(x=>x.status==="updated").length+" из "+result.items.length+" обновлено":op==="probe"?"Пинг серверов не завершён":"Переключение не подтверждено"}</strong>
-        {(!result.ok||!result.readback)&&<p>{op==="refreshSubscriptions"?(result.items.length?result.items.filter(x=>x.status!=="updated").map(x=>list.providers.find(p=>p.id===x.id)?.name||x.id).join(", ")+" · обновление не подтверждено.":"Обновление подписок не подтверждено."):(messages[result.code]||messages.unavailable)}{!result.readback?" Состояние требует проверки.":""}</p>}
-        <ActionButton variant="accent" onClick={()=>dismiss(op)}>Закрыть</ActionButton>
-      </div>)}
-      {preference.error&&<div className="vpn-notice" role="status">Выбор подписки не сохранён или недоступен. <ActionButton variant="accent" disabled={preference.pending} onClick={reloadPreference}>Повторить</ActionButton></div>}
-      {favorites.error&&<div className="vpn-notice" role="status">Избранное недоступно. <ActionButton variant="accent" disabled={favorites.pending} onClick={favorites.reload}>Повторить</ActionButton></div>}
       {!state&&!error&&<p className="vpn-empty" role="status">Подключение к Mihomo…</p>}
       {state&&<><ul aria-label="Список серверов">
         {list.rows.map(row=>{
@@ -114,6 +118,16 @@ export function VpnPanel({controller}){
           </li>;
         })}
       </ul>{!list.rows.length&&<p role="status" className="vpn-empty">{favoritesOnly?"Нет избранных доступных серверов. Добавьте серверы в полном списке.":list.providers.some(p=>p.nodes.length)?"В этой подписке нет доступных серверов. Выберите другую подписку.":"Нет доступных серверов. Проверьте подписки и ручную группу в настройках."}</p>}</>}
-    </ScrollRegion></div></>}
+    </ScrollRegion></div>
+    {(error||Object.keys(outcomes).length>0||preference.error||favorites.error)&&<aside className="vpn-notifications" aria-label="Уведомления">
+      {error&&<div className="vpn-notice" role="alert"><strong>{state?"Данные устарели":"Не удалось получить состояние"}</strong><p>{error}</p><ActionButton variant="accent" className="vpn-detail-action" data-tag="E10" disabled={busy&&pending!=="read"} actionState={pending==="read"?"pending":undefined} onClick={()=>run({op:"read"})}>Обновить</ActionButton></div>}
+      {Object.entries(outcomes).map(([op,result])=><OperationNotice key={op} op={op} result={result} dismiss={dismiss}>
+        <strong>{op==="refreshSubscriptions"?"Подписки: "+result.items.filter(x=>x.status==="updated").length+" из "+result.items.length+" обновлено":op==="probe"?"Пинг серверов не завершён":"Переключение не подтверждено"}</strong>
+        {(!result.ok||!result.readback)&&<p>{op==="refreshSubscriptions"?(result.items.length?result.items.filter(x=>x.status!=="updated").map(x=>list.providers.find(p=>p.id===x.id)?.name||x.id).join(", ")+" · обновление не подтверждено.":"Обновление подписок не подтверждено."):(messages[result.code]||messages.unavailable)}{!result.readback?" Состояние требует проверки.":""}</p>}
+      </OperationNotice>)}
+      {preference.error&&<div className="vpn-notice" role="status">Выбор подписки не сохранён или недоступен. <ActionButton variant="accent" disabled={preference.pending} onClick={reloadPreference}>Повторить</ActionButton></div>}
+      {favorites.error&&<div className="vpn-notice" role="status">Избранное недоступно. <ActionButton variant="accent" disabled={favorites.pending} onClick={favorites.reload}>Повторить</ActionButton></div>}
+    </aside>}
+    </>}
   </main>;
 }

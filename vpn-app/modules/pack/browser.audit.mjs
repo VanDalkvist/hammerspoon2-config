@@ -92,6 +92,8 @@ try{
     const result=await invoke({op:'health'});
     return JSON.stringify({seq:++healthSeq,at:result.ok?Date.now():0,state:result.ok?result.state:null,health:result.ok?result.health:null,error:result.ok?null:result.code});
   });
+  let providerChoice='';
+  await page.exposeBinding('auditProviderChoice',(_source,raw)=>{const body=JSON.parse(raw);if(body.op==='set')providerChoice=body.id;return JSON.stringify({ok:true,id:providerChoice});});
   await page.exposeBinding('auditFavorites',(_source,raw)=>{
     const {op,name}=JSON.parse(raw);
     if(op==='toggle'){if(favoriteNames.has(name))favoriteNames.delete(name);else favoriteNames.add(name);}
@@ -110,6 +112,7 @@ try{
       }},
       vpnHealth:{postMessage(){return window.auditHealth();}},
       vpnFavorites:{postMessage(raw){return window.auditFavorites(raw);}},
+      vpnProviderChoice:{postMessage(raw){return window.auditProviderChoice(raw);}},
       vpnSettings:{postMessage(raw){return window.auditSettings(raw);}}
     }};
   });
@@ -145,7 +148,7 @@ try{
   const nodes=()=>page.locator('.vpn-node');
   const choose=async name=>{const n=await completed();await nodes().filter({hasText:name}).first().click();await awaitResponse(n);};
   const starred=name=>button('Избранное: '+name);
-  const selectProvider=id=>page.getByRole('combobox',{name:'Подписка'}).selectOption(id);
+  const selectProvider=async id=>{const select=page.getByRole('combobox',{name:'Подписка'});await select.selectOption(id);await page.waitForFunction(id=>{const el=document.querySelector('select[aria-label="Подписка"]');return el&&!el.disabled&&el.value===id;},id);};
   const ready=async()=>{await page.waitForFunction(()=>document.querySelector('[data-selected-summary]')?.textContent.endsWith('125 ms'));};
   const assertColor=async (selector,token)=>{
     const colors=await page.evaluate(({selector,token})=>({actual:getComputedStyle(document.querySelector(selector)).color,token:getComputedStyle(document.documentElement).getPropertyValue(token).trim()}),{selector,token});
@@ -202,7 +205,10 @@ try{
   assert.ok(await page.locator('.vpn-list').evaluate(el=>el.getBoundingClientRect().top>=el.parentElement.querySelector('[data-pinned-selected]').getBoundingClientRect().bottom));
   await pin.click();await pin.waitFor({state:'detached'});
   await nodes().last().scrollIntoViewIfNeeded();await shot('04-scrolled');
-  await open();await ready();assert.equal(await page.getByRole('combobox',{name:'Подписка'}).inputValue(),'');
+  await selectProvider('demo');await open();await ready();
+  await page.waitForFunction(()=>document.querySelector('select[aria-label="Подписка"]')?.value==='demo');
+  assert.equal(await nodes().count(),16);await selectProvider('');await open();await ready();
+  assert.equal(await page.getByRole('combobox',{name:'Подписка'}).inputValue(),'');
   await page.waitForFunction(name=>[...document.querySelectorAll('button')].some(b=>b.getAttribute('aria-label')==='Избранное: '+name&&b.getAttribute('aria-pressed')==='true'),names[4]);
   assert.equal(await starred(other[0]).getAttribute('aria-pressed'),'false');
   await pin.waitFor({state:'visible'});assert.equal(await pin.getAttribute('title'),other[0]);
@@ -240,12 +246,16 @@ try{
   failProbe=true;n=await completed();await button('Пинг серверов').click();await awaitResponse(n);
   const probeNotice=page.locator('[data-operation="probe"]');await probeNotice.waitFor();
   assert.ok(await nodes().first().isEnabled());await probeNotice.getByRole('button',{name:'Закрыть'}).click();failProbe=false;
-  await selectProvider('demo');n=await completed();await button('Обновить подписки').click();await awaitResponse(n);
+  await selectProvider('demo');await scrollTop();
+  const listGeometry=()=>page.locator('.vpn-list').evaluate(el=>({top:el.getBoundingClientRect().top,height:el.clientHeight,first:el.querySelector('.vpn-row')?.getBoundingClientRect().top}));
+  const beforeNotice=await listGeometry();n=await completed();await button('Обновить подписки').click();await awaitResponse(n);
   const refreshNotice=page.locator('[data-operation="refreshSubscriptions"]');await refreshNotice.waitFor();
   assert.deepEqual(providerWrites,['/providers/proxies/demo']);assert.equal(await nodes().count(),17);
   assert.equal(await page.locator('select option:checked').textContent(),'Demo subscription (17)');
   assert.equal(await nodes().filter({hasText:'Finland'}).locator('.vpn-ms').getAttribute('data-latency-source'),'provider');
   assert.match(await refreshNotice.textContent(),/1 из 1 обновлено/);
+  assert.deepEqual(await listGeometry(),beforeNotice,'operation receipt must not shift list');
+  assert.equal(await refreshNotice.evaluate(el=>getComputedStyle(el.closest('.vpn-notifications')).position),'absolute');
   await refreshNotice.getByRole('button',{name:'Закрыть'}).click();await ready();
   await button('Избранное').click();failSubscription=true;n=await completed();await button('Обновить подписки').click();await awaitResponse(n);
   await refreshNotice.waitFor();assert.match(await refreshNotice.textContent(),/1 из 2 обновлено/);
