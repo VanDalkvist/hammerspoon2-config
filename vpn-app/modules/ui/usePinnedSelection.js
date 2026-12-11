@@ -1,8 +1,8 @@
 import {useLayoutEffect,useState} from "react";
 import {needsPinnedRow} from "./presentation.js";
 
-// Observe actual scroll viewport. The extra strip overlays the list top; no
-// feedback from changing its height into the visibility calculation.
+// The pinned strip is a sibling of the scroll region, so no server can be
+// covered. Compare in unpinned viewport coordinates to avoid layout feedback.
 export function usePinnedSelection(root,name,viewKey){
   const [pinned,setPinned]=useState(false);
   useLayoutEffect(()=>{
@@ -11,7 +11,10 @@ export function usePinnedSelection(root,name,viewKey){
     if(!region||!row||!name){setPinned(false);return;}
     const measure=()=>{
       const viewport=region.getBoundingClientRect(),r=row.getBoundingClientRect();
-      setPinned(needsPinnedRow(r.top,r.bottom,viewport.top+region.clientTop,viewport.top+region.clientTop+region.clientHeight));
+      const strip=region.parentElement?.querySelector('[data-pinned-selected]');
+      const reserved=strip?.getBoundingClientRect().height||0;
+      const top=viewport.top+region.clientTop;
+      setPinned(needsPinnedRow(r.top-reserved,r.bottom-reserved,top-reserved,top+region.clientHeight));
     };
     measure();
     region.addEventListener("scroll",measure,{passive:true});

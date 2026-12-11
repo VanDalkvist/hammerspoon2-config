@@ -124,6 +124,7 @@ try{
     assert.equal(geometry.scroll[0],geometry.viewport[0],'horizontal overflow in '+name);
     assert.ok(geometry.toolbar.h<=48,'toolbar height exceeds 48px');
     if(geometry.listViewport)assert.ok(geometry.listViewport.top>=geometry.toolbar.y+geometry.toolbar.h,'scroll region must start below toolbar');
+    if(geometry.pinned)assert.ok(geometry.listViewport.top>=geometry.pinned.y+geometry.pinned.h,'pinned strip must not cover list');
     if(name==='04-scrolled'){assert.ok(geometry.firstRow.y<geometry.listViewport.top,'fixture must scroll and clip first row');assert.ok(geometry.visibleRows<geometry.totalRows,'clipped rows must not count as visible');}
     if(['01-normal-light','05-missing-gates','09-narrow'].includes(name)){assert.ok(geometry.firstRow.y<=55,'first server must start by 55px');assert.ok(geometry.visibleRows>=(name==='09-narrow'?12:14),'server density budget');}
     const data=await page.screenshot({type:'jpeg',quality:68,animations:'disabled'});
@@ -189,11 +190,16 @@ try{
   await scrollTop();await pin.waitFor({state:'visible'});assert.equal(await pin.getAttribute('title'),other[0]);
   assert.equal(await pin.evaluate(el=>Math.round(el.getBoundingClientRect().top)),43);
   await shot('04a-pinned-below');
+  await page.setViewportSize({width:370,height:650});await pin.waitFor({state:'detached'});
+  await page.setViewportSize({width:370,height:540});await pin.waitFor({state:'visible'});
+  assert.ok(await page.locator('.vpn-list').evaluate(el=>el.getBoundingClientRect().top>=el.parentElement.querySelector('[data-pinned-selected]').getBoundingClientRect().bottom));
   await pin.click();await pin.waitFor({state:'detached'});
   await nodes().last().scrollIntoViewIfNeeded();await shot('04-scrolled');
   await open();await ready();assert.equal(await page.getByRole('combobox',{name:'Подписка'}).inputValue(),'');
   await page.waitForFunction(name=>[...document.querySelectorAll('button')].some(b=>b.getAttribute('aria-label')==='Избранное: '+name&&b.getAttribute('aria-pressed')==='true'),names[4]);
   assert.equal(await starred(other[0]).getAttribute('aria-pressed'),'false');
+  await pin.waitFor({state:'visible'});assert.equal(await pin.getAttribute('title'),other[0]);
+  // Regression: first ordinary row must be clickable even while the selected node is pinned below.
   await choose('Germany');await page.waitForFunction(()=>document.querySelector('[data-selected-flag]')?.textContent==='🇩🇪');await ready();
   assert.equal(general,'DIRECT');assert.equal(aiGate,'REJECT');assert.equal(await nodes().count(),18);
   await scrollTop();await pin.waitFor({state:'detached'});await shot('05-missing-gates');
