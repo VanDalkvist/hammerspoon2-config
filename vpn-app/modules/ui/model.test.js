@@ -1,26 +1,30 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {initialModel,transition,selectedProvider,commandKey} from "./model.js";
-const snapshot={activeProxy:null,providers:[{id:"empty",nodes:[]},{id:"one",nodes:[{name:"A"}]}]};
+const snapshot={activeProxy:"A",providers:[{id:"one",nodes:[{name:"A"}]},{id:"two",nodes:[{name:"B"}]}]};
 const start=(m,command)=>transition(m,{type:"start",command});
 const settle=(m,command,result)=>transition(m,{type:"settled",command,result});
-test("request identity, single flight and stale versus measurement-only failure",()=>{
-  const read={op:"read"},probe={op:"probe"},off={op:"aiPower",enabled:false},on={op:"aiPower",enabled:true};
+const health=(m,receipt)=>transition(m,{type:"health",receipt});
+test("default all, explicit provider, vanished provider and single-flight",()=>{
+  const read={op:"read"},pick={op:"select",name:"B"};
   let m=start(initialModel,read);
-  assert.equal(start(m,off),m);
-  assert.equal(settle(m,off,{ok:true,state:snapshot}),m);
-  m=settle(m,read,{ok:true,state:snapshot});
-  assert.equal(selectedProvider(m),"one");
-  m=transition(m,{type:"provider",id:"empty"});assert.equal(selectedProvider(m),"empty");
-  m=settle(start(m,probe),probe,{ok:false,scope:"probe",state:snapshot,code:"api"});
-  assert.equal(m.error,null);assert.equal(m.probeError,"api");assert.equal(selectedProvider(m),"empty");
-  m=start(m,off);assert.notEqual(commandKey(m.pending),commandKey(on));
-  m=settle(m,off,{ok:false,code:"unconfirmed"});assert.equal(m.error,"unconfirmed");assert.equal(m.snapshot,snapshot);
-  m=settle(start(m,read),read,{ok:true,state:snapshot});assert.equal(m.error,null);assert.equal(m.probeError,null);assert.equal(m.pending,null);
-  assert.equal(selectedProvider(m),"empty");
+  assert.equal(start(m,pick),m);assert.equal(settle(m,pick,{ok:true,state:snapshot}),m);
+  m=settle(m,read,{ok:true,state:snapshot});assert.equal(selectedProvider(m),"");
+  m=transition(m,{type:"provider",id:"two"});assert.equal(selectedProvider(m),"two");
+  m=start(m,pick);assert.equal(commandKey(m.pending),"select:B");
+  m=settle(m,pick,{ok:false,code:"unconfirmed"});assert.equal(m.error,"unconfirmed");assert.equal(m.snapshot,snapshot);
+  m=settle(start(m,read),read,{ok:true,state:{...snapshot,providers:[snapshot.providers[0]]}});
+  assert.equal(selectedProvider(m),"");assert.equal(m.error,null);
 });
-test("vanished explicit subscription returns to automatic choice",()=>{
-  const read={op:"read"};
-  const m=settle(start({...initialModel,providerChoice:"gone"},read),read,{ok:true,state:snapshot});
-  assert.equal(m.providerChoice,null);assert.equal(selectedProvider(m),"one");
+test("health observations cannot replace pending mutation or newer receipt; failure recovers from next snapshot",()=>{
+  const read={op:"read"},pick={op:"select",name:"B"};
+  let m=settle(start(initialModel,read),read,{ok:true,state:snapshot});
+  m=start(m,pick);
+  m=health(m,{seq:1,state:{...snapshot,activeProxy:"A"}});
+  assert.equal(m.snapshot,snapshot);assert.equal(m.pending,pick);
+  m=settle(m,pick,{ok:true,state:{...snapshot,activeProxy:"B"}});
+  assert.equal(m.snapshot.activeProxy,"B");
+  assert.equal(health(m,{seq:1,state:snapshot}),m);
+  m=health(m,{seq:2,state:null,error:"offline"});assert.equal(m.error,"offline");
+  m=health(m,{seq:3,state:snapshot,error:null});assert.equal(m.error,null);assert.equal(m.snapshot.activeProxy,"A");
 });

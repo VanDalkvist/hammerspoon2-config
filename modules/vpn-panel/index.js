@@ -42,9 +42,9 @@ function start(hs) {
     if(!Number.isSafeInteger(id)||id<1||!command||!["read","select","selectAi","power","aiPower","probe"].includes(command.op))return "unavailable";
     const mutation=!["read","probe"].includes(command.op);
     inflight=true;
-    if(mutation)monitor.invalidate();
+    if(mutation)monitor.invalidate();else monitor.beginRead();
     runHelper(hs,current.helper,command,{
-      onResult(result){deliver(current,id,result);},
+      onResult(result){if(!mutation)monitor.reconcile(result);deliver(current,id,result);},
       onExit(){inflight=false;monitor.refresh();}
     });
     return "accepted";
@@ -62,7 +62,7 @@ function start(hs) {
       if(typeof html!=="string"||!html)throw Error("panel assets unavailable");
       wv=hs.ui.webview();
       if(typeof wv.onMessage!=="function"||typeof wv.evalJSResult!=="function")throw Error("bridge unavailable");
-      win=hs.ui.window(frame).titled(true).windowTitle("VPN").closable(true).miniaturizable(false).allowResize(true).level("floating");
+      win=hs.ui.window(frame).titled(true).windowTitle("Серверы").closable(true).miniaturizable(false).allowResize(true).level("floating");
       win.webview(wv);attached=true;
       const current={window:win,wv,helper:assets.helper};session=current;
       wv.onMessage("vpnRequest",raw=>request(current,raw));

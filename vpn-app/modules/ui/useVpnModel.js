@@ -1,9 +1,10 @@
-import {useReducer,useRef} from "react";
+import {useEffect,useReducer,useRef} from "react";
 import {initialModel,transition,selectedProvider} from "./model.js";
 
 export function useVpnModel(controller){
   const [model,dispatch]=useReducer(transition,initialModel);
   const locked=useRef(false);
+  useEffect(()=>controller.subscribeHealth(receipt=>dispatch({type:"health",receipt})),[controller]);
   async function run(command){
     if(locked.current)return;
     locked.current=true;
