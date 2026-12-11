@@ -139,7 +139,7 @@ test("packed WebView restores saved subscription on new document and explicit Al
   await a.chooseProvider("two");await a.until(()=>a.namesOfRows().join("")==="🇩🇪 Demo C");
   assert.equal(preferences.id,"two");a.dom.window.close();
   const b=await fixture(t,{preferences});
-  await b.until(()=>b.doc.querySelector("select").value==="two"&&b.nodes().length===1);
+  await b.until(()=>b.doc.querySelector("select")?.value==="two"&&b.nodes().length===1);
   preferences.fail=true;await b.chooseProvider("one");
   await b.until(()=>b.doc.querySelector("main").textContent.includes("Выбор подписки не сохранён"));
   assert.equal(b.doc.querySelector("select").value,"two");assert.equal(preferences.id,"two");
@@ -151,7 +151,7 @@ test("packed WebView restores saved subscription on new document and explicit Al
   assert.equal(preferences.id,"");
 });
 test("operation receipt is outside the scroll region and success expires",async t=>{
-  const f=await fixture(t);await f.until(()=>!f.button("Обновить подписки").disabled);
+  const f=await fixture(t);await f.until(()=>f.button("Обновить подписки")?.disabled===false);
   f.button("Обновить подписки").click();
   await f.until(()=>f.doc.querySelector('[data-operation="refreshSubscriptions"]'));
   const notice=f.doc.querySelector('[data-operation="refreshSubscriptions"]');
