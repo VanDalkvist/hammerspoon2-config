@@ -57,9 +57,9 @@ body {background:var(--vpn-bg);color:var(--vpn-ink);font-family:var(--font-sans)
 .vpn-icon[data-warning=true]::after {content:"";position:absolute;width:5px;height:5px;border-radius:var(--radius-full);background:var(--vpn-warn);right:2px;top:3px;}
 .vpn-icon:disabled {opacity:.55;}
 .vpn-icon[aria-busy=true] {opacity:.65;}
-.vpn-shell :is(.vpn-summary,.vpn-icon,dd)[data-health=ok] {color:var(--vpn-green);}
-.vpn-shell :is(.vpn-summary,.vpn-icon,dd)[data-health=failed] {color:var(--vpn-red);}
-.vpn-shell :is(.vpn-summary,.vpn-icon,dd)[data-health=unknown] {color:var(--vpn-muted);}
+.vpn-shell :is(.vpn-summary,dd)[data-health=ok],.vpn-shell .vpn-icon[data-health=ok] svg {color:var(--vpn-green);}
+.vpn-shell :is(.vpn-summary,dd)[data-health=failed],.vpn-shell .vpn-icon[data-health=failed] svg {color:var(--vpn-red);}
+.vpn-shell :is(.vpn-summary,dd)[data-health=unknown],.vpn-shell .vpn-icon[data-health=unknown] svg {color:var(--vpn-muted);}
 .vpn-list {flex:1;padding-top:4px;}
 .vpn-list ul {padding:0;margin:0;list-style:none;}
 .vpn-row {display:flex;align-items:center;min-width:0;height:31px;border-radius:var(--radius-sm);}
