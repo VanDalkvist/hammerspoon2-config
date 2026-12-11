@@ -3,20 +3,24 @@ const assert=require("node:assert/strict");
 const {start}=require("../modules/vpn-panel/index.js");
 
 function fixture({installed=true}={}){
-  const views=[],tasks=[],timers=[];
+  const views=[],tasks=[],timers=[],clipboard=[],opened=[];
+  let plist={Label:"io.github.metacubex.mihomo",ProgramArguments:["/opt/homebrew/bin/mihomo","-d","/synthetic/Mihomo config"]},copyOK=true,openOK=true,configExists=true;
   const item={setTooltip(){},setClickCallback(fn){this.click=fn;}};
   const hs={
-    fs:{homeDirectory:()=>"/synthetic",exists:()=>installed,read:p=>p.endsWith("/current")?"gen-demo\n":"<html>fixture</html>"},
+    fs:{homeDirectory:()=>"/synthetic",exists:p=>p.endsWith(".yaml")||p.endsWith(".yml")?configExists:installed,read:p=>p.endsWith("/current")?"gen-demo\n":"<html>fixture</html>"},
     menubar:{create:()=>item},
+    plist:{fromFile:p=>{assert.equal(p,"/Library/LaunchDaemons/io.github.metacubex.mihomo.plist");return plist;}},
+    pasteboard:{writeString:s=>{if(copyOK)clipboard.push(s);return copyOK;}},
+    urlevent:{openURL:s=>{if(openOK)opened.push(s);return openOK;}},
     mouse:{getCurrentScreen:()=>({frame:{x:0,y:0,w:800,h:800}}),absolutePosition:()=>({x:400,y:0})},
     ui:{
-      webview(){const v={results:[],onMessage(_,fn){this.message=fn;},evalJSResult(script){this.results.push(script);},loadHTML(){},destroy(){}};views.push(v);return v;},
+      webview(){const v={results:[],handlers:{},onMessage(name,fn){this.handlers[name]=fn;if(name==="vpnRequest")this.message=fn;},evalJSResult(script){this.results.push(script);},loadHTML(){},destroy(){}};views.push(v);return v;},
       window(){return {titled(){return this;},windowTitle(){return this;},closable(){return this;},miniaturizable(){return this;},allowResize(){return this;},level(){return this;},webview(){},onHide(fn){this.hide=fn;return this;},show(){return this;},destroy(){}};}
     },
     timer:{doAfter(_,fn){const t={fn,stop(){}};timers.push(t);return t;}},
     task:{create(bin,args,exit,_,stream){const t={bin,args,exit,stream,start(){},closeInput(){},kill9(){this.killed=true;}};tasks.push(t);return t;}}
   };
-  return {hs,item,views,tasks,timers};
+  return {hs,item,views,tasks,timers,clipboard,opened,setPlist:p=>{plist=p;},setCopyOK:v=>{copyOK=v;},setOpenOK:v=>{openOK=v;},setConfigExists:v=>{configExists=v;}};
 }
 const msg=(id,command={op:"read"})=>JSON.stringify({id,command});
 test("no assets means no active menu item",()=>{
@@ -58,4 +62,29 @@ test("explicit AI selector command is forwarded without a generic endpoint",()=>
   const command={op:"selectAi",name:"Demo"};
   assert.equal(f.views[0].message(msg(1,command)),"accepted");
   assert.deepEqual(JSON.parse(f.tasks[0].args[4]),command);
+});
+
+test("settings copies fixed lifecycle commands and opens only the installed config in default app",()=>{
+  const f=fixture();start(f.hs);f.item.click();const v=f.views[0];const settings=v.handlers.vpnSettings;
+  assert.equal(typeof settings,"function");
+  const act=op=>settings(JSON.stringify({op}));
+  assert.equal(act("copyStart"),"copied");
+  assert.equal(act("copyStop"),"copied");
+  assert.deepEqual(f.clipboard,["sudo launchctl bootstrap system /Library/LaunchDaemons/io.github.metacubex.mihomo.plist","sudo launchctl bootout system/io.github.metacubex.mihomo"]);
+  assert.equal(act("openConfig"),"opened");
+  assert.deepEqual(f.opened,["file:///synthetic/Mihomo%20config/config.yaml"]);
+  f.setPlist({Label:"io.github.metacubex.mihomo",ProgramArguments:["mihomo","-d","/synthetic/Mihomo config","-f","/synthetic/explicit.yml"]});
+  assert.equal(act("openConfig"),"opened");
+  assert.equal(f.opened.at(-1),"file:///synthetic/explicit.yml");
+  f.setCopyOK(false);assert.equal(act("copyStop"),"unavailable");
+  f.setOpenOK(false);assert.equal(act("openConfig"),"unavailable");
+  f.setOpenOK(true);f.setConfigExists(false);assert.equal(act("openConfig"),"missing");
+  f.setConfigExists(true);f.setPlist({Label:"io.github.metacubex.mihomo",ProgramArguments:["mihomo","-d","/synthetic","-f","relative.yaml"]});
+  assert.equal(act("openConfig"),"unavailable");
+  assert.equal(settings(JSON.stringify({op:"openConfig",path:"/etc/passwd"})),"unavailable");
+  assert.equal(act("restart"),"unavailable");
+  assert.equal(v.message(msg(5,{op:"copyStart"})),"unavailable");
+  assert.equal(f.tasks.length,0,"settings must never run launchctl or spawn a helper");
+  assert.equal(f.opened.length,2);
+  f.item.click();f.item.click();assert.equal(act("copyStart"),"unavailable","closed session has no authority");
 });

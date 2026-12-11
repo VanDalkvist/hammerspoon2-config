@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {deriveList,deriveRoute,defaultProvider} from "./presentation.js";
+import {deriveList,deriveRoute,defaultProvider,selectedFlag} from "./presentation.js";
 const state={activeProxy:"A",controls:{select:true},providers:[{id:"one",name:"One",nodes:[{name:"A",delay:31}]},{id:"two",name:"Two",nodes:[{name:"B",delay:54}]}],aiSelection:{selected:"AI only",candidates:["A","AI only"]}};
 test("independent AI candidates have no fabricated provider or latency",()=>{
   assert.equal(defaultProvider(state),"one");
@@ -34,4 +34,14 @@ test("selected route without an eligible node remains disableable and is degrade
   assert.equal(route.nextAction,false);
   assert.equal(deriveRoute({...bad,selected:false},false,false).degraded,false);
   assert.equal(deriveRoute(bad,true,false).degraded,false);
+});
+
+test("selected country flag follows the authoritative node and independent scope",()=>{
+  const sample={...state,activeProxy:"🇫🇮 Finland",providers:[{id:"one",nodes:[{name:"🇫🇮 Finland"}]}],aiSelection:{selected:"🇩🇪 Germany",candidates:["🇩🇪 Germany","AI only"]}};
+  assert.equal(selectedFlag(sample,"general",false),"🇫🇮");
+  assert.equal(selectedFlag(sample,"ai",false),"🇩🇪");
+  assert.equal(selectedFlag(sample,"general",true),"");
+  assert.equal(selectedFlag({...sample,activeProxy:"🇺🇸 unavailable"},"general",false),"");
+  assert.equal(selectedFlag({...sample,aiSelection:{...sample.aiSelection,selected:"AI only"}},"ai",false),"");
+  assert.equal(selectedFlag(null,"general",false),"");
 });
