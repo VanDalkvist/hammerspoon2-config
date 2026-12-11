@@ -91,3 +91,5 @@ When owner adds requirements while implementation is in progress, persist each i
 - Persist view preferences in native fixed-key storage; WebView destruction resets React state. Retain requested subscription id through absent inventory and confirm writes.
 - Operation receipts belong in an overlay with explicit expiry/dismissal; compare actual row and viewport geometry before/after receipt. Persisted favorite stars remain visible independently of pointer focus.
 - Packed tests must wait for actual DOM readiness; optional guards avoid premature null dereference while preserving behavioral assertions. DS tokens apply to new notices. Evidence: VPN-30 plan and terminal CI 8d4718d3-f451-4990-8709-5026f9a37269.
+
+- 2026-12-12 — Tools Manager: normalizing persisted preferences for display can mask incomplete storage readback. Confirm writes against the complete stored permutation before reporting success. Regression reproduced with partial readback; fixed in isolated preference contract (9/9 tests). Native adapter and UI pending.

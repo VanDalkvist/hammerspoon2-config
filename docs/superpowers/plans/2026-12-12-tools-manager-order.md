@@ -27,3 +27,9 @@ Status: research checkpoint; UI/native acceptance open. User intent 2026-12-12: 
 
 ## Current evidence
 Remote GitHub source access succeeded. Local container has Node 22, no accessible Git checkout or GitHub DNS, no macOS/Hammerspoon runtime. UI build, real drag and native position are NOT_RUN. S6/S8 for the full feature and S9 remain open. No active config modification in this checkpoint.
+
+## WIP implementation checkpoint — isolated preference contract
+
+- Implemented `modules/tools-order/index.js` and `tests/tools-order.test.js`. Storage is injected; live Hammerspoon composition and React are unchanged.
+- Node 22.16.0: 9 tests passed, including save/readback, absent/new tools, invalid input, storage failures and message validation. A partial readback initially falsely confirmed a complete write (8 pass, 1 fail); explicit completeness check fixed this (9 pass, 0 fail).
+- Remaining: native fixed-key userdefaults adapter, native status item creation order experiment, React drag-and-drop UI, integration and macOS smoke. Full architecture acceptance remains open. No runtime activation or device claim.
