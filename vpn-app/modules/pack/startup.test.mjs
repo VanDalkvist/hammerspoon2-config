@@ -85,6 +85,12 @@ test("packed panel exercises independent route actions, search, pending and erro
   }
   function choose(control,value){control.value=value;control.dispatchEvent(new dom.window.Event("change",{bubbles:true}));}
   await until(()=>nodes().length===2);
+  const region=doc.querySelector('[role="region"][aria-label="Обычные серверы"]');
+  assert.equal(region?.tabIndex,0,"shared scroll owner is keyboard reachable");
+  assert.ok(region?.contains(nodes()[0]));
+  assert.ok(button("Диагностика").classList.contains("ui-action-button"));
+  assert.ok(button("Поиск").classList.contains("ui-action-button"));
+  assert.equal(doc.querySelector(".vpn-separator")?.getAttribute("aria-hidden"),"true");
   assert.ok(nodes().every(b=>!blocked(b)));assert.equal(doc.querySelectorAll("button[data-route]").length,2);assert.ok([...doc.querySelectorAll("button[data-route]")].every(b=>b.disabled&&!b.hasAttribute("aria-pressed")));
   nodes()[1].click();await until(()=>nodes()[1].getAttribute("aria-pressed")==="true");
   assert.deepEqual(calls,[{op:"read"},{op:"select",name:"Demo B"}]);
@@ -110,7 +116,7 @@ test("packed panel exercises independent route actions, search, pending and erro
   assert.deepEqual(calls.at(-1),{op:"aiPower",enabled:true});
   assert.equal(doc.querySelector("[data-provider-count]").textContent,"2");
   const n=calls.length;button("AI-серверы").click();await until(()=>nodes().some(b=>b.title==="AI only"));
-  assert.equal(calls.length,n);assert.ok(button("Пинг").disabled);assert.ok(nodes().every(b=>b.querySelector(".vpn-ms").textContent==="—"));
+  assert.equal(calls.length,n);assert.equal(doc.querySelector('[role="region"][aria-label="AI-серверы"]')?.tabIndex,0);assert.ok(button("Пинг").disabled);assert.ok(nodes().every(b=>b.querySelector(".vpn-ms").textContent==="—"));
   nodes().find(b=>b.title==="AI only").click();await until(()=>nodes().find(b=>b.title==="AI only")?.getAttribute("aria-pressed")==="true");
   assert.deepEqual(calls.slice(n),[{op:"selectAi",name:"AI only"}]);assert.equal(state.activeProxy,"Demo B");
   button("Обычные серверы").click();await until(()=>nodes()[1]?.title==="Demo B");assert.equal(select("Подписка").value,"one");
