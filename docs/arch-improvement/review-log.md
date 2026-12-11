@@ -223,3 +223,20 @@ Tradeoffs: icon-only secondary actions need accessible names/tooltips; current s
 
 ## VPN-18 — 2026-12-11 — проектирование компактной реализации
 Scope: DESIGN / PLAN_ONLY по текущему поручению. [Spec](../superpowers/specs/2026-12-11-vpn-compact-design.md), [plan](../superpowers/plans/2026-12-11-vpn-compact.md). S0–S5: target 57a1d8ac2effbb210c772a49f779ce365c347cbc, предыдущая память VPN-17, workspace ffaa4459, skill 1870f355, workflow 50163b14, selected AP baseline 7071d05, provider 38a6b93. Source inspected: VpnPanel, controller, bridge, provider contracts/policy/adapter, UI config, browser audit. Scope filter retained presentation/independent route controls and actual list; deferred AI-only metadata/probe, shared provider read and real topology repair; no new dependencies/runtime. S6/S7 saved plan and source-level review, S8/S9 NOT_RUN, actual host topology and DS/Markup execution unresolved. No production changes. Broader process candidate remains independently owned by Ouroboros/Keykeeper.
+
+## VPN-19 — 2026-12-11 — shared UI primitives and install recovery
+[Plan and exact evidence](../superpowers/plans/2026-12-11-vpn-shared-primitives.md). User correction: use suitable DS components and implement missing controls locally. Baseline 1276f2c, red 404256b / build 7f7e5237-7e1f-4aad-9387-9cf1877c6805 (39 product tests passed, lint stopped build); same Mac error. Fix-now P1 build and P2 duplicated generic primitives/verification handoff. Reused ActionButton (toolbar/diagnostics/retry), Divider and ScrollRegion; local compact route/scope/server, search and select justified by 40px shared field geometry/extra padding and label. Owner correction persisted in vpn-app/AGENTS.md and memory. No DS lint edits or dependencies changed. Packed test verifies keyboard scroll owner, actual shared controls and independent scopes. Candidate 0.7.1 c9e046ff3800ef05656c28b9b6eaa95601842952, Cloudflare ab818ffb-6660-4360-a14a-5ca4d09999e8 stopped/success: 43/43 product tests, 4 DS tests, 5 lint fixtures, zero findings, Vite/built CSS PASS, 17 synthetic commands, 7 attempted writes (one intentional rejection), all golden journeys true, zero browser errors. Checked terminal logs and visually inspected 10 original screenshots reconstructed from AUDIT_SHOT. Geometry y47/15 at 370×540, y47/13 at 320×480, 43px toolbar, no horizontal overflow; prior 0.6.1 y249/10. Screenshot hashes below. No deployment or real VPN changes. Source diff scoped to UI + test + version + docs. P3 log-only: truncated long names with title/options/detail available, Linux emoji missing; existing scrolled-AI screenshot row count includes clipped top rows (no AI density acceptance claim). Independent S9 reviewer unavailable, actual macOS WebKit/rules/egress/system-level fail-closed not verified; full independent verdict incomplete. Cloudflare acceptance for build/install path PASS. 
+
+### Browser evidence SHA-256 (Cloudflare audit log, synthetic)
+| Capture | SHA-256 |
+| --- | --- |
+| 01-normal-light | f826cd8032b0d9cca182caf3a5d71f95c831a7f483e707d2160935852912ca06 |
+| 02-search | 328a19a2332f5659fe2451cbd0419bd4a334344325f1191c98f9f5beee23b381 |
+| 03-enabled-dark | 81b77a355bc49956760dcefed24280b7c79ebc26f7bba701b869c31ddb01e19c |
+| 04-ai-selection | 492d9e0d9452916373f3620deec3907f7e7d61c04e14370ec124057fc8ab8fe2 |
+| 04b-diagnostics | 79b9aedf4f07682851bcd517e1199c427a2cc897a38e095a7e3a64cd4134e18f |
+| 05-missing-gates | 401f519d1e220bc0b36e116f880da66f93b42ffc59b9ad964660c0bf2dcc325b |
+| 06-write-error | 4dd6ebf37985f1dafeaa9d487c3dbfd7a4d7f36054d6f27318c4736adc1cadc3 |
+| 07-empty | 3a9f665ef41a438f61ad4240c2ee91908d9d899417b16cab05b6463afeb8e905 |
+| 08-cold-error | bb2b699d10578ba2b01914982f210778f4081c4bb4beb23a38f8303fd76039f7 |
+| 09-narrow | f86dc076f415ee18c1982425dc1db6a148ff66cb43331e7176360af5446f30d4 |
