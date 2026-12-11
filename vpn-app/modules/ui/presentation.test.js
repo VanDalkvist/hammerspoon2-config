@@ -13,12 +13,12 @@ test("independent AI candidates have no fabricated provider or latency",()=>{
   assert.equal(deriveList(state,"general","two","").rows[0].name,"B");
 });
 test("known partial routes admit only the intended action; unknown requires explicit command",()=>{
-  assert.deepEqual(deriveRoute({selected:true,canEnable:false,canDisable:true},false,false),{selected:true,canEnable:false,canDisable:true,nextAction:false});
+  assert.deepEqual(deriveRoute({selected:true,canEnable:false,canDisable:true},false,false),{selected:true,canEnable:false,canDisable:true,degraded:false,nextAction:false});
   assert.equal(deriveRoute({selected:false,canEnable:false,canDisable:true},false,false).nextAction,null);
-  assert.deepEqual(deriveRoute({selected:null,canEnable:false,canDisable:true},false,false),{selected:null,canEnable:false,canDisable:true,nextAction:null});
+  assert.deepEqual(deriveRoute({selected:null,canEnable:false,canDisable:true},false,false),{selected:null,canEnable:false,canDisable:true,degraded:false,nextAction:null});
   assert.equal(deriveRoute({selected:true,canEnable:true,canDisable:true},false,true).nextAction,null);
-  assert.deepEqual(deriveRoute({selected:true,canEnable:true,canDisable:true},true,false),{selected:null,canEnable:false,canDisable:false,nextAction:null});
-  assert.deepEqual(deriveRoute(undefined,false,false),{selected:null,canEnable:false,canDisable:false,nextAction:null});
+  assert.deepEqual(deriveRoute({selected:true,canEnable:true,canDisable:true},true,false),{selected:null,canEnable:false,canDisable:false,degraded:false,nextAction:null});
+  assert.deepEqual(deriveRoute(undefined,false,false),{selected:null,canEnable:false,canDisable:false,degraded:false,nextAction:null});
 });
 
 test("automatic subscription chooses an eligible node before an empty provider",()=>{

@@ -38,7 +38,7 @@ const server=createServer(async(req,res)=>{
   if(path==='/group/PROXY/delay'&&failProbe){res.writeHead(503).end();return}
   const all=empty?[]:[...names,...other];
   const values={'/configs':{mode,tun:{enable:true}},
-    '/proxies':{proxies:{PROXY:selector(empty?null:selected,all),...(!missing&&!empty?{'GENERAL-GATE':selector(general,['PROXY','DIRECT']),'AI-GATE':selector(aiGate,['AI-NODES','REJECT']),'AI-NODES':selector(ai,[...names,aiOnly])}:{})}},
+    '/proxies':{proxies:{PROXY:selector(empty?null:selected,all),...(!missing&&!empty?{'GENERAL-GATE':selector(general,['PROXY','DIRECT']),'AI-GATE':selector(aiGate,['AI-NODES','REJECT']),'AI-NODES':selector(ai,[...names,aiOnly,'DIRECT'])}:{})}},
     '/providers/proxies':{providers:empty?{}:{demo:{name:'Demo subscription',vehicleType:'HTTP',proxies:[...names,aiOnly].map(node)},other:{name:'Second subscription',vehicleType:'HTTP',proxies:other.map(node)}}},
     '/group/PROXY/delay':Object.fromEntries(all.map((n,i)=>[n,80+i*20]))};
   if(!Object.hasOwn(values,path)){res.writeHead(404).end();return}
@@ -75,10 +75,15 @@ try{
       const rect=e=>{const r=e.getBoundingClientRect();return {x:Math.round(r.x),y:Math.round(r.y),w:Math.round(r.width),h:Math.round(r.height)}};
       const rows=[...document.querySelectorAll('ul li button')];
       const first=rows[0]; const summary=document.querySelector('summary'); const main=document.querySelector('main');
-      return {viewport:[innerWidth,innerHeight],scroll:[document.documentElement.scrollWidth,document.documentElement.scrollHeight],toolbar:rect(document.querySelector('header')),firstRow:first?rect(first):null,visibleRows:rows.filter(e=>{const r=e.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight}).length,totalRows:rows.length,summary:summary?rect(summary):null,bodyFont:getComputedStyle(document.body).fontFamily,bodyColor:getComputedStyle(document.body).color,bodyBg:getComputedStyle(document.body).backgroundColor,buttons:[...document.querySelectorAll('button')].slice(0,6).map(e=>({label:e.getAttribute('aria-label')||e.innerText,rect:rect(e),disabled:e.disabled,pressed:e.getAttribute('aria-pressed')})),text:main?.innerText.slice(0,1200)};
+      const region=document.querySelector('.vpn-list');
+      const clip=region?.getBoundingClientRect();
+      const top=clip?Math.max(0,clip.top+region.clientTop):0, bottom=clip?Math.min(innerHeight,clip.top+region.clientTop+region.clientHeight):innerHeight;
+      return {viewport:[innerWidth,innerHeight],scroll:[document.documentElement.scrollWidth,document.documentElement.scrollHeight],toolbar:rect(document.querySelector('header')),firstRow:first?rect(first):null,listViewport:clip?{top,bottom}:null,visibleRows:rows.filter(e=>{const r=e.getBoundingClientRect();return r.top>=top&&r.bottom<=bottom}).length,totalRows:rows.length,summary:summary?rect(summary):null,bodyFont:getComputedStyle(document.body).fontFamily,bodyColor:getComputedStyle(document.body).color,bodyBg:getComputedStyle(document.body).backgroundColor,buttons:[...document.querySelectorAll('button')].slice(0,6).map(e=>({label:e.getAttribute('aria-label')||e.innerText,rect:rect(e),disabled:e.disabled,pressed:e.getAttribute('aria-pressed')})),text:main?.innerText.slice(0,1200)};
     });
     assert.equal(geometry.scroll[0],geometry.viewport[0],'horizontal overflow in '+name);
     assert.ok(geometry.toolbar.h<=48,'toolbar height exceeds 48px');
+    if(geometry.listViewport)assert.ok(geometry.listViewport.top>=geometry.toolbar.y+geometry.toolbar.h,'scroll region must start below toolbar');
+    if(name==='04-ai-selection'){assert.ok(geometry.firstRow.y<geometry.listViewport.top,'fixture must scroll and clip first row');assert.ok(geometry.visibleRows<geometry.totalRows,'clipped rows must not count as visible');}
     if(['01-normal-light','05-missing-gates','09-narrow'].includes(name)){assert.ok(geometry.firstRow.y<=55,'first server must start by 55px');assert.ok(geometry.visibleRows>=(name==='09-narrow'?12:14),'server density budget');}
     const data=await page.screenshot({type:'jpeg',quality:68,animations:'disabled'});
     const b64=data.toString('base64'),chunks=b64.match(/.{1,640}/g);
@@ -108,6 +113,8 @@ try{
   await choose('AI-only');assert.equal(ai,aiOnly);assert.equal(selected,names[4]);assert.deepEqual(writes.slice(beforeAi),[{path:'/proxies/AI-NODES',name:aiOnly}]);await shot('04-ai-selection');
   await button('Диагностика').click();await shot('04b-diagnostics');await page.keyboard.press('Escape');assert.equal(await button('Диагностика').evaluate(el=>el===document.activeElement),true);
   await button('Обычные серверы').click();assert.equal(await page.getByRole('combobox',{name:'Подписка'}).inputValue(),'demo');
+  ai='DIRECT';await refresh();assert.equal(await button('AI VPN: маршрут').getAttribute('data-degraded'),'true');assert.equal(await button('AI VPN: маршрут').getAttribute('data-on'),'false');assert.ok(await button('AI VPN: маршрут').isEnabled());
+  await toggle('AI VPN: маршрут');assert.equal(aiGate,'REJECT');ai=aiOnly;await refresh();
   missing=true;await refresh();assert.equal(await page.locator('button[data-route]:disabled').count(),2);await shot('05-missing-gates');
   await choose('Germany');assert.equal(selected,names[0]);
   failProbe=true;await toggle('Пинг');await page.getByText(/Пинг: Mihomo/).waitFor();assert.equal(await page.getByRole('button',{name:/Germany/}).isEnabled(),true);

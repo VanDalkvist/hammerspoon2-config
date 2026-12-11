@@ -55,6 +55,7 @@ body {background:var(--vpn-bg);color:var(--vpn-ink);font-family:var(--font-sans)
 .vpn-scope[aria-pressed=true]::after {content:"";position:absolute;bottom:1px;left:4px;right:4px;height:2px;border-radius:var(--radius-xs);background:var(--vpn-green);}
 .vpn-shell .vpn-state {display:flex;align-items:center;justify-content:center;gap:3px;height:24px;width:47px;font-size:var(--vpn-tiny);font-weight:650;border-radius:var(--radius-sm);background:var(--vpn-pill);color:var(--vpn-muted);padding:0 2px;}
 .vpn-shell .vpn-state[data-on=true] {color:var(--vpn-green);background:var(--vpn-selected);}
+.vpn-shell .vpn-state[data-degraded=true] {color:var(--vpn-warn);background:var(--vpn-pill);}
 .vpn-shell .vpn-state[data-block=true] {color:var(--vpn-red);background:var(--vpn-block);}
 .vpn-shell .vpn-state:not([aria-pressed]) {color:var(--vpn-warn);}
 .vpn-shell .vpn-state:disabled:not([aria-busy=true]) {cursor:default;}

@@ -1,7 +1,9 @@
 import React,{useEffect,useRef,useState} from "react";
 import {ActionButton,Divider,ScrollRegion,useTheme} from "@vanya/ui";
 import {useMarkup} from "@vanya/ui/markup/react";
-import {defaultProvider,deriveList,deriveRoute} from "./presentation.js";
+import {deriveList,deriveRoute} from "./presentation.js";
+import {commandKey} from "./model.js";
+import {useVpnModel} from "./useVpnModel.js";
 
 const messages={
   unavailable:"Контроллер недоступен. Проверьте запуск Mihomo.",
@@ -24,30 +26,19 @@ function Icon({name}){
   </svg>;
 }
 function latency(value){return typeof value==="number"&&value>0?Math.round(value)+" мс":"—";}
-function routeText(route,definition){return route.selected===null?"—":route.selected?"Вкл":definition.off;}
+function routeText(route,definition){return route.selected===null?"—":route.degraded?"Узел?":route.selected?"Вкл":definition.off;}
 export function VpnPanel({controller}){
   useTheme();
   const [root,setRoot]=useState(null),[markup,setMarkup]=useState("off");
   useMarkup({root,scope:"vpn",mode:markup});
-  const [state,setState]=useState(null),[scope,setScope]=useState("general"),[providerId,setProviderId]=useState(""),[query,setQuery]=useState("");
+  const {snapshot:state,pending:command,error:errorCode,probeError:probeErrorCode,delays,providerId,chooseProvider,run}=useVpnModel(controller);
+  const [scope,setScope]=useState("general"),[query,setQuery]=useState("");
   const [searchOpen,setSearchOpen]=useState(false),[diagnostics,setDiagnostics]=useState(false);
-  const [delays,setDelays]=useState(null),[pending,setPending]=useState(""),[error,setError]=useState(""),[probeError,setProbeError]=useState("");
-  const locked=useRef(false),searchRef=useRef(null),searchButton=useRef(null),settingsButton=useRef(null),backButton=useRef(null),focusTarget=useRef("");
-  async function run(command,key){
-    if(locked.current)return;
-    locked.current=true;setPending(key);
-    try{
-      const result=await controller.request(command);
-      const probeOnly=command.op==="probe"&&result?.scope==="probe"&&result.state;
-      if((result?.ok||probeOnly)&&result.state){
-        setState(result.state);setError("");setDelays(result.delays||null);
-        if(command.op==="probe")setProbeError(probeOnly?messages[result.code]||messages.unavailable:"");
-        setProviderId(previous=>result.state.providers.some(p=>p.id===previous)?previous:defaultProvider(result.state));
-      }else setError(messages[result?.code]||messages.unavailable);
-    }catch{setError(messages.unavailable);}
-    finally{locked.current=false;setPending("");}
-  }
-  useEffect(()=>{void run({op:"read"},"read");},[]);
+  const searchRef=useRef(null),searchButton=useRef(null),settingsButton=useRef(null),backButton=useRef(null),focusTarget=useRef("");
+  const pending=commandKey(command);
+  const error=errorCode?(messages[errorCode]||messages.unavailable):"";
+  const probeError=probeErrorCode?(messages[probeErrorCode]||messages.unavailable):"";
+  useEffect(()=>{void run({op:"read"});},[]);
   useEffect(()=>{
     const target=focusTarget.current;
     if(target){focusTarget.current="";({search:searchRef,searchButton,settingsButton,backButton}[target])?.current?.focus();}
@@ -69,24 +60,24 @@ export function VpnPanel({controller}){
   function selectNode(row){
     if(!row.eligible||stale||busy||row.selected)return;
     const op=scope==="ai"?"selectAi":"select";
-    void run({op,name:row.name},op+":"+row.name);
+    void run({op,name:row.name});
   }
   return <main className="vpn-shell" ref={setRoot} onKeyDown={keyboard}>
     {diagnostics?<><header className="vpn-toolbar" data-tag="Z03">
       <ActionButton ref={backButton} className="vpn-icon" data-tag="E11" aria-label="Назад" title="Назад" onClick={closeDiagnostics}><Icon name="back"/></ActionButton>
       <h1 className="vpn-title">Диагностика</h1>
-      <ActionButton className="vpn-icon" data-tag="E12" aria-label="Обновить" title="Обновить" disabled={busy} actionState={pending==="read"?"pending":undefined} onClick={()=>run({op:"read"},"read")}>{pending!=="read"&&<Icon name="refresh"/>}</ActionButton>
+      <ActionButton className="vpn-icon" data-tag="E12" aria-label="Обновить" title="Обновить" disabled={busy} actionState={pending==="read"?"pending":undefined} onClick={()=>run({op:"read"})}>{pending!=="read"&&<Icon name="refresh"/>}</ActionButton>
     </header><ScrollRegion className="vpn-diagnostics" label="Диагностика маршрутов" stableGutter={false}>
       {error&&<p role="alert">{state?"Данные устарели. ":"Не удалось получить состояние. "}{error}</p>}
       <dl><div><dt>Контроллер</dt><dd>{stale?"Состояние неизвестно":state?"Доступен":"Подключение"}</dd></div>
         {state&&<><div><dt>Режим</dt><dd>{state.mode} · TUN {state.tunEnabled==null?"—":state.tunEnabled?"вкл.":"выкл."}</dd></div><div><dt>Ручная группа</dt><dd>{state.group}</dd></div></>}
       </dl>
       {status.map(({def,route,observed})=><section key={def.kind} className="vpn-detail">
-        <h2>{def.label}</h2><p>{observed?.label||"Маршрут"} · {route.selected===null?"Состояние неизвестно":route.selected?"Через VPN":def.kind==="ai"?"Блокировка":"Напрямую"}</p>
+        <h2>{def.label}</h2><p>{observed?.label||"Маршрут"} · {route.selected===null?"Состояние неизвестно":route.degraded?"Через VPN · нет доступного узла":route.selected?"Через VPN":def.kind==="ai"?"Блокировка":"Напрямую"}</p>
         {observed?.reason&&<p>{reasonText[observed.reason]}</p>}
         <p className="vpn-full-name">{(def.kind==="ai"?state?.aiSelection.selected:state?.activeProxy)||"Сервер неизвестен"}</p>
-        <div className="vpn-actions">{[true,false].map(enabled=><ActionButton key={String(enabled)} disabled={!(enabled?route.canEnable:route.canDisable)||route.selected===enabled}
-          actionState={pending===def.op?"pending":undefined} aria-label={def.label+": "+(enabled?"Через VPN":def.kind==="ai"?"Блокировка":"Напрямую")} onClick={()=>run({op:def.op,enabled},def.op)}>{enabled?"Через VPN":def.kind==="ai"?"Блокировка":"Напрямую"}</ActionButton>)}</div>
+        <div className="vpn-actions">{[true,false].map(enabled=>{const action={op:def.op,enabled};const active=pending===commandKey(action);return <ActionButton key={String(enabled)} disabled={!active&&(!(enabled?route.canEnable:route.canDisable)||route.selected===enabled)}
+          actionState={active?"pending":undefined} aria-label={def.label+": "+(enabled?"Через VPN":def.kind==="ai"?"Блокировка":"Напрямую")} onClick={()=>run(action)}>{enabled?"Через VPN":def.kind==="ai"?"Блокировка":"Напрямую"}</ActionButton>;})}</div>
       </section>)}
       <p>Показаны настройки маршрутов. Фактический сетевой трафик не проверяется.</p>
       <ActionButton className="vpn-detail-action" data-tag="E13" aria-pressed={markup!=="off"} onClick={()=>setMarkup(m=>m==="off"?"addresses":"off")}>Адреса интерфейса</ActionButton>
@@ -98,27 +89,27 @@ export function VpnPanel({controller}){
         const reason=observed?.reason?reasonText[observed.reason]:"Откройте диагностику";
         return <div className="vpn-route" key={def.kind}>
           <button className="vpn-scope" data-tag={def.tag} aria-label={def.scopeLabel} aria-pressed={scope===def.kind} title={def.label+": "+(chosen||"Сервер неизвестен")} onClick={()=>changeScope(def.kind)}>{def.short}</button>
-          <button className="vpn-state" data-tag={def.pillTag} data-route={def.kind} data-on={route.selected===true} data-block={def.kind==="ai"&&route.selected===false}
-            aria-label={def.label+": маршрут"} aria-pressed={route.selected??undefined} aria-busy={pending===def.op}
-            disabled={route.nextAction===null} title={def.label+": "+(route.selected===null?"Состояние неизвестно":text)+(route.nextAction===null?" · "+reason:route.nextAction?" → Через VPN":def.kind==="ai"?" → Блокировка":" → Напрямую")}
-            onClick={()=>{if(route.nextAction!==null)void run({op:def.op,enabled:route.nextAction},def.op);}}><span className="vpn-dot"/>{pending===def.op?"…":text}</button>
+          <button className="vpn-state" data-tag={def.pillTag} data-route={def.kind} data-on={route.selected===true&&!route.degraded} data-degraded={route.degraded} data-block={def.kind==="ai"&&route.selected===false}
+            aria-label={def.label+": маршрут"} aria-pressed={route.selected??undefined} aria-busy={command?.op===def.op}
+            disabled={route.nextAction===null} title={def.label+": "+(route.selected===null?"Состояние неизвестно":text)+(route.degraded?" · "+reason:"")+(route.nextAction===null?" · "+reason:route.nextAction?" → Через VPN":def.kind==="ai"?" → Блокировка":" → Напрямую")}
+            onClick={()=>{if(route.nextAction!==null)void run({op:def.op,enabled:route.nextAction});}}><span className="vpn-dot"/>{command?.op===def.op?"…":text}</button>
         </div>;
       })}
       <Divider orientation="vertical" className="vpn-separator"/>
       {searchOpen?<div className="vpn-search"><input ref={searchRef} data-tag="E05" type="search" aria-label="Поиск сервера" placeholder={scope==="ai"?"Поиск AI":"Поиск VPN"} value={query} onChange={event=>setQuery(event.currentTarget.value)}/></div>:
         <div className="vpn-provider">
           {scope==="general"?<select data-tag="E06" aria-label={"Подписка"} title={list.provider?.name||"Подписка"} value={providerId} disabled={!list.providers.length}
-            onChange={event=>{setProviderId(event.currentTarget.value);setQuery("");}}>
+            onChange={event=>{chooseProvider(event.currentTarget.value);setQuery("");}}>
             {!list.providers.length&&<option value="">Подписка</option>}{list.providers.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}
           </select>:<span className="vpn-name" title="Все AI-серверы">Все AI</span>}
           <span data-provider-count className="vpn-count" aria-label={"Серверов: "+list.count}>{list.count}</span>
         </div>}
       <ActionButton ref={searchButton} className="vpn-icon" data-tag="E07" aria-label="Поиск" title={searchOpen?"Закрыть поиск":"Поиск"} aria-expanded={searchOpen} onClick={toggleSearch}><Icon name={searchOpen?"close":"search"}/></ActionButton>
-      {!searchOpen&&<ActionButton className="vpn-icon" data-tag="E08" aria-label="Пинг" title={scope==="ai"?"Измерение AI-задержки недоступно":"Измерить задержки"} disabled={pingBlocked} actionState={pending==="probe"?"pending":undefined} onClick={()=>run({op:"probe"},"probe")}>{pending!=="probe"&&<Icon name="ping"/>}</ActionButton>}
+      {!searchOpen&&<ActionButton className="vpn-icon" data-tag="E08" aria-label="Пинг" title={scope==="ai"?"Измерение AI-задержки недоступно":"Измерить задержки"} disabled={pingBlocked} actionState={pending==="probe"?"pending":undefined} onClick={()=>run({op:"probe"})}>{pending!=="probe"&&<Icon name="ping"/>}</ActionButton>}
       <ActionButton ref={settingsButton} className="vpn-icon" data-tag="E09" data-warning={warning} aria-label="Диагностика" title={warning?"Маршруты или состояние требуют проверки":"Диагностика и обновление"} onClick={openDiagnostics}><Icon name="settings"/></ActionButton>
     </header>
     <ScrollRegion className="vpn-list" data-tag="Z02" label={scope==="ai"?"AI-серверы":"Обычные серверы"} stableGutter={false}>
-      {error&&<div className="vpn-notice" role="alert"><strong>{state?"Данные устарели":"Не удалось получить состояние"}</strong><p>{error}</p><ActionButton variant="accent" className="vpn-detail-action" data-tag="E10" disabled={busy} actionState={pending==="read"?"pending":undefined} onClick={()=>run({op:"read"},"read")}>Обновить</ActionButton></div>}
+      {error&&<div className="vpn-notice" role="alert"><strong>{state?"Данные устарели":"Не удалось получить состояние"}</strong><p>{error}</p><ActionButton variant="accent" className="vpn-detail-action" data-tag="E10" disabled={busy} actionState={pending==="read"?"pending":undefined} onClick={()=>run({op:"read"})}>Обновить</ActionButton></div>}
       {!error&&probeError&&scope==="general"&&<p role="status" className="vpn-notice">Пинг: {probeError} Повторите измерение.</p>}
       {!state&&!error&&<p className="vpn-empty" role="status">Подключение к Mihomo…</p>}
       {state&&<><ul aria-label="Список серверов">
@@ -129,7 +120,7 @@ export function VpnPanel({controller}){
             <span className="vpn-name">{row.name}</span><span className="vpn-ms">{pending===key?"…":latency(row.delay)}</span><span className="vpn-mark" aria-hidden="true">{row.selected?"✓":""}</span>
           </button></li>;
         })}
-      </ul>{!list.rows.length&&<p role="status" className="vpn-empty">{query.trim()?"Нет совпадений. Измените запрос.":scope==="ai"?"Нет доступных AI-серверов. Проверьте диагностику.":"Нет доступных серверов. Проверьте подписки и ручную группу в диагностике."}</p>}</>}
+      </ul>{!list.rows.length&&<p role="status" className="vpn-empty">{query.trim()?"Нет совпадений. Измените запрос.":scope==="ai"?"Нет доступных AI-серверов. Проверьте диагностику.":list.providers.some(p=>p.nodes.length)?"В этой подписке нет доступных серверов. Выберите другую подписку.":"Нет доступных серверов. Проверьте подписки и ручную группу в диагностике."}</p>}</>}
     </ScrollRegion></>}
   </main>;
 }

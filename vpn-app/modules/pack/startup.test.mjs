@@ -44,7 +44,7 @@ test("packed panel exercises independent route actions, search, pending and erro
   const route=selected=>({label:"Sample route",selected,canEnable:true,canDisable:true,reason:null});
   let state={group:"PROXY",mode:"rule",tunEnabled:true,activeProxy:"Demo A",activeDelay:42,
     controls:{select:true,general:missing,ai:missing},aiSelection:{selected:null,candidates:[]},
-    providers:[{id:"one",name:"Demo",kind:"subscription",nodes:[{name:"Demo A",delay:42},{name:"Demo B",delay:53}]},
+    providers:[{id:"empty",name:"Empty",kind:"subscription",nodes:[]},{id:"one",name:"Demo",kind:"subscription",nodes:[{name:"Demo A",delay:42},{name:"Demo B",delay:53}]},
       {id:"two",name:"Other",kind:"subscription",nodes:[{name:"Demo C",delay:64}]}]};
   let probeFails=false,readFails=false,mutationFails=false;
   const dom=new JSDOM(html,{runScripts:"dangerously",pretendToBeVisual:true,virtualConsole,beforeParse(window){
@@ -63,7 +63,7 @@ test("packed panel exercises independent route actions, search, pending and erro
         result={ok:true,state};
         if(command.op==="probe")result.delays={"Demo B":99};
       }
-      window.setTimeout(()=>window.__vpnDeliver(id,result),command.op==="power"?80:0);
+      window.setTimeout(()=>window.__vpnDeliver(id,result),["power","aiPower"].includes(command.op)?120:0);
       return Promise.resolve("accepted");
     }}}};
   }});
@@ -85,6 +85,9 @@ test("packed panel exercises independent route actions, search, pending and erro
   }
   function choose(control,value){control.value=value;control.dispatchEvent(new dom.window.Event("change",{bubbles:true}));}
   await until(()=>nodes().length===2);
+  assert.equal(select("Подписка").value,"one");
+  choose(select("Подписка"),"empty");await until(()=>doc.querySelector("main").textContent.includes("В этой подписке нет доступных серверов"));
+  choose(select("Подписка"),"one");await until(()=>nodes().length===2);
   const region=doc.querySelector('[role="region"][aria-label="Обычные серверы"]');
   assert.equal(region?.tabIndex,0,"shared scroll owner is keyboard reachable");
   assert.ok(region?.contains(nodes()[0]));
@@ -134,6 +137,20 @@ test("packed panel exercises independent route actions, search, pending and erro
   mutationFails=false;readFails=true;await refresh();await until(()=>doc.querySelector('[role="alert"]')?.textContent.includes("Нет связи"));
   assert.ok(nodes().every(blocked));
   readFails=false;await refresh();await until(()=>!doc.querySelector('[role="alert"]')&&nodes().every(b=>!blocked(b)));
+  state={...state,controls:{...state.controls,ai:{...route(true),canEnable:false,reason:"node"}},aiSelection:{...state.aiSelection,selected:null}};await refresh();
+  assert.equal(routeButton("AI VPN").dataset.degraded,"true");
+  assert.equal(routeButton("AI VPN").dataset.on,"false");
+  assert.equal(routeButton("AI VPN").textContent,"Узел?");
+  assert.ok(!routeButton("AI VPN").disabled);
+  button("Диагностика").click();await until(()=>button("AI VPN: Блокировка"));
+  const off=button("AI VPN: Блокировка");off.focus();off.click();
+  await until(()=>off.getAttribute("aria-busy")==="true");
+  assert.equal(doc.activeElement,off);assert.equal(off.disabled,false);
+  assert.equal(button("AI VPN: Через VPN").getAttribute("aria-busy"),null);
+  assert.ok(button("AI VPN: Через VPN").disabled);
+  await until(()=>!off.hasAttribute("aria-busy")&&off.disabled);
+  assert.deepEqual(calls.at(-1),{op:"aiPower",enabled:false});
+  button("Назад").click();await until(()=>routeButton("AI VPN")?.getAttribute("aria-pressed")==="false");
   state={...state,controls:{...state.controls,general:{...route(null),canEnable:false,canDisable:true}}};await refresh();
   assert.ok(routeButton("Обычный VPN").disabled&&!routeButton("Обычный VPN").hasAttribute("aria-pressed"));
   button("Диагностика").click();await until(()=>button("Обычный VPN: Напрямую"));
