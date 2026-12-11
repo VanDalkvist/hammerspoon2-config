@@ -16,8 +16,8 @@ test("delegates exact inputs to injected service and returns confirmed state",as
 });
 test("conflict and error details are sanitized; no automatic retry",async()=>{
   let calls=0;
-  const execute=createCommandHandler({power:async()=>{calls++;throw Object.assign(Error("synthetic secret"),{code:"conflict"});}});
-  assert.deepEqual(await execute({op:"power",enabled:false},signal),{ok:false,code:"unconfirmed"});
+  const execute=createCommandHandler({select:async()=>{calls++;throw Object.assign(Error("synthetic secret"),{code:"conflict"});}});
+  assert.deepEqual(await execute({op:"select",name:"A"},signal),{ok:false,code:"unconfirmed"});
   assert.equal(calls,1);
 });
 test("probe returns observed latency and fresh snapshot",async()=>{
@@ -25,12 +25,13 @@ test("probe returns observed latency and fresh snapshot",async()=>{
   assert.deepEqual(await execute({op:"probe"},signal),{ok:true,state:{mode:"rule"},delays:{A:12,B:null}});
 });
 
-test("AI selection uses its own injected command",async()=>{
-  const calls=[],state={mode:"rule"};
-  const execute=createCommandHandler({selectAi:async(name,s)=>{calls.push([name,s]);return state;}});
-  assert.deepEqual(await execute({op:"selectAi",name:"Demo"},signal),{ok:true,state});
-  assert.deepEqual(calls,[["Demo",signal]]);
-  assert.equal(parseCommand({op:"selectAi",name:"Demo",group:"GLOBAL"}),null);
+test("retired gate capabilities are rejected before reaching service",async()=>{
+  let calls=0;
+  const execute=createCommandHandler({selectAi:async()=>{calls++},power:async()=>{calls++},aiPower:async()=>{calls++}});
+  for(const command of [{op:"selectAi",name:"Demo"},{op:"power",enabled:false},{op:"aiPower",enabled:true}]){
+    assert.equal(parseCommand(command),null);assert.deepEqual(await execute(command,signal),{ok:false,code:"invalid"});
+  }
+  assert.equal(calls,0);
 });
 
 test("only measurement failure with fresh snapshot is scoped to probe; failed refresh is not",async()=>{

@@ -2,13 +2,13 @@ const test=require("node:test");
 const assert=require("node:assert/strict");
 const {start}=require("../modules/vpn-panel/index.js");
 
-function fixture({installed=true}={}){
+function fixture({installed=true,protocol="2",generation="gen-demo"}={}){
   const views=[],tasks=[],timers=[],ticks=[],clipboard=[],opened=[];
   const prefs=new Map();
   let plist={Label:"io.github.metacubex.mihomo",ProgramArguments:["/opt/homebrew/bin/mihomo","-d","/synthetic/Mihomo config"]},copyOK=true,openOK=true,configExists=true;
   const item={setTooltip(){},setClickCallback(fn){this.click=fn;}};
   const hs={
-    fs:{homeDirectory:()=>"/synthetic",exists:p=>p.endsWith(".yaml")||p.endsWith(".yml")?configExists:installed,read:p=>p.endsWith("/current")?"gen-demo\n":"<html>fixture</html>"},
+    fs:{homeDirectory:()=>"/synthetic",exists:p=>p.endsWith(".yaml")||p.endsWith(".yml")?configExists:installed,read:p=>p.endsWith("/current")?generation+"\n":p.endsWith("/protocol")?protocol+"\n":"<html>fixture</html>"},
     menubar:{create:()=>item},
     plist:{fromFile:p=>{assert.equal(p,"/Library/LaunchDaemons/io.github.metacubex.mihomo.plist");return plist;}},
     userdefaults:{get:key=>prefs.get(key)??null,set:(key,value)=>prefs.set(key,value)},
@@ -22,7 +22,7 @@ function fixture({installed=true}={}){
     timer:{doAfter(seconds,fn){const t={seconds,fn,stop(){}};timers.push(t);return t;},doEvery(seconds,fn){const t={seconds,fn,stop(){}};ticks.push(t);return t;}},
     task:{create(bin,args,exit,_,stream){const t={bin,args,exit,stream,start(){},closeInput(){},kill9(){this.killed=true;}};tasks.push(t);return t;}}
   };
-  return {hs,item,views,tasks,timers,ticks,prefs,clipboard,opened,setPlist:p=>{plist=p;},setCopyOK:v=>{copyOK=v;},setOpenOK:v=>{openOK=v;},setConfigExists:v=>{configExists=v;}};
+  return {hs,item,views,tasks,timers,ticks,prefs,clipboard,opened,setGeneration:v=>{generation=v;},setPlist:p=>{plist=p;},setCopyOK:v=>{copyOK=v;},setOpenOK:v=>{openOK=v;},setConfigExists:v=>{configExists=v;}};
 }
 const msg=(id,command={op:"read"})=>JSON.stringify({id,command});
 test("no assets means no active menu item",()=>{
@@ -48,7 +48,7 @@ test("fixed task argv, single flight, result only to original window",()=>{
 });
 test("timeout reports uncertainty and retains task ownership until actual exit",()=>{
   const f=fixture();start(f.hs);f.item.click();const v=f.views[0];
-  assert.equal(v.message(msg(1,{op:"power",enabled:false})),"accepted");
+  assert.equal(v.message(msg(1,{op:"select",name:"A"})),"accepted");
   f.timers.find(t=>t.seconds===35).fn();assert.ok(v.results.some(result=>/unconfirmed/.test(result)));assert.equal(f.tasks[0].killed,true);
   assert.equal(v.message(msg(2)),"busy");
   const deliveries=v.results.filter(result=>result.includes("__vpnDeliver")).length;
@@ -61,11 +61,19 @@ test("unsupported operation never spawns a task",()=>{
   assert.equal(f.tasks.length,0);
 });
 
-test("explicit AI selector command is forwarded without a generic endpoint",()=>{
+test("retired gate actions cannot spawn a native helper",()=>{
   const f=fixture();start(f.hs);f.item.click();
-  const command={op:"selectAi",name:"Demo"};
-  assert.equal(f.views[0].message(msg(1,command)),"accepted");
-  assert.deepEqual(JSON.parse(f.tasks[0].args[4]),command);
+  for(const command of [{op:"selectAi",name:"Demo"},{op:"power",enabled:false},{op:"aiPower",enabled:true}])
+    assert.equal(f.views[0].message(msg(1,command)),"unavailable");
+  assert.equal(f.tasks.length,0);
+});
+test("native host pins generation until reload; incompatible protocol cannot run any helper",()=>{
+  const f=fixture();start(f.hs);f.setGeneration("gen-new");f.item.click();
+  assert.equal(f.views[0].message(msg(1)),"accepted");
+  assert.ok(f.tasks[0].args[3].endsWith("/gen-demo/vpn-helper.mjs"));
+  f.tasks[0].exit(0);
+  assert.ok(f.tasks[1].args[3].endsWith("/gen-demo/vpn-helper.mjs"));
+  const old=fixture({protocol:"1"});assert.ok(start(old.hs));assert.equal(old.item.title,"↻");assert.equal(old.tasks.length,0);assert.equal(old.ticks.length,0);
 });
 
 test("settings copies fixed lifecycle commands and opens only the installed config in default app",()=>{

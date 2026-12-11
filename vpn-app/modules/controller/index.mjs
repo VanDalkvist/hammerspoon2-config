@@ -4,10 +4,8 @@ export function parseCommand(value) {
   const keys=Object.keys(value);
   if(["read","probe","health"].includes(value.op)&&keys.length===1)return {op:value.op};
   if(value.op==="refreshSubscriptions"&&keys.length===2&&(value.id===null||typeof value.id==="string"&&value.id.length>0&&value.id.length<=4096&&!/[\u0000-\u001f\u007f]/u.test(value.id)))return {op:value.op,id:value.id};
-  if(["select","selectAi"].includes(value.op)&&keys.length===2&&typeof value.name==="string"&&value.name.length>0&&value.name.length<=4096&&!/[\u0000-\u001f\u007f]/u.test(value.name))
+  if(value.op==="select"&&keys.length===2&&typeof value.name==="string"&&value.name.length>0&&value.name.length<=4096&&!/[\u0000-\u001f\u007f]/u.test(value.name))
     return {op:value.op,name:value.name};
-  if(["power","aiPower"].includes(value.op)&&keys.length===2&&typeof value.enabled==="boolean")
-    return {op:value.op,enabled:value.enabled};
   return null;
 }
 function errorCode(error) {
@@ -31,9 +29,7 @@ export function createCommandHandler(service) {
         if(result.kind==="measurement_failed")return {ok:false,scope:"probe",state:result.state,code:errorCode(result.cause)};
         return {ok:true,state:result.state,delays:result.delays};
       }
-      const state=command.op==="select"?await service.select(command.name,signal):
-        command.op==="selectAi"?await service.selectAi(command.name,signal):
-        command.op==="power"?await service.power(command.enabled,signal):await service.aiPower(command.enabled,signal);
+      const state=await service.select(command.name,signal);
       return {ok:true,state};
     }catch(error){
       return {ok:false,code:errorCode(error)};

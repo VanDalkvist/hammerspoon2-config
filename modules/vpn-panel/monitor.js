@@ -1,5 +1,7 @@
 const {runHelper}=require("./task.js");
 const INTERVAL=30, TTL=75000;
+const reasons=["endpoint","auth","offline","api","invalid","ambiguous","unavailable","test","config","conflict"];
+const describe=(status,reason)=>({ok:"доступен",failed:"сбой теста",unknown:"неизвестно"}[status])+(reasons.includes(reason)?" ("+reason+")":"");
 const positive=value=>typeof value==="number"&&Number.isFinite(value)&&value>0;
 const flag=name=>typeof name==="string"?name.match(/[\u{1F1E6}-\u{1F1FF}]{2}/u)?.[0]||"":"";
 function title(receipt){
@@ -14,7 +16,7 @@ function createMonitor({hs,item,generation,busy,publish,now=Date.now}){
   function emit(value){
     receipt={seq:++seq,...value};
     item.title=title(receipt);
-    item.setTooltip(receipt.health?"Проверка выбранного узла и DIRECT · "+(receipt.health.node==="ok"?"узел доступен":receipt.health.node==="failed"?"узел недоступен":"узел неизвестен")+" · "+(receipt.health.direct==="ok"?"DIRECT доступен":receipt.health.direct==="failed"?"DIRECT: сбой":"DIRECT неизвестен"):"Состояние соединения неизвестно");
+    item.setTooltip(receipt.health?"Проверка выбранного узла и DIRECT · "+"узел: "+describe(receipt.health.node,receipt.health.nodeReason)+" · DIRECT: "+describe(receipt.health.direct,receipt.health.directReason):"Состояние соединения неизвестно");
     publish(receipt);
   }
   const unknown=error=>({at:0,health:null,state:null,error:error||null});
@@ -39,7 +41,7 @@ function createMonitor({hs,item,generation,busy,publish,now=Date.now}){
         if(!statuses.includes(h.node)||!statuses.includes(h.direct)||h.selected!==null&&typeof h.selected!=="string"||
           h.selected!==null&&h.selected!==result.state.activeProxy||
           h.node==="ok"&&(!h.selected||!positive(h.delay))){emit(unknown("unavailable"));return;}
-        emit({at:now(),health:{selected:h.selected,delay:h.node==="ok"?h.delay:null,node:h.node,direct:h.direct},state:result.state,error:null});
+        emit({at:now(),health:{selected:h.selected,delay:h.node==="ok"?h.delay:null,node:h.node,direct:h.direct,...(reasons.includes(h.nodeReason)?{nodeReason:h.nodeReason}:{}),...(reasons.includes(h.directReason)?{directReason:h.directReason}:{})},state:result.state,error:null});
       },
       onExit(){reading=false;if(wanted&&!busy())refresh();}
     },20);

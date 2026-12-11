@@ -4,6 +4,7 @@ const {createSettingsHandler}=require("./settings.js");
 const {createFavoritesHandler}=require("./favorites.js");
 const {createMonitor}=require("./monitor.js");
 const {runHelper}=require("./task.js");
+const protocol=require("./protocol.js");
 function start(hs) {
   const dir=hs.fs.homeDirectory()+"/.config/Hammerspoon2/vpn-panel";
   const exists=p=>typeof hs.fs.exists==="function"?hs.fs.exists(p):!!hs.fs.attributes(p);
@@ -13,15 +14,20 @@ function start(hs) {
     if(typeof value!=="string"||!/^gen-[A-Za-z0-9]+$/.test(value.trim()))return null;
     const base=dir+"/"+value.trim();
     const html=base+"/panel.html",helper=base+"/vpn-helper.mjs";
-    return exists(html)&&exists(helper)?{html,helper}:null;
+    return exists(html)&&exists(helper)?{html,helper,compatible:exists(base+"/protocol")&&String(hs.fs.read(base+"/protocol")).trim()===protocol}:null;
   }
   const settings=createSettingsHandler(hs,exists);
   const favorites=createFavoritesHandler(hs.userdefaults);
-  if(!generation())return false;
+  const assets=generation();
+  if(!assets)return false;
   if(typeof hs.ui?.webview!=="function"||typeof hs.ui?.window!=="function")return false;
   const item=hs.menubar.create(false);
+  if(!assets.compatible){
+    item.title="↻";item.setTooltip("VPN: требуется update:vpn и Reload Config");
+    return {close(){},stop(){}};
+  }
   let session=null,inflight=false;
-  const monitor=createMonitor({hs,item,generation,busy:()=>inflight,publish:receipt=>{
+  const monitor=createMonitor({hs,item,generation:()=>assets,busy:()=>inflight,publish:receipt=>{
     const current=session;if(!current)return;
     try{current.wv.evalJSResult("window.__vpnHealth?.("+JSON.stringify(receipt)+");",()=>{});}catch{}
   }});
@@ -39,7 +45,7 @@ function start(hs) {
     let envelope;
     try{envelope=JSON.parse(raw);}catch{return "unavailable";}
     const {id,command}=envelope||{};
-    if(!Number.isSafeInteger(id)||id<1||!command||!["read","select","selectAi","power","aiPower","probe","refreshSubscriptions"].includes(command.op))return "unavailable";
+    if(!Number.isSafeInteger(id)||id<1||!command||!["read","select","probe","refreshSubscriptions"].includes(command.op))return "unavailable";
     const mutation=!["read","probe"].includes(command.op);
     inflight=true;
     if(mutation)monitor.invalidate();else monitor.beginRead();
@@ -56,8 +62,6 @@ function start(hs) {
     try{
       const frame=panelFrame(hs.mouse.getCurrentScreen()?.frame,hs.mouse.absolutePosition(),560);
       if(!frame)throw Error("panel frame unavailable");
-      const assets=generation();
-      if(!assets)throw Error("panel assets unavailable");
       const html=hs.fs.read(assets.html);
       if(typeof html!=="string"||!html)throw Error("panel assets unavailable");
       wv=hs.ui.webview();
