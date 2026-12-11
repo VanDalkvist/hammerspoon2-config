@@ -134,8 +134,10 @@ try{
   const selectProvider=id=>page.getByRole('combobox',{name:'Подписка'}).selectOption(id);
   const ready=async()=>{await page.waitForFunction(()=>document.querySelector('[data-selected-summary]')?.textContent.endsWith('125 ms'));};
   const assertColor=async (selector,token)=>{
-    const colors=await page.evaluate(({selector,token})=>{const el=document.querySelector(selector);const ref=document.createElement('span');ref.style.color='var('+token+')';document.body.append(ref);const actual=getComputedStyle(el).color,expected=getComputedStyle(ref).color;ref.remove();return {actual,expected};},{selector,token});
-    assert.equal(colors.actual,colors.expected,'rendered status color '+selector);
+    const colors=await page.evaluate(({selector,token})=>({actual:getComputedStyle(document.querySelector(selector)).color,token:getComputedStyle(document.documentElement).getPropertyValue(token).trim()}),{selector,token});
+    assert.match(colors.token,/^#[0-9a-f]{6}$/i,'expected VPN semantic color token');
+    const rgb=colors.token.slice(1).match(/.{2}/g).map(part=>parseInt(part,16));
+    assert.equal(colors.actual,'rgb('+rgb.join(', ')+')','rendered status color '+selector);
   };
   const refresh=async()=>{await button('Настройки').click();const n=await completed();await button('Обновить').click();await awaitResponse(n);await button('Назад').click();};
   await open();await page.waitForFunction(()=>document.documentElement.dataset.theme==='light');await ready();
