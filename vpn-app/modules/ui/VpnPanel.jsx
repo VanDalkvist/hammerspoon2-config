@@ -65,7 +65,7 @@ export function VpnPanel({controller}){
     </ScrollRegion></>:<>
     <header className="vpn-toolbar" data-tag="Z01" aria-label="Управление серверами">
       <ActionButton className="vpn-icon" data-tag="E01" data-health={health.direct} aria-label="Проверить интернет" title={"Прямой тест через Mihomo: "+statusText[health.direct]+". Нажмите для проверки."} onClick={()=>controller.refreshHealth()}><Icon name="globe"/></ActionButton>
-      <div className="vpn-summary" data-selected-summary title={selectedText+" · "+statusText[health.node]} data-health={health.node}>
+      <div className="vpn-summary" data-selected-summary title={selectedText+" · "+statusText[health.node]} data-health={health.delay!==null?"ok":health.node==="failed"?"failed":"unknown"}>
         <span className="vpn-flag" data-selected-flag aria-hidden="true">{health.flag||(health.name?"●":"—")}</span><span>{latency(health.delay)}</span>
       </div>
       <Divider orientation="vertical" className="vpn-separator"/>
@@ -91,7 +91,7 @@ export function VpnPanel({controller}){
             <button className="vpn-node" title={row.name} aria-pressed={current} aria-disabled={!row.eligible||stale||busy} aria-busy={pending===key} onClick={()=>selectNode(row)}>
               <span className="vpn-name">{row.name}</span><span className="vpn-ms" title={current&&health.node!=="unknown"?"Текущий тест":"Последнее измерение провайдера"}>{pending===key?"…":latency(value)}</span><span className="vpn-mark" aria-hidden="true">{current?"✓":""}</span>
             </button>
-            <ActionButton className="vpn-icon vpn-star vpn-row-star" aria-label={"Избранное: "+row.name} title={row.favorite?"Убрать из избранного":"Добавить в избранное"} aria-pressed={row.favorite} disabled={!favorites.available||favorites.pending} onClick={()=>favorites.toggle(row.name)}><Icon name="star"/></ActionButton>
+            <ActionButton className="vpn-icon vpn-star vpn-row-star" aria-label={"Избранное: "+row.name} title={row.favorite?"Убрать из избранного":"Добавить в избранное"} aria-pressed={row.favorite} disabled={!favorites.available} aria-disabled={favorites.pending} onClick={()=>favorites.toggle(row.name)}><Icon name="star"/></ActionButton>
           </li>;
         })}
       </ul>{!list.rows.length&&<p role="status" className="vpn-empty">{favoritesOnly?"Нет избранных доступных серверов. Добавьте серверы в полном списке.":list.providers.some(p=>p.nodes.length)?"В этой подписке нет доступных серверов. Выберите другую подписку.":"Нет доступных серверов. Проверьте подписки и ручную группу в настройках."}</p>}</>}

@@ -141,3 +141,17 @@ test("expired or invalid sample cannot claim fresh menu latency; stop prevents f
   monitor.refresh();f.tasks[1].stream("stdout",JSON.stringify({ok:true,state:{mode:"rule",tunEnabled:true,activeProxy:"other"},health:{selected:"🇫🇮 A",delay:100,node:"ok",direct:"ok"}}));f.tasks[1].exit(0);assert.equal(f.item.title,"—");
   monitor.stop();monitor.refresh();assert.equal(f.tasks.length,2);
 });
+
+test("monitor invalidates prior healthy menu title when mode changes or system clock goes backwards",()=>{
+  const {createMonitor}=require("../modules/vpn-panel/monitor.js");
+  const f=fixture();let now=5000;
+  const monitor=createMonitor({hs:f.hs,item:f.item,generation:()=>({helper:"/synthetic/helper"}),busy:()=>false,publish:()=>{},now:()=>now});
+  const sample={ok:true,state:{mode:"rule",tunEnabled:true,activeProxy:"🇫🇮 A"},health:{selected:"🇫🇮 A",delay:99,node:"ok",direct:"ok"}};
+  monitor.refresh();f.tasks[0].stream("stdout",JSON.stringify(sample));f.tasks[0].exit(0);
+  assert.equal(f.item.title,"🇫🇮 99 ms");
+  monitor.reconcile({ok:true,state:{...sample.state,mode:"direct"}});assert.equal(f.item.title,"—");
+  monitor.refresh();f.tasks[1].stream("stdout",JSON.stringify(sample));f.tasks[1].exit(0);
+  assert.equal(f.item.title,"🇫🇮 99 ms");
+  now=4000;assert.equal(JSON.parse(monitor.handle(JSON.stringify({op:"read"}))).health,null);assert.equal(f.item.title,"—");
+  monitor.stop();
+});

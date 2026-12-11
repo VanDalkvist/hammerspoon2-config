@@ -18,10 +18,10 @@ function createMonitor({hs,item,generation,busy,publish,now=Date.now}){
     publish(receipt);
   }
   const unknown=error=>({at:0,health:null,state:null,error:error||null});
-  function expire(){if(receipt.at&&now()-receipt.at>TTL)emit(unknown());}
+  function expire(){if(receipt.at&&(now()<receipt.at||now()-receipt.at>TTL))emit(unknown());}
   function invalidate(){epoch++;wanted=true;emit(unknown());}
   function beginRead(){epoch++;wanted=true;}
-  function reconcile(result){if(!result.ok||receipt.health&&result.state?.activeProxy!==receipt.health.selected)invalidate();}
+  function reconcile(result){if(!result.ok||receipt.health&&(result.state?.activeProxy!==receipt.health.selected||result.state?.mode!==receipt.state?.mode||result.state?.tunEnabled!==receipt.state?.tunEnabled))invalidate();}
   function refresh(){
     if(stopped)return;
     expire();

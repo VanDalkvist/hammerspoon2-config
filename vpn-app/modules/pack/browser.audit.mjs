@@ -133,12 +133,17 @@ try{
   const starred=name=>button('Избранное: '+name);
   const selectProvider=id=>page.getByRole('combobox',{name:'Подписка'}).selectOption(id);
   const ready=async()=>{await page.waitForFunction(()=>document.querySelector('[data-selected-summary]')?.textContent.endsWith('125 ms'));};
+  const assertColor=async (selector,token)=>{
+    const colors=await page.evaluate(({selector,token})=>{const el=document.querySelector(selector);const ref=document.createElement('span');ref.style.color='var('+token+')';document.body.append(ref);const actual=getComputedStyle(el).color,expected=getComputedStyle(ref).color;ref.remove();return {actual,expected};},{selector,token});
+    assert.equal(colors.actual,colors.expected,'rendered status color '+selector);
+  };
   const refresh=async()=>{await button('Настройки').click();const n=await completed();await button('Обновить').click();await awaitResponse(n);await button('Назад').click();};
   await open();await page.waitForFunction(()=>document.documentElement.dataset.theme==='light');await ready();
   assert.equal(await page.locator('[data-selected-flag]').textContent(),'🇪🇺');
   assert.equal(await page.locator('[data-provider-count]').textContent(),'18');assert.equal(await nodes().count(),18);
   assert.equal(await page.locator('button[data-route],input[type=search]').count(),0);
   assert.equal(await button('Проверить интернет').getAttribute('data-health'),'ok');
+  await assertColor('button[aria-label="Проверить интернет"]','--vpn-green');await assertColor('[data-selected-summary]','--vpn-green');
   await shot('01-normal-light');
   await starred(names[4]).click();await page.waitForFunction(name=>[...document.querySelectorAll('button')].some(b=>b.getAttribute('aria-label')==='Избранное: '+name&&b.getAttribute('aria-pressed')==='true'),names[4]);
   await starred(other[0]).click();await page.waitForFunction(name=>[...document.querySelectorAll('button')].some(b=>b.getAttribute('aria-label')==='Избранное: '+name&&b.getAttribute('aria-pressed')==='true'),other[0]);
@@ -149,7 +154,7 @@ try{
   await choose('Switzerland');await page.waitForFunction(()=>document.querySelector('[data-selected-flag]')?.textContent==='🇨🇭');await ready();
   assert.equal(selected,other[0]);assert.deepEqual(writes.slice(startWrites),[{path:'/proxies/PROXY',name:other[0]}]);
   assert.equal(await nodes().first().getAttribute('title'),other[0]);
-  await starred(other[0]).click();await page.waitForFunction(()=>document.querySelectorAll('.vpn-node').length===2);
+  await starred(other[0]).click();await page.waitForFunction(name=>[...document.querySelectorAll('button')].some(b=>b.getAttribute('aria-label')==='Избранное: '+name&&b.getAttribute('aria-pressed')==='false'),other[0]);
   assert.equal(await nodes().first().getAttribute('title'),other[0]);assert.equal(await starred(other[0]).getAttribute('aria-pressed'),'false');
   await page.emulateMedia({colorScheme:'dark'});await page.waitForFunction(()=>document.documentElement.dataset.theme==='dark');await shot('03-favorites-dark');
   await button('Избранное').click();await selectProvider('demo');assert.equal(await nodes().count(),16);
@@ -164,9 +169,9 @@ try{
   failNode=true;await button('Проверить интернет').click();
   await page.waitForFunction(()=>document.querySelector('[data-selected-summary]')?.dataset.health==='failed');
   assert.equal(await button('Проверить интернет').getAttribute('data-health'),'ok');
-  assert.ok((await page.locator('[data-selected-summary]').textContent()).endsWith('—'));await shot('05b-node-failed');
+  assert.ok((await page.locator('[data-selected-summary]').textContent()).endsWith('—'));await assertColor('[data-selected-summary]','--vpn-red');await assertColor('button[aria-label="Проверить интернет"]','--vpn-green');await shot('05b-node-failed');
   failNode=false;failDirect=true;await button('Проверить интернет').click();
-  await page.waitForFunction(()=>document.querySelector('button[aria-label="Проверить интернет"]')?.dataset.health==='failed');await ready();
+  await page.waitForFunction(()=>document.querySelector('button[aria-label="Проверить интернет"]')?.dataset.health==='failed');await ready();await assertColor('button[aria-label="Проверить интернет"]','--vpn-red');
   failDirect=false;await button('Проверить интернет').click();await page.waitForFunction(()=>document.querySelector('button[aria-label="Проверить интернет"]')?.dataset.health==='ok');
   await button('Настройки').click();const beforeSettings=commands.length;
   await button('Скопировать команду запуска').click();await page.getByRole('status').filter({hasText:'Команда запуска скопирована'}).waitFor();
