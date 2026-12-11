@@ -44,3 +44,6 @@ Owner approved all-provider list with independent subscription filter, header st
 - Pin selected server immediately beneath header while its row is offscreen; remove pinned strip as soon as actual row is visible. Click-to-scroll proposed for convenience. Provider-filter exclusion behavior and partially visible row policy documented as design decisions.
 - Fix selected latency disappearing after selection. Keep list latency available independently of fresh health failure, with honest last-known semantics. Do not turn failed measurement into healthy menu bar state.
 - Consolidated executable acceptance criteria, carryover install/refresh fixes and current implementation status: [VPN-27](superpowers/plans/2026-12-12-vpn-header-list-acceptance.md). Still OPEN; no new verified release.
+
+## VPN-27 delivery evidence
+All agreed header/list requirements and VPN-25/26 delivery fixes implemented, automated acceptance PASS in VPN 0.10.1. Canonical update: npm --prefix <checkout> run update:vpn. Selected strip normal-flow while actual row outside current list viewport; click-to-scroll; filtered-out active server remains represented by header summary. Row star hover/keyboard focus only; no checkmark. Direct-exception editor remains future discovery. [Receipt](superpowers/plans/2026-12-12-vpn-header-list-acceptance.md). Native acceptance pending.
