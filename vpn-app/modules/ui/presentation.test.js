@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {deriveList,deriveRoute,defaultProvider,selectedFlag} from "./presentation.js";
+import {deriveList,deriveRoute,defaultProvider,selectedFlag,deriveDailyList} from "./presentation.js";
 const state={activeProxy:"A",controls:{select:true},providers:[{id:"one",name:"One",nodes:[{name:"A",delay:31}]},{id:"two",name:"Two",nodes:[{name:"B",delay:54}]}],aiSelection:{selected:"AI only",candidates:["A","AI only"]}};
 test("independent AI candidates have no fabricated provider or latency",()=>{
   assert.equal(defaultProvider(state),"one");
@@ -44,4 +44,13 @@ test("selected country flag follows the authoritative node and independent scope
   assert.equal(selectedFlag({...sample,activeProxy:"🇺🇸 unavailable"},"general",false),"");
   assert.equal(selectedFlag({...sample,aiSelection:{...sample.aiSelection,selected:"AI only"}},"ai",false),"");
   assert.equal(selectedFlag(null,"general",false),"");
+});
+
+test("daily list defaults to every provider, deduplicates selector names and keeps selected visible in favorites",()=>{
+  const mixed={...state,activeProxy:"B",providers:[...state.providers,{id:"three",name:"Third",nodes:[{name:"A",delay:99},{name:"C",delay:60}]}]};
+  assert.deepEqual(deriveDailyList(mixed,"",false,["C"]).rows.map(n=>n.name),["A","B","C"]);
+  assert.deepEqual(deriveDailyList(mixed,"one",false,["C"]).rows.map(n=>n.name),["A"]);
+  const favorites=deriveDailyList(mixed,"one",true,["C","gone"]);
+  assert.deepEqual(favorites.rows.map(n=>[n.name,n.selected,n.favorite]),[["B",true,false],["C",false,true]]);
+  assert.equal(deriveDailyList(mixed,"",true,[]).rows[0].name,"B");
 });
