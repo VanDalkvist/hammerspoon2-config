@@ -59,7 +59,11 @@ body {background:var(--vpn-bg);color:var(--vpn-ink);font-family:var(--font-sans)
 .vpn-shell :is(.vpn-summary,dd)[data-health=ok],.vpn-shell .vpn-icon[data-health=ok] svg {color:var(--vpn-green);}
 .vpn-shell :is(.vpn-summary,dd)[data-health=failed],.vpn-shell .vpn-icon[data-health=failed] svg {color:var(--vpn-red);}
 .vpn-shell :is(.vpn-summary,dd)[data-health=unknown],.vpn-shell .vpn-icon[data-health=unknown] svg {color:var(--vpn-muted);}
-.vpn-list {flex:1;padding-top:4px;}
+.vpn-list-frame {position:relative;display:flex;flex:1;min-height:0;min-width:0;}
+.vpn-list {flex:1;min-height:0;padding-top:4px;}
+.vpn-shell .vpn-pinned {position:absolute;z-index:1;top:0;left:0;right:0;height:31px;display:flex;align-items:center;gap:7px;padding:0 31px 0 7px;text-align:left;background:var(--vpn-selected);color:var(--vpn-green);border-bottom:1px solid var(--vpn-line);border-radius:0 0 var(--radius-sm) var(--radius-sm);}
+.vpn-shell .vpn-pinned:hover:not(:disabled) {background:var(--vpn-selected);}
+.vpn-list-frame:has(.vpn-pinned) .vpn-list {scroll-padding-top:31px;}
 .vpn-list ul {padding:0;margin:0;list-style:none;}
 .vpn-row {display:flex;align-items:center;min-width:0;height:31px;border-radius:var(--radius-sm);}
 .vpn-row[data-current=true] {background:var(--vpn-selected);color:var(--vpn-green);}
@@ -67,12 +71,12 @@ body {background:var(--vpn-bg);color:var(--vpn-ink);font-family:var(--font-sans)
 .vpn-shell .vpn-node[aria-pressed=true] {color:var(--vpn-green);}
 .vpn-shell .vpn-star[aria-pressed=true] {color:var(--vpn-warn);}
 .vpn-star[aria-pressed=true] svg {fill:currentColor;}
-.vpn-shell .vpn-row-star {width:24px;height:28px;}
+.vpn-shell .vpn-row-star {width:24px;height:28px;opacity:0;}
+.vpn-row:hover .vpn-row-star,.vpn-row:focus-within .vpn-row-star {opacity:1;}
 .vpn-row-star svg {width:14px;height:14px;}
 .vpn-list-mode {font-size:var(--vpn-small);color:var(--vpn-muted);}
 .vpn-name {flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .vpn-ms {font-size:var(--vpn-small);color:var(--vpn-muted);font-variant-numeric:tabular-nums;text-align:right;flex:none;}
-.vpn-mark {width:12px;flex:none;color:var(--vpn-green);text-align:center;}
 .vpn-title {flex:1;font-size:var(--size-md-font);font-weight:650;margin:0;}
 .vpn-diagnostics {flex:1;padding:8px 3px;}
 .vpn-diagnostics dl {margin:0;}

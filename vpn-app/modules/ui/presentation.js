@@ -29,3 +29,9 @@ export function refreshScope(state,providerId,favoritesOnly,stale){
   const available=!state||stale||state.providers.some(p=>p.refreshable===true&&(id===null||p.id===id));
   return {id,available};
 }
+
+// A partially visible selected row remains in the list. Only a wholly offscreen
+// row gets a pinned copy; no duplicate for a filtered-out row or missing geometry.
+export function needsPinnedRow(top,bottom,viewportTop,viewportBottom){
+  return viewportBottom>viewportTop&&bottom>top&&(bottom<=viewportTop||top>=viewportBottom);
+}

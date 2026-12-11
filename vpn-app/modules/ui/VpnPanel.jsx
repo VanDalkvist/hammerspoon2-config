@@ -6,6 +6,7 @@ import {commandKey} from "./model.js";
 import {useVpnModel} from "./useVpnModel.js";
 import {useFavorites} from "./useFavorites.js";
 import {DaemonSettings} from "./DaemonSettings.jsx";
+import {usePinnedSelection} from "./usePinnedSelection.js";
 
 const messages={
   unavailable:"Контроллер недоступен. Проверьте запуск Mihomo.",
@@ -38,6 +39,10 @@ export function VpnPanel({controller}){
   const health=deriveHealth(state,receipt,stale,command);
   const refresh=refreshScope(state,providerId,favoritesOnly,stale);
   const selectedText=health.name||"Сервер неизвестен";
+  const activeRow=list.rows.find(row=>row.selected&&!stale);
+  const pinned=usePinnedSelection(root,activeRow?.name,JSON.stringify([diagnostics,list.rows.map(row=>row.name),Object.keys(outcomes),error,favorites.error]));
+  function jumpToSelected(){root?.querySelector('.vpn-list .vpn-row[data-current="true"]')?.scrollIntoView({block:"center"});}
+  const rowLatency=row=>row.selected&&health.node!=="unknown"?health.delay:delays&&Object.hasOwn(delays,row.name)?delays[row.name]:row.delay;
   useEffect(()=>{void run({op:"read"});},[]);
   useEffect(()=>{
     const target=focusTarget.current;
@@ -81,6 +86,8 @@ export function VpnPanel({controller}){
       <ActionButton className="vpn-icon vpn-star" data-tag="E07" aria-label="Избранное" title={favoritesOnly?"Все серверы":"Только избранные"} aria-pressed={favoritesOnly} onClick={()=>setFavoritesOnly(v=>!v)}><Icon name="star"/></ActionButton>
       <ActionButton ref={settingsButton} className="vpn-icon" data-tag="E09" data-warning={stale} aria-label="Настройки" title="Настройки" onClick={openDiagnostics}><Icon name="settings"/></ActionButton>
     </header>
+    <div className="vpn-list-frame">
+    {pinned&&activeRow&&<button className="vpn-pinned" data-pinned-selected aria-label={"Перейти к выбранному серверу: "+activeRow.name} title={activeRow.name} onClick={jumpToSelected}><span className="vpn-name">{activeRow.name}</span><span className="vpn-ms">{latency(rowLatency(activeRow))}</span></button>}
     <ScrollRegion className="vpn-list" data-tag="Z02" label="Серверы" stableGutter={false}>
       {error&&<div className="vpn-notice" role="alert"><strong>{state?"Данные устарели":"Не удалось получить состояние"}</strong><p>{error}</p><ActionButton variant="accent" className="vpn-detail-action" data-tag="E10" disabled={busy&&pending!=="read"} actionState={pending==="read"?"pending":undefined} onClick={()=>run({op:"read"})}>Обновить</ActionButton></div>}
       {Object.entries(outcomes).map(([op,result])=><div key={op} className="vpn-notice" role="status" data-operation={op}>
@@ -94,15 +101,15 @@ export function VpnPanel({controller}){
         {list.rows.map(row=>{
           const key="select:"+row.name;
           const current=row.selected&&!stale;
-          const value=current&&health.node!=="unknown"?health.delay:delays&&Object.hasOwn(delays,row.name)?delays[row.name]:row.delay;
+          const value=rowLatency(row);
           return <li key={row.name} className="vpn-row" data-current={current}>
             <button className="vpn-node" title={row.name} aria-pressed={current} aria-disabled={!row.eligible||stale||busy} aria-busy={pending===key} onClick={()=>selectNode(row)}>
-              <span className="vpn-name">{row.name}</span><span className="vpn-ms" title={current&&health.node!=="unknown"?"Текущий тест":"Последнее измерение провайдера"}>{pending===key?"…":latency(value)}</span><span className="vpn-mark" aria-hidden="true">{current?"✓":""}</span>
+              <span className="vpn-name">{row.name}</span><span className="vpn-ms" title={current&&health.node!=="unknown"?"Текущий тест":"Последнее измерение провайдера"}>{pending===key?"…":latency(value)}</span>
             </button>
             <ActionButton className="vpn-icon vpn-star vpn-row-star" aria-label={"Избранное: "+row.name} title={row.favorite?"Убрать из избранного":"Добавить в избранное"} aria-pressed={row.favorite} disabled={!favorites.available} aria-disabled={favorites.pending} onClick={()=>favorites.toggle(row.name)}><Icon name="star"/></ActionButton>
           </li>;
         })}
       </ul>{!list.rows.length&&<p role="status" className="vpn-empty">{favoritesOnly?"Нет избранных доступных серверов. Добавьте серверы в полном списке.":list.providers.some(p=>p.nodes.length)?"В этой подписке нет доступных серверов. Выберите другую подписку.":"Нет доступных серверов. Проверьте подписки и ручную группу в настройках."}</p>}</>}
-    </ScrollRegion></>}
+    </ScrollRegion></div></>}
   </main>;
 }
