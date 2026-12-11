@@ -160,8 +160,10 @@ try{
   assert.equal(await starred(names[4]).evaluate(el=>getComputedStyle(el).opacity),'0');
   await nodes().filter({hasText:'Finland'}).hover();await page.waitForFunction(()=>getComputedStyle(document.querySelector('button[aria-label="Избранное: 🇫🇮 Finland"]')).opacity==='1');
   await page.mouse.move(1,1);await page.waitForFunction(()=>getComputedStyle(document.querySelector('button[aria-label="Избранное: 🇫🇮 Finland"]')).opacity==='0');
-  await starred(names[4]).focus();await page.waitForFunction(()=>getComputedStyle(document.querySelector('button[aria-label="Избранное: 🇫🇮 Finland"]')).opacity==='1');
-  await page.locator('.vpn-list').focus();
+  await nodes().filter({hasText:'Finland'}).focus();await page.keyboard.press('Tab');
+  assert.equal(await starred(names[4]).evaluate(el=>el===document.activeElement),true);
+  await page.waitForFunction(()=>getComputedStyle(document.querySelector('button[aria-label="Избранное: 🇫🇮 Finland"]')).opacity==='1');
+  await page.mouse.click(1,1);
   assert.equal(await page.locator('button[data-route],input[type=search]').count(),0);
   assert.equal(await button('Проверить интернет').getAttribute('data-health'),'ok');
   await assertColor('button[aria-label="Проверить интернет"] svg','--vpn-green');await assertColor('[data-selected-summary]','--vpn-green');
@@ -202,7 +204,9 @@ try{
   // Regression: first ordinary row must be clickable even while the selected node is pinned below.
   await choose('Germany');await page.waitForFunction(()=>document.querySelector('[data-selected-flag]')?.textContent==='🇩🇪');await ready();
   assert.equal(general,'DIRECT');assert.equal(aiGate,'REJECT');assert.equal(await nodes().count(),18);
-  await scrollTop();await pin.waitFor({state:'detached'});await shot('05-missing-gates');
+  await scrollTop();await pin.waitFor({state:'detached'});
+  await page.mouse.move(1,1);await page.waitForFunction(()=>getComputedStyle(document.querySelector('button[aria-label="Избранное: 🇩🇪 Germany"]')).opacity==='0');
+  await shot('05-missing-gates');
   await scrollBottom();await pin.waitFor({state:'visible'});assert.equal(await pin.getAttribute('title'),names[0]);await shot('05a-pinned-above');
   await pin.click();await pin.waitFor({state:'detached'});
   failNode=true;await button('Проверить интернет').click();
