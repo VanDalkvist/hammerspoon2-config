@@ -20,7 +20,7 @@ export function deriveHealth(state,receipt,stale,pending,now=Date.now()){
   const same=Boolean(name&&sample?.selected===name&&!["select","refreshSubscriptions"].includes(pending?.op));
   const node=same?sample.node:"unknown";
   const delay=node==="ok"&&positive(sample.delay)&&state.mode==="rule"&&state.tunEnabled===true?sample.delay:null;
-  return {name,flag:flag(name),direct:sample?.direct||"unknown",node,delay};
+  return {name,flag:flag(name),direct:sample?.direct||"unknown",node,delay,...(same&&sample.nodeReason?{nodeReason:sample.nodeReason}:{}),...(sample?.directReason?{directReason:sample.directReason}:{})};
 }
 
 export function subscriptionLabel(name,count){return name+" ("+count+")";}
@@ -52,4 +52,24 @@ export function retainLatency(state,previous){
     else if(!values.has(node.name)&&Object.hasOwn(previous,node.name)&&positive(previous[node.name]))values.set(node.name,previous[node.name]);
   }
   return Object.fromEntries(values);
+}
+
+// Drop a manual override when the authoritative provider observation changes.
+// Native history time identifies even equal-valued new measurements.
+export function reconcileDelays(previous,state,delays){
+  if(!delays||!previous)return null;
+  const inventory=s=>{
+    const nodes=new Map();
+    for(const provider of s.providers)for(const node of provider.nodes){
+      const entries=nodes.get(node.name)||[];
+      entries.push([provider.id,node.measuredAt??null,node.delay??null]);
+      nodes.set(node.name,entries);
+    }
+    return nodes;
+  };
+  const old=inventory(previous),next=inventory(state);
+  return Object.fromEntries(Object.entries(delays).filter(([name])=>{
+    const a=old.get(name),b=next.get(name);
+    return a&&b&&JSON.stringify(a)===JSON.stringify(b);
+  }));
 }

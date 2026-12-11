@@ -19,6 +19,8 @@ const messages={
   invalid:"Сервер недоступен для текущего селектора."
 };
 const statusText={ok:"Доступен",failed:"Сбой теста",unknown:"Неизвестно"};
+const healthReasons={endpoint:"API узла недоступен",auth:"Ошибка авторизации",offline:"Нет ответа контроллера",api:"Ошибка API",invalid:"Некорректный ответ",ambiguous:"Неоднозначный узел",unavailable:"Проверка недоступна",test:"HTTPS-тест не прошёл"};
+const describeHealth=(status,reason)=>statusText[status]+(healthReasons[reason]?" · "+healthReasons[reason]:"");
 function Icon({name}){
   return <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
     {name==="globe"?<><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></>:name==="ping"?<path d="M2 12h5l3-7 4 14 3-7h5"/>:name==="star"?<path d="m12 3 2.8 5.8 6.4.9-4.6 4.5 1.1 6.3-5.7-3-5.7 3 1.1-6.3-4.6-4.5 6.4-.9L12 3z"/>:name==="settings"?<><path d="M10 2h4l.6 3.1 1.6.9 3-1 2 3.5-2.4 2.1v1.8l2.4 2.1-2 3.5-3-1-1.6.9L14 22h-4l-.6-3.1-1.6-.9-3 1-2-3.5 2.4-2.1v-1.8L2.8 9.5l2-3.5 3 1 1.6-.9L10 2z"/><circle cx="12" cy="12" r="3"/></>:name==="back"?<path d="m15 5-7 7 7 7"/>:<><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></>}
@@ -62,17 +64,17 @@ export function VpnPanel({controller}){
       {error&&<p role="alert">{state?"Данные устарели. ":"Не удалось получить состояние. "}{error}</p>}
       <dl><div><dt>Контроллер</dt><dd>{stale?"Состояние неизвестно":state?"Доступен":"Подключение"}</dd></div>
         {state&&<><div><dt>Режим</dt><dd>{state.mode} · TUN {state.tunEnabled==null?"—":state.tunEnabled?"вкл.":"выкл."}</dd></div><div><dt>Ручная группа</dt><dd>{state.group}</dd></div></>}
-        <div><dt>Прямой тест</dt><dd data-health={health.direct}>{statusText[health.direct]}</dd></div>
+        <div><dt>Прямой тест</dt><dd data-health={health.direct}>{describeHealth(health.direct,health.directReason)}</dd></div>
         <div><dt>Выбранный узел</dt><dd>{selectedText}</dd></div>
-        <div><dt>Тест узла</dt><dd data-health={health.node}>{statusText[health.node]}{health.delay!==null?" · "+latency(health.delay):""}</dd></div>
+        <div><dt>Тест узла</dt><dd data-health={health.node}>{describeHealth(health.node,health.nodeReason)}{health.delay!==null?" · "+latency(health.delay):""}</dd></div>
       </dl>
       <p>Проверки HTTPS через DIRECT и выбранный узел Mihomo. Доступность остальных сайтов и фактическая маршрутизация зависят от правил.</p>
       <DaemonSettings controller={controller}/>
       <ActionButton className="vpn-detail-action" data-tag="E13" aria-pressed={markup!=="off"} onClick={()=>setMarkup(m=>m==="off"?"addresses":"off")}>Адреса интерфейса</ActionButton>
     </ScrollRegion></>:<>
     <header className="vpn-toolbar" data-tag="Z01" aria-label="Управление серверами">
-      <ActionButton className="vpn-icon" data-tag="E01" data-health={health.direct} aria-label="Проверить интернет" title={"Прямой тест через Mihomo: "+statusText[health.direct]+". Нажмите для проверки."} onClick={()=>controller.refreshHealth()}><Icon name="globe"/></ActionButton>
-      <div className="vpn-summary" data-selected-summary title={selectedText+" · "+statusText[health.node]} data-health={health.delay!==null?"ok":health.node==="failed"?"failed":"unknown"}>
+      <ActionButton className="vpn-icon" data-tag="E01" data-health={health.direct} aria-label="Проверить интернет" title={"Прямой тест через Mihomo: "+describeHealth(health.direct,health.directReason)+". Нажмите для проверки."} onClick={()=>controller.refreshHealth()}><Icon name="globe"/></ActionButton>
+      <div className="vpn-summary" data-selected-summary title={selectedText+" · "+describeHealth(health.node,health.nodeReason)} data-health={health.delay!==null?"ok":health.node==="failed"?"failed":"unknown"}>
         <span className="vpn-flag" data-selected-flag aria-hidden="true">{health.flag||(health.name?"●":"—")}</span><span>{latency(health.delay)}</span>
       </div>
       <Divider orientation="vertical" className="vpn-separator"/>

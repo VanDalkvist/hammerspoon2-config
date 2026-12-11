@@ -56,3 +56,14 @@ test("retain numeric history if the selected node readback replaces it with null
   m=settle(m,refresh,{ok:true,scope:"refreshSubscriptions",state:after,outcomes:[{id:"two",status:"updated"}]});
   assert.equal(Object.hasOwn(m.lastKnown,"B"),false);
 });
+
+test("new authoritative history supersedes manual failure and vanished nodes do not inherit stale override",()=>{
+  const read={op:"read"},probe={op:"probe"};
+  const first={...snapshot,providers:[{id:"one",nodes:[{name:"A",delay:null,measuredAt:1000}]},{id:"two",nodes:[{name:"B",delay:31,measuredAt:1000}]}]};
+  let m=settle(start(initialModel,read),read,{ok:true,state:first});
+  m=settle(start(m,probe),probe,{ok:true,state:first,delays:{A:null,B:42}});
+  const newer={...first,providers:[{id:"one",nodes:[{name:"A",delay:75,measuredAt:2000}]},first.providers[1]]};
+  m=health(m,{seq:1,state:newer});assert.equal(Object.hasOwn(m.delays,"A"),false);assert.equal(m.delays.B,42);
+  m=health(m,{seq:2,state:{...newer,providers:[newer.providers[0]]}});
+  m=health(m,{seq:3,state:newer});assert.equal(Object.hasOwn(m.delays,"B"),false);
+});

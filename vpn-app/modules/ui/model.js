@@ -1,4 +1,4 @@
-import {retainLatency} from "./presentation.js";
+import {retainLatency,reconcileDelays} from "./presentation.js";
 // Presentation Model: observations and explicit command outcomes have independent lifetimes.
 export const initialModel={snapshot:null,pending:null,error:null,providerChoice:null,receipt:null,delays:null,lastKnown:{},outcomes:{}};
 export function commandKey(command){return !command?"":command.op==="select"?"select:"+command.name:command.op;}
@@ -6,7 +6,7 @@ export function selectedProvider(model){
   return model.snapshot?.providers.some(p=>p.id===model.providerChoice)?model.providerChoice:"";
 }
 function observed(model,state){
-  return {...model,snapshot:state,error:null,lastKnown:retainLatency(state,model.lastKnown),providerChoice:state.providers.some(p=>p.id===model.providerChoice)?model.providerChoice:null};
+  return {...model,snapshot:state,error:null,delays:reconcileDelays(model.snapshot,state,model.delays),lastKnown:retainLatency(state,model.lastKnown),providerChoice:state.providers.some(p=>p.id===model.providerChoice)?model.providerChoice:null};
 }
 export function transition(model,event){
   if(event.type==="provider")return {...model,providerChoice:event.id||null};
