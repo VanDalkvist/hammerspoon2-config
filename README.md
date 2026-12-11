@@ -68,19 +68,15 @@ Manual controls: immediate WebView request feedback, sanitized helper failure re
 ## Enrich event (vArc SDK)
 Install/link builds the portable Seeds public entry from the exact Git SDK pin (authenticated GitHub access) with a development-only esbuild step. Runtime JS imports the generated CommonJS bundle. `desktop-utilities.js` selects the local Self Zero launcher and injects Publisher into job actions. Publisher uses native task argument arrays for uuidgen and `varc publish`; no shell intermediary for Enrich. When the bundle is missing, Enrich is disabled and the other desktop utilities remain available. On a linked checkout after SDK dependency changes, run `npm install --ignore-scripts && npm run build:seeds`, then reload. The launcher path belongs to the composition; other scheduler actions are unchanged. Sender acceptance must match the Seed id; native Mac click remains unverified.
 
-## VPN microapp (development WIP)
+## VPN microapp
 
-Optional native menu-bar panel for the existing Mihomo controller. React + Vanya UI, live subscription selection, original node names, current selection and latency. Separate general and AI controls target existing GENERAL-GATE and AI-GATE selectors. Manual selection changes only the configured selector in every layout. AI node selection is an explicit action in the routing settings. AI membership is independent of the ordinary selector; missing ordinary group blocks ordinary selection only. Route labels are provided by the adapter. A failed latency measurement preserves controls only when a fresh snapshot is obtained. Route controls operate independently in Rule mode. Global mode is read-only; there is no automatic activation or AI mirroring. Ultimate VPN integrations are retired. Unsupported route controls show their reason in diagnostics. No config migration, TUN mutation or daemon lifecycle operation. A controller response is not a traffic protection guarantee.
+Optional native menu-bar panel for the existing Mihomo controller. Selected country and fresh measured latency in the menu bar, compact daily list across subscriptions, local favorites, manual group ping and explicit HTTP subscription updates. Globe shows sampled DIRECT reachability; the selected node is measured independently. Existing rules and daemon settings remain unchanged. Current route health and last-known list latency have separate meanings.
 
-The short-lived Node helper composes the shared `mihomo-daemon/vpn-control` service and private connection loader. No credentials, subscription URLs or arbitrary REST request interface in the WebView. Assets are installed as complete immutable generations, switched with one local pointer; no automatic activation before local artifacts exist.
-
-The provider release v0.5.0 is published. Use Node 26+ on the Mac and authenticated Git access:
+Use Node 26+ on the Mac and authenticated Git access. Update from any directory:
 
 ```sh
-npm --prefix vpn-app install --ignore-scripts --allow-git=all
-npm run test:vpn
-npm --prefix vpn-app run install:panel
+git -C "$HOME/Projects/hammerspoon2-config" pull --ff-only
+npm --prefix "$HOME/Projects/hammerspoon2-config" run update:vpn
 ```
 
-Reload Hammerspoon after installing. Click VPN in the menu bar. Copy-mode users also need the normal copy installer for the native entrypoint. To disable, remove the local `vpn-panel/current` pointer and reload. Old generations may be removed manually after all windows close. Existing dashboard/desktop utilities stay available. The build runs the strict Vanya UI source lint and compiled CSS check before installation. Cloudflare CI confirms dependency resolution, build and synthetic DOM interaction. Actual macOS/WebKit appearance and live controller acceptance remain pending. See [plan](docs/superpowers/plans/2026-12-10-vpn-microapp.md) and [review log](docs/arch-improvement/review-log.md).
-
+The canonical update script uses project-scoped Git permission, builds both assets, handles linked or copied native configuration, backs up changed copied files and atomically publishes an immutable asset generation. Reload Config in Hammerspoon 2 afterward. No global npm changes. CI calls the same script with `--deps-only`; test via `npm run test:vpn`. Native macOS appearance, actual routing and controller acceptance require device smoke. To disable the optional panel, remove the local `vpn-panel/current` pointer and reload. See [current acceptance plan](docs/superpowers/plans/2026-12-12-vpn-header-list-acceptance.md) and [review log](docs/arch-improvement/review-log.md).

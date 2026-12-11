@@ -9,7 +9,7 @@ if [ -f "$CONFIG/init.js" ] && grep -Fq "// BEGIN managed Hammerspoon checkout" 
   exit 1
 fi
 
-(cd "$ROOT" && npm install --ignore-scripts && npm run build:seeds)
+(cd "$ROOT" && npm install --ignore-scripts --allow-git=all && npm run build:seeds)
 mkdir -p "$CONFIG/modules" "$HOME/Screenshots"
 BACKUP="$(mktemp -d "$CONFIG/backup.XXXXXX")"
 if [ -f "$CONFIG/init.js" ]; then
@@ -36,10 +36,12 @@ rm -f "$TMP"
 # Source-of-truth entrypoints in the repository; preserve other local code.
 while IFS= read -r line; do
   [ -n "$line" ] || continue
+  case "$line" in *'require("./modules/vpn-panel/index.js")'*|'catch (error) { console.error("[VPN] Loader unavailable"); }') continue;; esac
   if ! grep -Fxq "$line" "$CONFIG/init.js"; then
     printf '\n%s\n' "$line" >> "$CONFIG/init.js"
   fi
 done < "$ROOT/init.js"
+node "$ROOT/scripts/vpn-native-install.js" merge-init "$ROOT" "$CONFIG" "$BACKUP"
 
 defaults write com.apple.screencapture location -string "$HOME/Screenshots"
 defaults write com.apple.screencapture location-screenshot -string "$HOME/Screenshots"
