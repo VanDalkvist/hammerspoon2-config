@@ -2,7 +2,7 @@ const test=require("node:test");
 const assert=require("node:assert/strict");
 const {start}=require("../modules/vpn-panel/index.js");
 
-function fixture({installed=true,protocol="2",generation="gen-demo"}={}){
+function fixture({installed=true,protocol="3",generation="gen-demo"}={}){
   const views=[],tasks=[],timers=[],ticks=[],clipboard=[],opened=[];
   const prefs=new Map();
   let plist={Label:"io.github.metacubex.mihomo",ProgramArguments:["/opt/homebrew/bin/mihomo","-d","/synthetic/Mihomo config"]},copyOK=true,openOK=true,configExists=true;
@@ -190,4 +190,18 @@ test("subscription preference survives destroying and reopening the native WebVi
   assert.deepEqual(call(first,{op:"set",id:""}),{ok:false});
   assert.deepEqual(call(f.views[1],{op:"read"}),{ok:true,id:"vless-space"});
   assert.equal(f.tasks.length,0);
+});
+
+test("subscription preference validates fixed key, confirms write and survives host restart",()=>{
+  const {createProviderChoiceHandler}=require("../modules/vpn-panel/favorites.js");
+  const f=fixture(),handler=createProviderChoiceHandler(f.hs.userdefaults);
+  const call=body=>JSON.parse(handler(JSON.stringify(body)));
+  assert.deepEqual(call({op:"set",id:"one"}),{ok:true,id:"one"});
+  for(const body of [{op:"set",id:"\n"},{op:"set",id:"one",key:"other"},{op:"read",key:"other"},{op:"set",id:null}])assert.deepEqual(call(body),{ok:false});
+  assert.deepEqual([...f.prefs],[["vanya.vpn.providerChoice","one"]]);
+  start(f.hs);f.item.click();
+  assert.deepEqual(JSON.parse(f.views[0].handlers.vpnProviderChoice('{"op":"read"}')),{ok:true,id:"one"});
+  assert.deepEqual(call({op:"set",id:""}),{ok:true,id:""});
+  const failed=createProviderChoiceHandler({get:()=>"old",set(){}});
+  assert.deepEqual(JSON.parse(failed('{"op":"set","id":"new"}')),{ok:false});
 });

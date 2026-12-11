@@ -6,7 +6,7 @@ export function selectedProvider(model){
   return model.snapshot?.providers.some(p=>p.id===model.providerChoice)?model.providerChoice:"";
 }
 function observed(model,state){
-  return {...model,snapshot:state,error:null,delays:reconcileDelays(model.snapshot,state,model.delays),lastKnown:retainLatency(state,model.lastKnown),providerChoice:state.providers.some(p=>p.id===model.providerChoice)?model.providerChoice:null};
+  return {...model,snapshot:state,error:null,delays:reconcileDelays(model.snapshot,state,model.delays),lastKnown:retainLatency(state,model.lastKnown)};
 }
 export function transition(model,event){
   if(event.type==="provider")return {...model,providerChoice:event.id||null};

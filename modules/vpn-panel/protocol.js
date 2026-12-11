@@ -1,2 +1,2 @@
 // Native host and immutable panel/helper generation share one exact protocol epoch.
-module.exports="2";
+module.exports="3";

@@ -1,7 +1,7 @@
 // Native lifecycle and transport only. No credentials or raw controller responses here.
 const {panelFrame}=require("../menu-ui.js");
 const {createSettingsHandler}=require("./settings.js");
-const {createFavoritesHandler}=require("./favorites.js");
+const {createFavoritesHandler,createProviderChoiceHandler}=require("./favorites.js");
 const {createMonitor}=require("./monitor.js");
 const {runHelper}=require("./task.js");
 const protocol=require("./protocol.js");
@@ -18,6 +18,7 @@ function start(hs) {
   }
   const settings=createSettingsHandler(hs,exists);
   const favorites=createFavoritesHandler(hs.userdefaults);
+  const providerChoice=createProviderChoiceHandler(hs.userdefaults);
   const assets=generation();
   if(!assets)return false;
   if(typeof hs.ui?.webview!=="function"||typeof hs.ui?.window!=="function")return false;
@@ -72,6 +73,7 @@ function start(hs) {
       wv.onMessage("vpnRequest",raw=>request(current,raw));
       wv.onMessage("vpnSettings",raw=>session===current?settings(raw):"unavailable");
       wv.onMessage("vpnFavorites",raw=>session===current?favorites(raw):JSON.stringify({ok:false}));
+      wv.onMessage("vpnProviderChoice",raw=>session===current?providerChoice(raw):JSON.stringify({ok:false}));
       wv.onMessage("vpnHealth",raw=>session===current?monitor.handle(raw):JSON.stringify(null));
       wv.loadHTML(html);
       win.onHide(()=>{if(session===current)close();}).show();

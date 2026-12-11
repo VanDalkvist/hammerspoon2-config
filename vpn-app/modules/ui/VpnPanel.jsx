@@ -30,7 +30,7 @@ function latency(value){return typeof value==="number"&&value>0?Math.round(value
 export function VpnPanel({controller}){
   const [root,setRoot]=useState(null),[markup,setMarkup]=useState("off");
   useMarkup({root,scope:"vpn",mode:markup});
-  const {snapshot:state,pending:command,error:errorCode,receipt,providerId,chooseProvider,run,delays,lastKnown,outcomes,dismiss}=useVpnModel(controller);
+  const {snapshot:state,pending:command,error:errorCode,receipt,providerId,chooseProvider,preference,reloadPreference,run,delays,lastKnown,outcomes,dismiss}=useVpnModel(controller);
   const favorites=useFavorites(controller);
   const [favoritesOnly,setFavoritesOnly]=useState(false),[diagnostics,setDiagnostics]=useState(false);
   const settingsButton=useRef(null),backButton=useRef(null),focusTarget=useRef("");
@@ -79,12 +79,12 @@ export function VpnPanel({controller}){
       </div>
       <Divider orientation="vertical" className="vpn-separator"/>
       <div className="vpn-provider">
-        {favoritesOnly?<span className="vpn-name vpn-list-mode" data-provider-count>{subscriptionLabel("Избранное",list.count)}</span>:<select data-tag="E06" data-provider-count aria-label="Подписка" title={subscriptionLabel(list.provider?.name||"Все подписки",list.count)} value={providerId} disabled={!list.providers.length} onChange={event=>chooseProvider(event.currentTarget.value)}>
+        {favoritesOnly?<span className="vpn-name vpn-list-mode" data-provider-count>{subscriptionLabel("Избранное",list.count)}</span>:<select data-tag="E06" data-provider-count aria-label="Подписка" title={subscriptionLabel(list.provider?.name||"Все подписки",list.count)} value={providerId} disabled={!preference.ready||preference.pending||!list.providers.length} onChange={event=>chooseProvider(event.currentTarget.value)}>
           <option value="">{subscriptionLabel("Все подписки",deriveDailyList(state,"",false,[]).count)}</option>{list.providers.map(p=><option key={p.id} value={p.id}>{subscriptionLabel(p.name,deriveDailyList(state,p.id,false,[]).count)}</option>)}
         </select>}
 
       </div>
-      <ActionButton className="vpn-icon" data-tag="E14" aria-label="Обновить подписки" title={refresh.available?(refresh.id?"Обновить выбранную подписку":"Обновить все HTTP-подписки"):"Нет доступных HTTP-подписок"} disabled={!refresh.available||busy&&pending!=="refreshSubscriptions"} actionState={pending==="refreshSubscriptions"?"pending":undefined} onClick={()=>run({op:"refreshSubscriptions",id:refresh.id})}>{pending!=="refreshSubscriptions"&&<Icon name="refresh"/>}</ActionButton>
+      <ActionButton className="vpn-icon" data-tag="E14" aria-label="Обновить подписки" title={refresh.available?(refresh.id?"Обновить выбранную подписку":"Обновить все HTTP-подписки"):"Нет доступных HTTP-подписок"} disabled={!refresh.available||!preference.ready||preference.pending||busy&&pending!=="refreshSubscriptions"} actionState={pending==="refreshSubscriptions"?"pending":undefined} onClick={()=>run({op:"refreshSubscriptions",id:refresh.id})}>{pending!=="refreshSubscriptions"&&<Icon name="refresh"/>}</ActionButton>
       <ActionButton className="vpn-icon" data-tag="E15" aria-label="Пинг серверов" title="Измерить задержки всех серверов ручной группы" disabled={!state?.controls.select||stale||busy&&pending!=="probe"} actionState={pending==="probe"?"pending":undefined} onClick={()=>run({op:"probe"})}>{pending!=="probe"&&<Icon name="ping"/>}</ActionButton>
       <ActionButton className="vpn-icon vpn-star" data-tag="E07" aria-label="Избранное" title={favoritesOnly?"Все серверы":"Только избранные"} aria-pressed={favoritesOnly} onClick={()=>setFavoritesOnly(v=>!v)}><Icon name="star"/></ActionButton>
       <ActionButton ref={settingsButton} className="vpn-icon" data-tag="E09" data-warning={stale} aria-label="Настройки" title="Настройки" onClick={openDiagnostics}><Icon name="settings"/></ActionButton>
@@ -98,6 +98,7 @@ export function VpnPanel({controller}){
         {(!result.ok||!result.readback)&&<p>{op==="refreshSubscriptions"?(result.items.length?result.items.filter(x=>x.status!=="updated").map(x=>list.providers.find(p=>p.id===x.id)?.name||x.id).join(", ")+" · обновление не подтверждено.":"Обновление подписок не подтверждено."):(messages[result.code]||messages.unavailable)}{!result.readback?" Состояние требует проверки.":""}</p>}
         <ActionButton variant="accent" onClick={()=>dismiss(op)}>Закрыть</ActionButton>
       </div>)}
+      {preference.error&&<div className="vpn-notice" role="status">Выбор подписки не сохранён или недоступен. <ActionButton variant="accent" disabled={preference.pending} onClick={reloadPreference}>Повторить</ActionButton></div>}
       {favorites.error&&<div className="vpn-notice" role="status">Избранное недоступно. <ActionButton variant="accent" disabled={favorites.pending} onClick={favorites.reload}>Повторить</ActionButton></div>}
       {!state&&!error&&<p className="vpn-empty" role="status">Подключение к Mihomo…</p>}
       {state&&<><ul aria-label="Список серверов">

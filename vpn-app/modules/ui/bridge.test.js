@@ -51,3 +51,16 @@ test("native favorite and health ports stay independent of user selector request
   unsubscribe();f.host.__vpnHealth({seq:3,health:null});assert.deepEqual(seen,[2]);
   f.host.__vpnDeliver(f.sent[0].id,{ok:true});await first;
 });
+
+test("subscription preference has a fixed independent port and confirmed identity",async()=>{
+  const f=fixture(),calls=[];
+  let id="";
+  f.host.webkit.messageHandlers.vpnProviderChoice={postMessage(raw){const body=JSON.parse(raw);calls.push(body);if(body.op==="set")id=body.id;return Promise.resolve(JSON.stringify({ok:true,id}));}};
+  assert.deepEqual(await f.bridge.providerChoice("read"),{ok:true,id:""});
+  assert.deepEqual(await f.bridge.providerChoice("set","one"),{ok:true,id:"one"});
+  assert.deepEqual(await f.bridge.providerChoice("set",""),{ok:true,id:""});
+  assert.deepEqual(calls,[{op:"read"},{op:"set",id:"one"},{op:"set",id:""}]);
+  f.host.webkit.messageHandlers.vpnProviderChoice.postMessage=()=>Promise.resolve('{"ok":true,"id":"wrong"}');
+  assert.deepEqual(await f.bridge.providerChoice("set","one"),{ok:false});
+  assert.deepEqual(await f.bridge.providerChoice("arbitrary"),{ok:false});
+});

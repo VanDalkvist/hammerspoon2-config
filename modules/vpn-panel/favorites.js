@@ -25,4 +25,28 @@ function createFavoritesHandler(store){
     }catch{return fail();}
   };
 }
-module.exports={createFavoritesHandler};
+// A separate fixed key for the view filter; neither controller state nor favorites.
+const PROVIDER_KEY="vanya.vpn.providerChoice";
+const validId=id=>id===""||validName(id);
+function createProviderChoiceHandler(store){
+  const fail=()=>JSON.stringify({ok:false});
+  function read(){
+    const id=store.get(PROVIDER_KEY)??"";
+    if(!validId(id))throw Error("invalid provider preference");
+    return id;
+  }
+  return raw=>{
+    if(typeof raw!=="string"||raw.length>32768)return fail();
+    try{
+      const data=JSON.parse(raw);
+      if(!data||typeof data!=="object"||Array.isArray(data))return fail();
+      const keys=Object.keys(data);
+      if(data.op==="read"&&keys.length===1)return JSON.stringify({ok:true,id:read()});
+      if(data.op!=="set"||keys.length!==2||!validId(data.id))return fail();
+      store.set(PROVIDER_KEY,data.id);
+      if(read()!==data.id)return fail();
+      return JSON.stringify({ok:true,id:data.id});
+    }catch{return fail();}
+  };
+}
+module.exports={createFavoritesHandler,createProviderChoiceHandler};

@@ -23,6 +23,14 @@ export function createBridge(host,clock=globalThis) {
         return result?.ok&&Array.isArray(result.names)&&result.names.every(n=>typeof n==="string")?result:{ok:false};
       }catch{return {ok:false};}
     },
+    async providerChoice(op,id){
+      if(op!=="read"&&op!=="set")return {ok:false};
+      try{
+        const raw=await host.webkit.messageHandlers.vpnProviderChoice.postMessage(JSON.stringify(op==="set"?{op,id}:{op}));
+        const result=JSON.parse(raw);
+        return result?.ok&&typeof result.id==="string"&&(op==="read"||result.id===id)?result:{ok:false};
+      }catch{return {ok:false};}
+    },
     async settings(op){
       if(!["copyStart","copyStop","openConfig"].includes(op))return "unavailable";
       try{

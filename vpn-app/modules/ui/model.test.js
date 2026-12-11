@@ -67,3 +67,14 @@ test("new authoritative history supersedes manual failure and vanished nodes do 
   m=health(m,{seq:2,state:{...newer,providers:[newer.providers[0]]}});
   m=health(m,{seq:3,state:newer});assert.equal(Object.hasOwn(m.delays,"B"),false);
 });
+
+test("saved subscription survives observations before inventory and temporary disappearance",()=>{
+  let m=transition(initialModel,{type:"provider",id:"two"});
+  assert.equal(selectedProvider(m),"");
+  m=health(m,{seq:1,state:snapshot});assert.equal(selectedProvider(m),"two");
+  m=health(m,{seq:2,state:{...snapshot,providers:[snapshot.providers[0]]}});
+  assert.equal(selectedProvider(m),"");assert.equal(m.providerChoice,"two");
+  m=health(m,{seq:3,state:snapshot});assert.equal(selectedProvider(m),"two");
+  m=transition(m,{type:"provider",id:""});assert.equal(selectedProvider(m),"");
+  m=health(m,{seq:4,state:snapshot});assert.equal(selectedProvider(m),"");
+});
