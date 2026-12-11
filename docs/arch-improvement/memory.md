@@ -66,3 +66,10 @@
 
 ## 2026-12-12 — VPN-27: preserve incremental owner requirements during execution
 When owner adds requirements while implementation is in progress, persist each in the canonical acceptance plan before continuing, carry unfinished findings explicitly, distinguish source presence from tested completion. Selected row list latency and sampled connection health need independent projection; a failed health sample can hide valid list latency. Confirm viewport clipping for pinned selection including actual overlay, and accessible hover controls. Evidence: [VPN-27 acceptance](../superpowers/plans/2026-12-12-vpn-header-list-acceptance.md). OPEN; lessons provisional until verified.
+
+## 2026-12-12 — VPN-27 terminal lessons
+- One canonical scoped update command must be invoked in CI under restrictive npm configuration. Test prior copy-mode init including exact historical dangling try; preserve unrelated code, back up native files, verify syntax and rollback on failure. Separate linked checkout guard.
+- A sticky/pinned overlay may pass geometry assertions but intercept clicks. Verify a real top-row click with selected node offscreen, reserve normal-flow strip space, compute visibility in unpinned coordinates to avoid feedback; test both scroll directions and resizing.
+- Distinguish pointer focus from keyboard focus: :focus-within leaves a clicked row star visible after mouse leave. Actual Tab and mouse-leave assertions plus screenshots exposed and verified correction with :focus-visible.
+- Distinguish current sampled health, manual group measurements and last-known provider delay; preserve valid history even when selected health fails, clear local measurement cache across subscription refresh. Per-provider outcomes and explicit command result survive later healthy snapshots; no automatic replay.
+- Evidence: [VPN-27](../superpowers/plans/2026-12-12-vpn-header-list-acceptance.md), Cloudflare 8260e722-d194-4115-9c98-e8972376440e, 67/67, eight browser journeys, zero errors. Native acceptance and independent S9 still open.
