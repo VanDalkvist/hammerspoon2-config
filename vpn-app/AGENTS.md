@@ -7,4 +7,4 @@ Source scope is declared in vanya-ui.config.json. Use the installed UI pipeline 
 <!-- vanya-ui:harness:end -->
 
 ## VPN-18 scoped owner authorization
-The owner approved unrestricted VPN composition and local custom controls (VPN-14–16). This consumer may use local native controls and local semantic CSS variables; the strict source inventory, installed lint/check-built, Markup and browser verification remain active. No change to global DS policy.
+The owner approved unrestricted VPN composition and local custom controls (VPN-14–16). Owner clarification (VPN-19): choose the product composition freely; reuse suitable Vanya UI primitives and implement only missing or demonstrably unsuitable compact product controls locally. Local native controls and semantic CSS variables remain permitted where justified by the panel geometry and interaction contract. Strict source inventory, installed lint/check-built, Markup and browser verification remain active. No global DS policy change.
