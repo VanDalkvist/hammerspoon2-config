@@ -61,8 +61,8 @@ body {background:var(--vpn-bg);color:var(--vpn-ink);font-family:var(--font-sans)
 .vpn-shell :is(.vpn-summary,dd)[data-health=unknown],.vpn-shell .vpn-icon[data-health=unknown] svg {color:var(--vpn-muted);}
 .vpn-list-frame {position:relative;display:flex;flex:1;min-height:0;min-width:0;}
 .vpn-list {flex:1;min-height:0;padding-top:4px;}
-.vpn-shell .vpn-pinned {position:absolute;z-index:1;top:0;left:0;right:0;height:31px;display:flex;align-items:center;gap:7px;padding:0 31px 0 7px;text-align:left;background:var(--vpn-selected);color:var(--vpn-green);border-bottom:1px solid var(--vpn-line);border-radius:0 0 var(--radius-sm) var(--radius-sm);}
-.vpn-shell .vpn-pinned:hover:not(:disabled) {background:var(--vpn-selected);}
+.vpn-shell button.vpn-pinned {position:absolute;z-index:1;top:0;left:0;right:0;height:31px;display:flex;align-items:center;gap:7px;padding:0 31px 0 7px;text-align:left;background:var(--vpn-selected);color:var(--vpn-green);border-bottom:1px solid var(--vpn-line);border-radius:0 0 var(--radius-sm) var(--radius-sm);}
+.vpn-shell button.vpn-pinned:hover:not(:disabled):not([aria-disabled=true]) {background:var(--vpn-selected);}
 .vpn-list-frame:has(.vpn-pinned) .vpn-list {scroll-padding-top:31px;}
 .vpn-list ul {padding:0;margin:0;list-style:none;}
 .vpn-row {display:flex;align-items:center;min-width:0;height:31px;border-radius:var(--radius-sm);}
@@ -70,7 +70,7 @@ body {background:var(--vpn-bg);color:var(--vpn-ink);font-family:var(--font-sans)
 .vpn-shell .vpn-node {flex:1;min-width:0;height:31px;display:flex;align-items:center;gap:7px;padding:0 7px;text-align:left;border-radius:var(--radius-sm);}
 .vpn-shell .vpn-node[aria-pressed=true] {color:var(--vpn-green);}
 .vpn-shell .vpn-star[aria-pressed=true] {color:var(--vpn-warn);}
-.vpn-star[aria-pressed=true] svg {fill:currentColor;}
+.vpn-shell .vpn-star[aria-pressed=true] svg {fill:currentColor;color:var(--vpn-warn);}
 .vpn-shell .vpn-row-star {width:24px;height:28px;opacity:0;}
 .vpn-row:hover .vpn-row-star,.vpn-row:focus-within .vpn-row-star {opacity:1;}
 .vpn-row-star svg {width:14px;height:14px;}

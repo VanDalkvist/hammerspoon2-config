@@ -155,3 +155,19 @@ test("monitor invalidates prior healthy menu title when mode changes or system c
   now=4000;assert.equal(JSON.parse(monitor.handle(JSON.stringify({op:"read"}))).health,null);assert.equal(f.item.title,"—");
   monitor.stop();
 });
+
+test("refresh invalidates old health even if the selected node is unchanged; probe failure retains current sampled health",()=>{
+  const f=fixture();start(f.hs);f.item.click();const v=f.views[0];
+  const sample={ok:true,state:{mode:"rule",tunEnabled:true,activeProxy:"🇫🇮 A"},health:{selected:"🇫🇮 A",delay:99,node:"ok",direct:"ok"}};
+  f.timers.find(t=>t.seconds===0.1).fn();f.tasks[0].stream("stdout",JSON.stringify(sample));f.tasks[0].exit(0);
+  assert.equal(f.item.title,"🇫🇮 99 ms");
+  assert.equal(v.message(msg(1,{op:"probe"})),"accepted");
+  f.tasks[1].stream("stdout",JSON.stringify({ok:false,scope:"probe",state:sample.state,code:"api"}));f.tasks[1].exit(0);
+  assert.equal(f.item.title,"🇫🇮 99 ms");assert.equal(JSON.parse(f.tasks[2].args[4]).op,"health");
+  assert.equal(v.message(msg(2,{op:"refreshSubscriptions",id:null})),"accepted");assert.equal(f.item.title,"—");
+  f.tasks[2].stream("stdout",JSON.stringify(sample));f.tasks[2].exit(0);assert.equal(f.item.title,"—");
+  f.tasks[3].stream("stdout",JSON.stringify({ok:true,state:sample.state,outcomes:[{id:"one",status:"updated"}]}));f.tasks[3].exit(0);
+  assert.equal(JSON.parse(f.tasks[4].args[4]).op,"health");
+  f.tasks[4].stream("stdout",JSON.stringify({...sample,health:{...sample.health,delay:81}}));f.tasks[4].exit(0);
+  assert.equal(f.item.title,"🇫🇮 81 ms");
+});

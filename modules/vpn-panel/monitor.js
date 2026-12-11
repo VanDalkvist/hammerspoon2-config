@@ -21,7 +21,7 @@ function createMonitor({hs,item,generation,busy,publish,now=Date.now}){
   function expire(){if(receipt.at&&(now()<receipt.at||now()-receipt.at>TTL))emit(unknown());}
   function invalidate(){epoch++;wanted=true;emit(unknown());}
   function beginRead(){epoch++;wanted=true;}
-  function reconcile(result){if(!result.ok||receipt.health&&(result.state?.activeProxy!==receipt.health.selected||result.state?.mode!==receipt.state?.mode||result.state?.tunEnabled!==receipt.state?.tunEnabled))invalidate();}
+  function reconcile(result){if((!result.ok&&!(result.scope==="probe"&&result.state))||receipt.health&&(result.state?.activeProxy!==receipt.health.selected||result.state?.mode!==receipt.state?.mode||result.state?.tunEnabled!==receipt.state?.tunEnabled))invalidate();}
   function refresh(){
     if(stopped)return;
     expire();

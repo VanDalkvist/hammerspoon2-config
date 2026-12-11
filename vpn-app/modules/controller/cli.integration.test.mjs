@@ -23,6 +23,7 @@ test('Built CLI artifact composes public provider, loads private local config an
     calls.push({path,method:req.method,authorized:req.headers.authorization===`Bearer ${secret}`});
     if(req.headers.authorization!==`Bearer ${secret}`){res.writeHead(401).end();return;}
     if(req.method==='PUT'){
+      if(path==='/providers/proxies/demo'){assert.equal(body,'');res.writeHead(204).end();return;}
       const name=JSON.parse(body).name;
       if(path==='/proxies/PROXY')selected=name;
       else if(path==='/proxies/AI-NODES')ai=name;
@@ -92,5 +93,6 @@ test('Built CLI artifact composes public provider, loads private local config an
   disjoint=false;calls.length=0;
   const health=await run({op:'health'});assert.equal(health.ok,true);assert.equal(health.health.node,'ok');assert.equal(health.health.direct,'ok');assert.equal(health.health.delay,125);
   assert.equal(calls.filter(c=>c.path.includes('/delay?')).length,2);assert.deepEqual(writes(),[]);
+  calls.length=0;const refreshed=await run({op:'refreshSubscriptions',id:'demo'});assert.equal(refreshed.ok,true);assert.deepEqual(refreshed.outcomes,[{id:'demo',status:'updated'}]);assert.equal(refreshed.state.activeProxy,a);assert.deepEqual(writes(),['/providers/proxies/demo']);
   const count=calls.length;assert.equal((await run({op:'arbitrary'})).ok,false);assert.equal(calls.length,count);
 });
