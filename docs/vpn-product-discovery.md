@@ -18,3 +18,9 @@ No code/config changes. Interface hierarchy and diagnostic mechanism are provisi
 ## Owner clarification — header and connectivity
 - Owner prefers a simple Internet-health icon in the header; the header must remain minimal and single-line.
 - Candidate: reuse existing activity/ping slot as a connectivity indicator (healthy, impaired, unknown/stale), with detailed checks accessible on interaction. No extra permanent row or diagnostic dashboard. Favorites remain one-click within the dropdown, with selected node visible. AI-specific control remains undecided. Exact probe targets, cadence and meaning of green are design hypotheses requiring verified route semantics; no implementation or migration in this discovery step.
+
+## Owner clarification — menu bar and list
+- Show selected country flag and current ping directly in the native macOS menu bar title. Remove the literal VPN label there. Owner expects the flag + latency to convey working VPN at a glance.
+- Remove search from the primary panel: scrolling the list is fast enough for this user's workflow.
+- Preserve minimal one-line dropdown header, one-click favorites and selected server visibility in favorites. No new permanent rows required.
+- Candidate semantics: show flag and measured latency only with confirmed selected node and fresh successful proxy-path measurement; distinct unavailable/unknown state when the probe fails or is stale. Internet health is independent of node health. Exact refresh cadence and disabled presentation remain discovery decisions; no production implementation or migration in this step.
