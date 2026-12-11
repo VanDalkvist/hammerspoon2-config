@@ -35,3 +35,21 @@ export function refreshScope(state,providerId,favoritesOnly,stale){
 export function needsPinnedRow(top,bottom,viewportTop,viewportBottom){
   return viewportBottom>viewportTop&&bottom>top&&(bottom<=viewportTop||top>=viewportBottom);
 }
+
+// Row latency is independent of the current route-health badge.
+// Explicit manual failure remains a measured null.
+export function rowMeasurement(row,health,delays,lastKnown){
+  if(row.selected&&health.node==="ok"&&positive(health.delay))return {delay:health.delay,source:"live"};
+  if(delays&&Object.hasOwn(delays,row.name))return {delay:positive(delays[row.name])?delays[row.name]:null,source:"manual"};
+  if(positive(row.delay))return {delay:row.delay,source:"provider"};
+  if(Object.hasOwn(lastKnown,row.name)&&positive(lastKnown[row.name]))return {delay:lastKnown[row.name],source:"lastKnown"};
+  return {delay:null,source:"unknown"};
+}
+export function retainLatency(state,previous){
+  const values=new Map();
+  for(const provider of state.providers)for(const node of provider.nodes){
+    if(positive(node.delay))values.set(node.name,node.delay);
+    else if(!values.has(node.name)&&Object.hasOwn(previous,node.name)&&positive(previous[node.name]))values.set(node.name,previous[node.name]);
+  }
+  return Object.fromEntries(values);
+}

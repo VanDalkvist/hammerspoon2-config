@@ -17,6 +17,7 @@ export function usePinnedSelection(root,name,viewKey){
     region.addEventListener("scroll",measure,{passive:true});
     const observer=typeof ResizeObserver==="function"?new ResizeObserver(measure):null;
     observer?.observe(region);observer?.observe(row);
+    for(const child of region.children)observer?.observe(child);
     window.addEventListener("resize",measure);
     return ()=>{region.removeEventListener("scroll",measure);observer?.disconnect();window.removeEventListener("resize",measure);};
   },[root,name,viewKey]);

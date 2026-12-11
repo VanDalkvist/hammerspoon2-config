@@ -1,11 +1,12 @@
+import {retainLatency} from "./presentation.js";
 // Presentation Model: observations and explicit command outcomes have independent lifetimes.
-export const initialModel={snapshot:null,pending:null,error:null,providerChoice:null,receipt:null,delays:null,outcomes:{}};
+export const initialModel={snapshot:null,pending:null,error:null,providerChoice:null,receipt:null,delays:null,lastKnown:{},outcomes:{}};
 export function commandKey(command){return !command?"":command.op==="select"?"select:"+command.name:command.op;}
 export function selectedProvider(model){
   return model.snapshot?.providers.some(p=>p.id===model.providerChoice)?model.providerChoice:"";
 }
 function observed(model,state){
-  return {...model,snapshot:state,error:null,providerChoice:state.providers.some(p=>p.id===model.providerChoice)?model.providerChoice:null};
+  return {...model,snapshot:state,error:null,lastKnown:retainLatency(state,model.lastKnown),providerChoice:state.providers.some(p=>p.id===model.providerChoice)?model.providerChoice:null};
 }
 export function transition(model,event){
   if(event.type==="provider")return {...model,providerChoice:event.id||null};
@@ -21,7 +22,7 @@ export function transition(model,event){
   if(event.type==="start"){
     if(model.pending)return model;
     const op=event.command.op,outcomes={...model.outcomes};delete outcomes[op];
-    return {...model,pending:event.command,outcomes,delays:op==="refreshSubscriptions"?null:model.delays};
+    return {...model,pending:event.command,outcomes,receipt:op==="refreshSubscriptions"&&model.receipt?{...model.receipt,at:0,health:null,state:null}:model.receipt,delays:op==="refreshSubscriptions"?null:model.delays,lastKnown:op==="refreshSubscriptions"?{}:model.lastKnown};
   }
   if(event.type!=="settled"||model.pending!==event.command)return model;
   const op=event.command.op,result=event.result;

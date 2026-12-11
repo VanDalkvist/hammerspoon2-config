@@ -75,6 +75,7 @@ body {background:var(--vpn-bg);color:var(--vpn-ink);font-family:var(--font-sans)
 .vpn-row:hover .vpn-row-star,.vpn-row:focus-within .vpn-row-star {opacity:1;}
 .vpn-row-star svg {width:14px;height:14px;}
 .vpn-list-mode {font-size:var(--vpn-small);color:var(--vpn-muted);}
+.vpn-ms[data-latency-source=lastKnown] {text-decoration:underline dotted;text-underline-offset:2px;}
 .vpn-name {flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .vpn-ms {font-size:var(--vpn-small);color:var(--vpn-muted);font-variant-numeric:tabular-nums;text-align:right;flex:none;}
 .vpn-title {flex:1;font-size:var(--size-md-font);font-weight:650;margin:0;}

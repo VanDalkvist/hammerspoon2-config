@@ -43,3 +43,16 @@ test("background read restores observation without erasing selection or partial 
   assert.equal(m.outcomes.select.code,"unconfirmed");
   m=transition(m,{type:"dismiss",op:"select"});assert.equal(m.outcomes.select,undefined);
 });
+
+test("retain numeric history if the selected node readback replaces it with null; clear on refresh",()=>{
+  const read={op:"read"},pick={op:"select",name:"B"},refresh={op:"refreshSubscriptions",id:null};
+  const first={...snapshot,providers:[{id:"one",nodes:[{name:"A",delay:31}]},{id:"two",nodes:[{name:"B",delay:54}]}]};
+  let m=settle(start(initialModel,read),read,{ok:true,state:first});
+  const after={...first,activeProxy:"B",providers:[first.providers[0],{id:"two",nodes:[{name:"B",delay:null}]}]};
+  m=settle(start(m,pick),pick,{ok:true,state:after});
+  m=health(m,{seq:1,state:after,health:{selected:"B",node:"failed",delay:null}});
+  assert.equal(m.lastKnown.B,54);
+  m=start(m,refresh);assert.deepEqual(m.lastKnown,{});assert.equal(m.receipt.health,null);
+  m=settle(m,refresh,{ok:true,scope:"refreshSubscriptions",state:after,outcomes:[{id:"two",status:"updated"}]});
+  assert.equal(Object.hasOwn(m.lastKnown,"B"),false);
+});

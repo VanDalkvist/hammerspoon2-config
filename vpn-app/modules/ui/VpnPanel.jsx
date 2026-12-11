@@ -1,7 +1,7 @@
 import React,{useEffect,useRef,useState} from "react";
 import {ActionButton,Divider,ScrollRegion} from "@vanya/ui";
 import {useMarkup} from "@vanya/ui/markup/react";
-import {deriveDailyList,deriveHealth,subscriptionLabel,refreshScope} from "./presentation.js";
+import {deriveDailyList,deriveHealth,subscriptionLabel,refreshScope,rowMeasurement} from "./presentation.js";
 import {commandKey} from "./model.js";
 import {useVpnModel} from "./useVpnModel.js";
 import {useFavorites} from "./useFavorites.js";
@@ -28,7 +28,7 @@ function latency(value){return typeof value==="number"&&value>0?Math.round(value
 export function VpnPanel({controller}){
   const [root,setRoot]=useState(null),[markup,setMarkup]=useState("off");
   useMarkup({root,scope:"vpn",mode:markup});
-  const {snapshot:state,pending:command,error:errorCode,receipt,providerId,chooseProvider,run,delays,outcomes,dismiss}=useVpnModel(controller);
+  const {snapshot:state,pending:command,error:errorCode,receipt,providerId,chooseProvider,run,delays,lastKnown,outcomes,dismiss}=useVpnModel(controller);
   const favorites=useFavorites(controller);
   const [favoritesOnly,setFavoritesOnly]=useState(false),[diagnostics,setDiagnostics]=useState(false);
   const settingsButton=useRef(null),backButton=useRef(null),focusTarget=useRef("");
@@ -40,9 +40,10 @@ export function VpnPanel({controller}){
   const refresh=refreshScope(state,providerId,favoritesOnly,stale);
   const selectedText=health.name||"Сервер неизвестен";
   const activeRow=list.rows.find(row=>row.selected&&!stale);
-  const pinned=usePinnedSelection(root,activeRow?.name,JSON.stringify([diagnostics,list.rows.map(row=>row.name),Object.keys(outcomes),error,favorites.error]));
+  const pinned=usePinnedSelection(root,activeRow?.name,JSON.stringify([diagnostics,list.rows.map(row=>row.name),outcomes,error,favorites.error]));
   function jumpToSelected(){root?.querySelector('.vpn-list .vpn-row[data-current="true"]')?.scrollIntoView({block:"center"});}
-  const rowLatency=row=>row.selected&&health.node!=="unknown"?health.delay:delays&&Object.hasOwn(delays,row.name)?delays[row.name]:row.delay;
+  const measureRow=row=>rowMeasurement(row,health,delays,lastKnown);
+  const latencyTitles={live:"Текущий тест",manual:"Последний массовый пинг",provider:"Последнее измерение провайдера",lastKnown:"Последняя известная задержка · свежий тест не подтвердил",unknown:"Нет измерения"};
   useEffect(()=>{void run({op:"read"});},[]);
   useEffect(()=>{
     const target=focusTarget.current;
@@ -76,8 +77,8 @@ export function VpnPanel({controller}){
       </div>
       <Divider orientation="vertical" className="vpn-separator"/>
       <div className="vpn-provider">
-        {favoritesOnly?<span className="vpn-name vpn-list-mode" data-provider-count>{subscriptionLabel("Избранное",list.count)}</span>:<select data-tag="E06" data-provider-count aria-label="Подписка" title={list.provider?.name||"Все подписки"} value={providerId} disabled={!list.providers.length} onChange={event=>chooseProvider(event.currentTarget.value)}>
-          <option value="">{subscriptionLabel("Все подписки",deriveDailyList(state,"",false,[]).count)}</option>{list.providers.map(p=><option key={p.id} value={p.id}>{subscriptionLabel(p.name,p.nodes.length)}</option>)}
+        {favoritesOnly?<span className="vpn-name vpn-list-mode" data-provider-count>{subscriptionLabel("Избранное",list.count)}</span>:<select data-tag="E06" data-provider-count aria-label="Подписка" title={subscriptionLabel(list.provider?.name||"Все подписки",list.count)} value={providerId} disabled={!list.providers.length} onChange={event=>chooseProvider(event.currentTarget.value)}>
+          <option value="">{subscriptionLabel("Все подписки",deriveDailyList(state,"",false,[]).count)}</option>{list.providers.map(p=><option key={p.id} value={p.id}>{subscriptionLabel(p.name,deriveDailyList(state,p.id,false,[]).count)}</option>)}
         </select>}
 
       </div>
@@ -87,7 +88,7 @@ export function VpnPanel({controller}){
       <ActionButton ref={settingsButton} className="vpn-icon" data-tag="E09" data-warning={stale} aria-label="Настройки" title="Настройки" onClick={openDiagnostics}><Icon name="settings"/></ActionButton>
     </header>
     <div className="vpn-list-frame">
-    {pinned&&activeRow&&<button className="vpn-pinned" data-pinned-selected aria-label={"Перейти к выбранному серверу: "+activeRow.name} title={activeRow.name} onClick={jumpToSelected}><span className="vpn-name">{activeRow.name}</span><span className="vpn-ms">{latency(rowLatency(activeRow))}</span></button>}
+    {pinned&&activeRow&&<button className="vpn-pinned" data-pinned-selected aria-label={"Перейти к выбранному серверу: "+activeRow.name} title={activeRow.name} onClick={jumpToSelected}><span className="vpn-name">{activeRow.name}</span><span className="vpn-ms" title={latencyTitles[measureRow(activeRow).source]} data-latency-source={measureRow(activeRow).source}>{latency(measureRow(activeRow).delay)}</span></button>}
     <ScrollRegion className="vpn-list" data-tag="Z02" label="Серверы" stableGutter={false}>
       {error&&<div className="vpn-notice" role="alert"><strong>{state?"Данные устарели":"Не удалось получить состояние"}</strong><p>{error}</p><ActionButton variant="accent" className="vpn-detail-action" data-tag="E10" disabled={busy&&pending!=="read"} actionState={pending==="read"?"pending":undefined} onClick={()=>run({op:"read"})}>Обновить</ActionButton></div>}
       {Object.entries(outcomes).map(([op,result])=><div key={op} className="vpn-notice" role="status" data-operation={op}>
@@ -101,10 +102,10 @@ export function VpnPanel({controller}){
         {list.rows.map(row=>{
           const key="select:"+row.name;
           const current=row.selected&&!stale;
-          const value=rowLatency(row);
+          const measurement=measureRow(row);
           return <li key={row.name} className="vpn-row" data-current={current}>
             <button className="vpn-node" title={row.name} aria-pressed={current} aria-disabled={!row.eligible||stale||busy} aria-busy={pending===key} onClick={()=>selectNode(row)}>
-              <span className="vpn-name">{row.name}</span><span className="vpn-ms" title={current&&health.node!=="unknown"?"Текущий тест":"Последнее измерение провайдера"}>{pending===key?"…":latency(value)}</span>
+              <span className="vpn-name">{row.name}</span><span className="vpn-ms" title={latencyTitles[measurement.source]} data-latency-source={measurement.source}>{pending===key?"…":latency(measurement.delay)}</span>
             </button>
             <ActionButton className="vpn-icon vpn-star vpn-row-star" aria-label={"Избранное: "+row.name} title={row.favorite?"Убрать из избранного":"Добавить в избранное"} aria-pressed={row.favorite} disabled={!favorites.available} aria-disabled={favorites.pending} onClick={()=>favorites.toggle(row.name)}><Icon name="star"/></ActionButton>
           </li>;
