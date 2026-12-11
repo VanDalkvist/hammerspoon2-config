@@ -179,3 +179,15 @@ test("refresh invalidates old health even if the selected node is unchanged; pro
   f.tasks[4].stream("stdout",JSON.stringify({...sample,health:{...sample.health,delay:81}}));f.tasks[4].exit(0);
   assert.equal(f.item.title,"🇫🇮 81 ms");
 });
+
+test("subscription preference survives destroying and reopening the native WebView",()=>{
+  const f=fixture();start(f.hs);f.item.click();
+  const first=f.views[0],call=(view,body)=>JSON.parse(view.handlers.vpnProviderChoice(JSON.stringify(body)));
+  assert.deepEqual(call(first,{op:"read"}),{ok:true,id:""});
+  assert.deepEqual(call(first,{op:"set",id:"vless-space"}),{ok:true,id:"vless-space"});
+  f.item.click();f.item.click();
+  assert.deepEqual(call(f.views[1],{op:"read"}),{ok:true,id:"vless-space"});
+  assert.deepEqual(call(first,{op:"set",id:""}),{ok:false});
+  assert.deepEqual(call(f.views[1],{op:"read"}),{ok:true,id:"vless-space"});
+  assert.equal(f.tasks.length,0);
+});
