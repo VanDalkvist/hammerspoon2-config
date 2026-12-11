@@ -20,3 +20,18 @@ test("known partial routes admit only the intended action; unknown requires expl
   assert.deepEqual(deriveRoute({selected:true,canEnable:true,canDisable:true},true,false),{selected:null,canEnable:false,canDisable:false,nextAction:null});
   assert.deepEqual(deriveRoute(undefined,false,false),{selected:null,canEnable:false,canDisable:false,nextAction:null});
 });
+
+test("automatic subscription chooses an eligible node before an empty provider",()=>{
+  const mixed={...state,activeProxy:null,providers:[{id:"empty",nodes:[]},...state.providers]};
+  assert.equal(defaultProvider(mixed),"one");
+  assert.equal(defaultProvider({...mixed,activeProxy:"B"}),"two");
+  assert.equal(defaultProvider({...mixed,providers:[mixed.providers[0]]}),"empty");
+});
+test("selected route without an eligible node remains disableable and is degraded",()=>{
+  const bad={selected:true,canEnable:false,canDisable:true,reason:"node"};
+  const route=deriveRoute(bad,false,false);
+  assert.equal(route.degraded,true);
+  assert.equal(route.nextAction,false);
+  assert.equal(deriveRoute({...bad,selected:false},false,false).degraded,false);
+  assert.equal(deriveRoute(bad,true,false).degraded,false);
+});
