@@ -37,3 +37,10 @@ Owner approved all-provider list with independent subscription filter, header st
 ## Owner clarification — refresh subscriptions (2026-12-12)
 - Always-visible refresh-subscription icon in the single-line daily header. Need to fetch refreshed subscription server/IP data; list read and latency probe are separate actions.
 - Candidate placement: next to subscription selector/count, before favorites and settings. Explicit selected HTTP subscription refresh, all/favorites refresh all HTTP subscriptions; tooltip states scope. Keep icon in favorites/empty/error modes, show pending and per-scope result, no automatic switching of server or removal of saved favorites. Re-read list after completion/partial failure; refresh selected-node measurement even if node name remains same. No config edits or automatic refresh interval in scope. See VPN-25 review-log. Proposed scope semantics and deadlines are implementation decisions, not device-verified behavior.
+
+## Owner follow-ups — combined VPN-27 acceptance (2026-12-12)
+- Keep subscription refresh and manual server ping as distinct header actions. Move count into subscription/favorites label. Maintain minimal one-line header.
+- Show row favorite star on hover only (keyboard focus for accessibility). Remove selection checkmark, keep color highlighting.
+- Pin selected server immediately beneath header while its row is offscreen; remove pinned strip as soon as actual row is visible. Click-to-scroll proposed for convenience. Provider-filter exclusion behavior and partially visible row policy documented as design decisions.
+- Fix selected latency disappearing after selection. Keep list latency available independently of fresh health failure, with honest last-known semantics. Do not turn failed measurement into healthy menu bar state.
+- Consolidated executable acceptance criteria, carryover install/refresh fixes and current implementation status: [VPN-27](superpowers/plans/2026-12-12-vpn-header-list-acceptance.md). Still OPEN; no new verified release.

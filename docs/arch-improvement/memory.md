@@ -63,3 +63,6 @@
 - Copy-mode installer appending changed line-oriented try/catch entrypoint can leave unpaired try. Verify old installed configuration upgrade with syntax/one-registration fixture; linked checkout path remains distinct.
 - For subscription refresh use provider API PUT and per-provider receipt; reads and latency probes do not fetch subscription updates. Preserve independent observation and command outcome, invalidate health across content updates even if name remains the same. 
 - Evidence: VPN-25 review-log, owner installation receipt and VPN-24 exact source. Review-only; fixes not verified.
+
+## 2026-12-12 — VPN-27: preserve incremental owner requirements during execution
+When owner adds requirements while implementation is in progress, persist each in the canonical acceptance plan before continuing, carry unfinished findings explicitly, distinguish source presence from tested completion. Selected row list latency and sampled connection health need independent projection; a failed health sample can hide valid list latency. Confirm viewport clipping for pinned selection including actual overlay, and accessible hover controls. Evidence: [VPN-27 acceptance](../superpowers/plans/2026-12-12-vpn-header-list-acceptance.md). OPEN; lessons provisional until verified.

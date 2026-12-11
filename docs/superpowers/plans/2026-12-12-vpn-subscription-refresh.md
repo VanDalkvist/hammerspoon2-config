@@ -21,3 +21,6 @@ Owner explicitly reports missing server ping button. Restore existing manual gro
 Owner follow-up: embed server count inside each subscription option and favorites label; remove separate count and narrow-mode hiding. Keep refresh and ping separate icons visible in daily header. 
 
 Owner follow-up: row star only on hover/focus (keep click area and keyboard access), remove selected checkmark, pin selected row just below header only if it is in current list and fully outside scroll viewport. Use a single overlay strip to avoid geometry feedback; click it scrolls to the actual selected row. No pin for a provider filter excluding selected node. Verify scroll both directions, resize, favorites, selected visible and absence of duplicate when visible. 
+
+## Supersession / continuity
+All outstanding acceptance criteria and later owner requests are consolidated in [VPN-27](2026-12-12-vpn-header-list-acceptance.md). VPN-26 remains implementation history; VPN-27 owns the combined delivery gate. No item is closed until verified.
