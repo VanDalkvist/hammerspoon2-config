@@ -7,13 +7,13 @@ import native from "./vpn-native-install.js";
 import {install} from "../vpn-app/modules/pack/index.mjs";
 const root=realpathSync(fileURLToPath(new URL("../",import.meta.url)));
 export const dependencyArgs=["--prefix","vpn-app","install","--ignore-scripts","--allow-git=all","--no-audit","--no-fund"];
-export async function update({depsOnly=false,run=execFileSync,config=join(homedir(),".config","Hammerspoon2")}={}){
+export async function update({depsOnly=false,run=execFileSync,config=join(homedir(),".config","Hammerspoon2"),dist=join(root,"vpn-app","dist")}={}){
   run("npm",dependencyArgs,{cwd:root,stdio:"inherit"});
   if(depsOnly)return;
   run("npm",["--prefix","vpn-app","run","build"],{cwd:root,stdio:"inherit"});
   const host=native.installNative(root,config);
   try{
-    const generation=await install({dist:join(root,"vpn-app","dist"),target:join(config,"vpn-panel")});
+    const generation=await install({dist,target:join(config,"vpn-panel")});
     console.log("VPN generation installed:",generation,"native mode:",host.mode);
     if(host.backup)console.log("Native backup:",host.backup);
     console.log("Reload Config in Hammerspoon 2.");

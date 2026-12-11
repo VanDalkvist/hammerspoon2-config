@@ -2,11 +2,12 @@ const fs = require("node:fs");
 const path = require("node:path");
 const os = require("node:os");
 const { execFileSync } = require("node:child_process");
+const {stripVpnInit}=require("./vpn-native-install.js");
 
 function buildConfig(original, root, indexLock) {
     const start = "// BEGIN managed Hammerspoon checkout";
     const end = "// END managed Hammerspoon checkout";
-    const lines = original.split(/\r?\n/);
+    const lines = stripVpnInit(original).split(/\r?\n/);
     let inside = false, blocks = 0;
     const retained = [];
     for (const line of lines) {
@@ -37,7 +38,7 @@ function buildConfig(original, root, indexLock) {
 
 function main() {
     const root = fs.realpathSync(path.join(__dirname, ".."));
-    execFileSync("npm",["install","--ignore-scripts"],{cwd:root,stdio:"inherit"});
+    execFileSync("npm",["install","--ignore-scripts","--allow-git=all"],{cwd:root,stdio:"inherit"});
     execFileSync("npm",["run","build:seeds"],{cwd:root,stdio:"inherit"});
     const config = path.join(os.homedir(), ".config", "Hammerspoon2");
     const target = path.join(config, "init.js");
@@ -58,6 +59,7 @@ function main() {
     if(stat) fs.copyFileSync(target,path.join(backup,"init.js"));
     const temp=path.join(backup,"init.next.js");
     fs.writeFileSync(temp,next,{mode:0o600,flag:"wx"});
+    execFileSync(process.execPath,["--check",temp],{stdio:"pipe"});
     fs.renameSync(temp,target);
     console.log("Checkout linked. Backup: " + backup);
     console.log("Reload Config in Hammerspoon once.");

@@ -6,7 +6,7 @@ const BEGIN="// BEGIN managed VPN panel", END="// END managed VPN panel";
 const OLD='try { require("./modules/vpn-panel/index.js").start(hs); }';
 const CATCH='catch (error) { console.error("[VPN] Loader unavailable"); }';
 const PREVIOUS='try { const vpnHost=require("./modules/vpn-panel/index.js").start(hs); if(vpnHost){const previousShutdown=hs.onShutdown; hs.onShutdown=reason=>{try{vpnHost.stop()}finally{if(typeof previousShutdown==="function")previousShutdown(reason)}};} }';
-const FILES=["modules/vpn-panel/index.js","modules/vpn-panel/settings.js","modules/vpn-panel/favorites.js","modules/vpn-panel/monitor.js","modules/vpn-panel/task.js","modules/menu-ui.js"];
+const FILES=["modules/vpn-panel/index.js","modules/vpn-panel/settings.js","modules/vpn-panel/favorites.js","modules/vpn-panel/monitor.js","modules/vpn-panel/task.js","modules/vpn-panel/protocol.js","modules/menu-ui.js"];
 function entrypoint(source){
   const lines=source.split(/\r?\n/),starts=lines.filter(l=>l.includes('require("./modules/vpn-panel/index.js")'));
   if(starts.length!==1||!lines.includes(CATCH))throw Error("VPN source entrypoint ambiguous");
@@ -14,12 +14,12 @@ function entrypoint(source){
   if(lines[i+1]!==CATCH)throw Error("VPN source entrypoint incomplete");
   return [starts[0],CATCH];
 }
-function mergeVpnInit(original,source){
-  const block=[BEGIN,...entrypoint(source),END];
+function mergeVpnInit(original,source,remove=false){
+  const block=[BEGIN,...(source?entrypoint(source):[PREVIOUS,CATCH]),END];
   const known=new Set([OLD,PREVIOUS,block[1]]);
   const lines=original.split(/\r?\n/),out=[];
-  let inserted=false,inside=false,managed=0,recognized=0;
-  const insert=()=>{if(!inserted){out.push(...block);inserted=true;}};
+  let inserted=false,inside=false,managed=0;
+  const insert=()=>{if(!inserted){if(!remove)out.push(...block);inserted=true;}};
   for(let i=0;i<lines.length;i++){
     const line=lines[i];
     if(line===BEGIN){if(inside||managed++)throw Error("Ambiguous VPN managed block");inside=true;insert();continue;}
@@ -27,15 +27,16 @@ function mergeVpnInit(original,source){
     if(inside)continue;
     if(known.has(line)){
       // Recognized historical duplicate/dangling try from the old line-wise installer.
-      recognized++;insert();if(lines[i+1]===CATCH)i++;continue;
+      insert();if(lines[i+1]===CATCH)i++;continue;
     }
     if(line.includes("vpn-panel/index.js")||line===CATCH)throw Error("Unknown VPN init entrypoint; inspect local config");
     out.push(line);
   }
   if(inside)throw Error("Unclosed VPN managed block");
-  if(!inserted){while(out.at(-1)==="")out.pop();if(out.length)out.push("");insert();}
+  if(!inserted&&!remove){while(out.at(-1)==="")out.pop();if(out.length)out.push("");insert();}
   return out.join("\n").trimEnd()+"\n";
 }
+function stripVpnInit(original){return mergeVpnInit(original,null,true);}
 function isLinked(original,root){
   const start="// BEGIN managed Hammerspoon checkout",end="// END managed Hammerspoon checkout";
   const lines=original.split(/\r?\n/),a=lines.indexOf(start),b=lines.indexOf(end);
@@ -87,12 +88,16 @@ function installNative(root,config){
     }
   }
   try{
-    for(const name of FILES)replace(name,path.join(root,name),path.join(config,name));
+    for(const name of FILES){
+      // Shared host module is owned by the broader installation; preserve existing file.
+      if(name==="modules/menu-ui.js"&&regular(path.join(config,name)))continue;
+      replace(name,path.join(root,name),path.join(config,name));
+    }
     replace("init.js",init.staged,init.target);
   }catch(error){rollback();throw error;}
   return {mode:"copy",backup,rollback};
 }
-module.exports={mergeVpnInit,isLinked,installNative,entrypoint};
+module.exports={mergeVpnInit,stripVpnInit,isLinked,installNative,entrypoint};
 if(require.main===module){
   const [op,root,config,backup]=process.argv.slice(2);
   if(op!=="merge-init"||!root||!config||!backup)throw Error("Expected merge-init ROOT CONFIG BACKUP");

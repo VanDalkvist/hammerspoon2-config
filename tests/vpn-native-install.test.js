@@ -52,3 +52,32 @@ test("canonical CI dependency path explicitly permits Git without touching globa
   assert.ok(dependencyArgs.includes("--allow-git=all"));
   assert.ok(!dependencyArgs.includes("--global"));
 });
+
+test("copy to linked migration removes exact old and managed VPN registration",()=>{
+  const {buildConfig}=require("../scripts/link.js");
+  for(const init of [old+"\n"+catcher+"\n",mergeVpnInit(old+"\n"+catcher+"\n",source)]){
+    const result=buildConfig('console.log("keep");\n'+init,root,root+"/.git/index.lock");
+    assert.ok(result.includes('console.log("keep")'));assert.ok(!result.includes("vpn-panel/index.js"));
+    assert.equal(isLinked(result,root),true);assert.equal(buildConfig(result,root,root+"/.git/index.lock"),result);
+  }
+  assert.throws(()=>buildConfig('require("./modules/vpn-panel/index.js");',root,"lock"),/Unknown VPN/);
+});
+test("full canonical update publishes compatible generation, failed publication rolls back owned native files and preserves prior pointer",async t=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),"vpn-full-update-"));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  const config=path.join(dir,"config"),dist=path.join(dir,"dist"),target=path.join(config,"vpn-panel");
+  fs.mkdirSync(dist);fs.mkdirSync(path.join(config,"modules/vpn-panel"),{recursive:true});
+  const init=path.join(config,"init.js"),mod=path.join(config,"modules/vpn-panel/index.js"),shared=path.join(config,"modules/menu-ui.js");
+  fs.writeFileSync(init,old+"\n"+catcher+"\n");fs.writeFileSync(mod,"old host");fs.writeFileSync(shared,"existing shared module");
+  const {update}=await import("../scripts/update-vpn.mjs");const calls=[],run=(bin,args)=>calls.push([bin,...args]);
+  fs.writeFileSync(path.join(dist,"panel.html"),"panel");fs.writeFileSync(path.join(dist,"vpn-helper.mjs"),"helper");fs.writeFileSync(path.join(dist,"protocol"),require("../modules/vpn-panel/protocol.js")+"\n");
+  await update({config,dist,run});
+  const pointer=fs.readFileSync(path.join(target,"current"),"utf8");
+  assert.equal(fs.readFileSync(path.join(target,pointer.trim(),"protocol"),"utf8").trim(),require("../modules/vpn-panel/protocol.js"));
+  assert.equal(fs.readFileSync(shared,"utf8"),"existing shared module");
+  fs.writeFileSync(mod,"prior installed host");const priorInit=fs.readFileSync(init,"utf8");
+  fs.rmSync(path.join(dist,"vpn-helper.mjs"));
+  await assert.rejects(update({config,dist,run}));
+  assert.equal(fs.readFileSync(mod,"utf8"),"prior installed host");assert.equal(fs.readFileSync(init,"utf8"),priorInit);
+  assert.equal(fs.readFileSync(path.join(target,"current"),"utf8"),pointer);assert.equal(fs.readFileSync(shared,"utf8"),"existing shared module");
+  assert.equal(calls.length,4);
+});
