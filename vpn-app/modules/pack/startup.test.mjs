@@ -47,6 +47,7 @@ test("packed panel exercises independent route actions, search, pending and erro
     providers:[{id:"empty",name:"Empty",kind:"subscription",nodes:[]},{id:"one",name:"Demo",kind:"subscription",nodes:[{name:"Demo A",delay:42},{name:"Demo B",delay:53}]},
       {id:"two",name:"Other",kind:"subscription",nodes:[{name:"Demo C",delay:64}]}]};
   let probeFails=false,readFails=false,mutationFails=false;
+  const nativeActions=[];
   const dom=new JSDOM(html,{runScripts:"dangerously",pretendToBeVisual:true,virtualConsole,beforeParse(window){
     window.matchMedia=()=>({matches:false,addEventListener(){},removeEventListener(){}});
     window.webkit={messageHandlers:{vpnRequest:{postMessage(raw){
@@ -65,7 +66,7 @@ test("packed panel exercises independent route actions, search, pending and erro
       }
       window.setTimeout(()=>window.__vpnDeliver(id,result),["power","aiPower"].includes(command.op)?120:0);
       return Promise.resolve("accepted");
-    }}}};
+    }},vpnSettings:{postMessage(raw){const {op}=JSON.parse(raw);nativeActions.push(op);return Promise.resolve(op==="openConfig"?"opened":"copied");}}}};
   }});
   t.after(()=>dom.window.close());
   const doc=dom.window.document;
@@ -79,19 +80,26 @@ test("packed panel exercises independent route actions, search, pending and erro
   const blocked=b=>b.disabled||b.getAttribute("aria-disabled")==="true";
   const select=label=>Array.from(doc.querySelectorAll("select")).find(s=>s.getAttribute("aria-label")===label||s.parentElement.textContent.includes(label));
   async function refresh(){
-    const n=calls.length;button("Диагностика").click();await until(()=>button("Назад"));
+    const n=calls.length;button("Настройки").click();await until(()=>button("Назад"));
     button("Обновить").click();await until(()=>calls.length>n&&!button("Обновить").disabled);
-    button("Назад").click();await until(()=>button("Диагностика"));
+    button("Назад").click();await until(()=>button("Настройки"));
   }
   function choose(control,value){control.value=value;control.dispatchEvent(new dom.window.Event("change",{bubbles:true}));}
   await until(()=>nodes().length===2);
   assert.equal(select("Подписка").value,"one");
+  button("Настройки").click();await until(()=>button("Скопировать команду запуска"));
+  const beforeNative=calls.length;
+  button("Скопировать команду запуска").click();await until(()=>doc.querySelector("main").textContent.includes("Команда запуска скопирована"));
+  button("Скопировать команду остановки").click();await until(()=>doc.querySelector("main").textContent.includes("Команда остановки скопирована"));
+  button("Открыть конфиг Mihomo ↗").click();await until(()=>doc.querySelector("main").textContent.includes("Запрос на открытие отправлен"));
+  assert.deepEqual(nativeActions,["copyStart","copyStop","openConfig"]);assert.equal(calls.length,beforeNative);
+  button("Назад").click();await until(()=>button("Настройки")&&nodes().length===2);
   choose(select("Подписка"),"empty");await until(()=>doc.querySelector("main").textContent.includes("В этой подписке нет доступных серверов"));
   choose(select("Подписка"),"one");await until(()=>nodes().length===2);
   const region=doc.querySelector('[role="region"][aria-label="Обычные серверы"]');
   assert.equal(region?.tabIndex,0,"shared scroll owner is keyboard reachable");
   assert.ok(region?.contains(nodes()[0]));
-  assert.ok(button("Диагностика").classList.contains("ui-action-button"));
+  assert.ok(button("Настройки").classList.contains("ui-action-button"));
   assert.ok(button("Поиск").classList.contains("ui-action-button"));
   assert.equal(doc.querySelector(".vpn-separator")?.getAttribute("aria-hidden"),"true");
   assert.ok(nodes().every(b=>!blocked(b)));assert.equal(doc.querySelectorAll("button[data-route]").length,2);assert.ok([...doc.querySelectorAll("button[data-route]")].every(b=>b.disabled&&!b.hasAttribute("aria-pressed")));
@@ -142,7 +150,7 @@ test("packed panel exercises independent route actions, search, pending and erro
   assert.equal(routeButton("AI VPN").dataset.on,"false");
   assert.equal(routeButton("AI VPN").textContent,"Узел?");
   assert.ok(!routeButton("AI VPN").disabled);
-  button("Диагностика").click();await until(()=>button("AI VPN: Блокировка"));
+  button("Настройки").click();await until(()=>button("AI VPN: Блокировка"));
   const off=button("AI VPN: Блокировка");off.focus();off.click();
   await until(()=>off.getAttribute("aria-busy")==="true");
   assert.equal(doc.activeElement,off);assert.equal(off.disabled,false);
@@ -153,7 +161,7 @@ test("packed panel exercises independent route actions, search, pending and erro
   button("Назад").click();await until(()=>routeButton("AI VPN")?.getAttribute("aria-pressed")==="false");
   state={...state,controls:{...state.controls,general:{...route(null),canEnable:false,canDisable:true}}};await refresh();
   assert.ok(routeButton("Обычный VPN").disabled&&!routeButton("Обычный VPN").hasAttribute("aria-pressed"));
-  button("Диагностика").click();await until(()=>button("Обычный VPN: Напрямую"));
+  button("Настройки").click();await until(()=>button("Обычный VPN: Напрямую"));
   assert.ok(button("Обычный VPN: Через VPN").disabled);assert.ok(!button("Обычный VPN: Напрямую").disabled);
   button("Обычный VPN: Напрямую").click();await until(()=>calls.at(-1).op==="power"&&!calls.at(-1).enabled&&!button("Обновить").disabled);
   button("Назад").click();await until(()=>routeButton("Обычный VPN")?.getAttribute("aria-pressed")==="false");

@@ -20,3 +20,12 @@ export function deriveRoute(control,stale,pending){
   const canDisable=!stale&&!pending&&Boolean(control?.canDisable);
   return {selected,canEnable,canDisable,degraded:selected===true&&control?.reason==="node",nextAction:selected===true&&canDisable?false:selected===false&&canEnable?true:null};
 }
+
+// Flags are presentation metadata from the confirmed name, never inferred from location.
+export function selectedFlag(state,scope,stale){
+  if(!state||stale)return "";
+  const ai=scope==="ai";
+  const name=ai?state.aiSelection.selected:state.activeProxy;
+  const eligible=ai?state.aiSelection.candidates.includes(name):state.providers.some(p=>p.nodes.some(n=>n.name===name));
+  return eligible&&typeof name==="string"?name.match(/[\u{1F1E6}-\u{1F1FF}]{2}/u)?.[0]||"":"";
+}

@@ -1,5 +1,6 @@
 // Native lifecycle and transport only. No credentials or raw controller responses here.
 const {panelFrame}=require("../menu-ui.js");
+const {createSettingsHandler}=require("./settings.js");
 function start(hs) {
   const dir=hs.fs.homeDirectory()+"/.config/Hammerspoon2/vpn-panel";
   const exists=p=>typeof hs.fs.exists==="function"?hs.fs.exists(p):!!hs.fs.attributes(p);
@@ -11,6 +12,7 @@ function start(hs) {
     const html=base+"/panel.html",helper=base+"/vpn-helper.mjs";
     return exists(html)&&exists(helper)?{html,helper}:null;
   }
+  const settings=createSettingsHandler(hs,exists);
   if(!generation())return false;
   if(typeof hs.ui?.webview!=="function"||typeof hs.ui?.window!=="function")return false;
   const item=hs.menubar.create(false);
@@ -71,6 +73,7 @@ function start(hs) {
       win.webview(wv);attached=true;
       const current={window:win,wv,helper:assets.helper};session=current;
       wv.onMessage("vpnRequest",raw=>request(current,raw));
+      wv.onMessage("vpnSettings",raw=>session===current?settings(raw):"unavailable");
       wv.loadHTML(html);
       win.onHide(()=>{if(session===current)close();}).show();
     }catch{

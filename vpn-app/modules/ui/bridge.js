@@ -6,6 +6,13 @@ export function createBridge(host,clock=globalThis) {
     const {resolve,timer}=pending;pending=null;clock.clearTimeout(timer);resolve(result);
   };
   return {
+    async settings(op){
+      if(!["copyStart","copyStop","openConfig"].includes(op))return "unavailable";
+      try{
+        const result=await host.webkit.messageHandlers.vpnSettings.postMessage(JSON.stringify({op}));
+        return ["copied","opened","missing"].includes(result)?result:"unavailable";
+      }catch{return "unavailable";}
+    },
     request(command) {
       if(pending)return Promise.resolve({ok:false,code:"busy"});
       return new Promise(resolve=>{
