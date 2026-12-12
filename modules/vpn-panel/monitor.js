@@ -10,13 +10,17 @@ function title(receipt){
   const prefix=flag(health.selected)||"●";
   return prefix+" "+(state.mode==="rule"&&state.tunEnabled===true&&health.node==="ok"&&positive(health.delay)?Math.round(health.delay)+" ms":"—");
 }
-function createMonitor({hs,item,generation,busy,publish,now=Date.now}){
+function createMonitor({hs,item,icons=null,generation,busy,publish,now=Date.now}){
   let seq=0,epoch=0,reading=false,wanted=false,stopped=false;
   let receipt={seq,at:0,health:null,state:null,error:null};
+  function render(){
+    item.title=title(receipt);
+    if(icons)item.setIcon(icons[receipt.health?.direct]||icons.unknown);
+    item.setTooltip(receipt.health?"Проверка выбранного узла и DIRECT · "+"узел: "+describe(receipt.health.node,receipt.health.nodeReason)+" · DIRECT: "+describe(receipt.health.direct,receipt.health.directReason):"Состояние соединения неизвестно");
+  }
   function emit(value){
     receipt={seq:++seq,...value};
-    item.title=title(receipt);
-    item.setTooltip(receipt.health?"Проверка выбранного узла и DIRECT · "+"узел: "+describe(receipt.health.node,receipt.health.nodeReason)+" · DIRECT: "+describe(receipt.health.direct,receipt.health.directReason):"Состояние соединения неизвестно");
+    render();
     publish(receipt);
   }
   const unknown=error=>({at:0,health:null,state:null,error:error||null});
@@ -54,8 +58,7 @@ function createMonitor({hs,item,generation,busy,publish,now=Date.now}){
       expire();return JSON.stringify(receipt);
     }catch{return JSON.stringify(null);}
   }
-  item.title="—";
-  item.setTooltip("Состояние соединения неизвестно");
+  render();
   // Native lifecycle owns cadence even while the panel is closed.
   const ticker=hs.timer.doEvery(INTERVAL,refresh);
   const initial=hs.timer.doAfter(0.1,refresh);

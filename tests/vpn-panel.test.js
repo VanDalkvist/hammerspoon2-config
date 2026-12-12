@@ -1,12 +1,13 @@
 const test=require("node:test");
 const assert=require("node:assert/strict");
-const {start}=require("../modules/vpn-panel/index.js");
+const {start:nativeStart}=require("../modules/vpn-panel/index.js");
+const start=(hs,opts={})=>nativeStart(hs,{loadIcon:path=>({path,template:true}),...opts});
 
-function fixture({installed=true,protocol="3",generation="gen-demo"}={}){
+function fixture({installed=true,protocol="4",generation="gen-demo"}={}){
   const views=[],tasks=[],timers=[],ticks=[],clipboard=[],opened=[];
   const prefs=new Map();
   let plist={Label:"io.github.metacubex.mihomo",ProgramArguments:["/opt/homebrew/bin/mihomo","-d","/synthetic/Mihomo config"]},copyOK=true,openOK=true,configExists=true;
-  const item={setTooltip(){},setClickCallback(fn){this.click=fn;}};
+  const item={setTooltip(){},setIcon(icon){this.icon=icon;},setClickCallback(fn){this.click=fn;}};
   const hs={
     fs:{homeDirectory:()=>"/synthetic",exists:p=>p.endsWith(".yaml")||p.endsWith(".yml")?configExists:installed,read:p=>p.endsWith("/current")?generation+"\n":p.endsWith("/protocol")?protocol+"\n":"<html>fixture</html>"},
     menubar:{create:()=>item},
@@ -204,4 +205,26 @@ test("subscription preference validates fixed key, confirms write and survives h
   assert.deepEqual(call({op:"set",id:""}),{ok:true,id:""});
   const failed=createProviderChoiceHandler({get:()=>"old",set(){}});
   assert.deepEqual(JSON.parse(failed('{"op":"set","id":"new"}')),{ok:false});
+});
+
+test("one native menu item shows independent DIRECT globe from the same receipt, even while closed",()=>{
+  const f=fixture(),loaded=[];
+  start(f.hs,{loadIcon:path=>{loaded.push(path);return {path,template:true};}});
+  const expect=status=>{assert.ok(f.item.icon.path.endsWith("/gen-demo/internet-"+status+".png"));assert.equal(f.item.icon.template,false);};
+  expect("unknown");assert.equal(loaded.length,3);assert.equal(f.tasks.length,0);
+  const sample=(direct,node="ok")=>({ok:true,state:{mode:"rule",tunEnabled:true,activeProxy:"🇫🇮 A",providers:[]},health:{selected:"🇫🇮 A",delay:node==="ok"?99:null,node,direct}});
+  const finish=(i,result)=>{f.tasks[i].stream("stdout",JSON.stringify(result));f.tasks[i].exit(0);};
+  f.timers.find(t=>t.seconds===0.1).fn();finish(0,sample("failed"));expect("failed");assert.equal(f.item.title,"🇫🇮 99 ms");
+  f.item.click();const view=f.views[0];f.ticks[0].fn();finish(1,sample("ok","failed"));expect("ok");assert.equal(f.item.title,"🇫🇮 —");
+  const receipt=JSON.parse(view.handlers.vpnHealth('{"op":"read"}'));assert.equal(receipt.health.direct,"ok");assert.ok(view.results.some(s=>s.includes('"direct":"ok"')));
+  f.item.click();f.ticks[0].fn();finish(2,{ok:false,code:"offline"});expect("unknown");
+  assert.equal(f.tasks.length,3);assert.equal(loaded.length,3);assert.equal(f.ticks.length,1);
+});
+test("DIRECT globe clears on expiry and mutation invalidation without a second timer",()=>{
+  const {createMonitor}=require("../modules/vpn-panel/monitor.js");
+  const f=fixture(),icons={ok:{status:"ok"},failed:{status:"failed"},unknown:{status:"unknown"}};let now=1000;
+  const monitor=createMonitor({hs:f.hs,item:f.item,icons,generation:()=>({helper:"fixture"}),busy:()=>false,publish:()=>{},now:()=>now});
+  monitor.refresh();f.tasks[0].stream("stdout",JSON.stringify({ok:true,state:{mode:"rule",tunEnabled:true,activeProxy:"A"},health:{selected:"A",delay:8,node:"ok",direct:"ok"}}));f.tasks[0].exit(0);
+  assert.equal(f.item.icon,icons.ok);now+=75001;monitor.handle('{"op":"read"}');assert.equal(f.item.icon,icons.unknown);
+  monitor.invalidate();assert.equal(f.item.icon,icons.unknown);assert.equal(f.ticks.length,1);monitor.stop();
 });

@@ -14,12 +14,13 @@ function resolveAssets(hs) {
     if(typeof value!=="string"||!/^gen-[A-Za-z0-9]+$/.test(value.trim()))return null;
     const base=dir+"/"+value.trim();
     const html=base+"/panel.html",helper=base+"/vpn-helper.mjs";
-    return exists(html)&&exists(helper)?{html,helper,compatible:exists(base+"/protocol")&&String(hs.fs.read(base+"/protocol")).trim()===protocol}:null;
+    const icons=Object.fromEntries(["ok","failed","unknown"].map(status=>[status,base+"/internet-"+status+".png"]));
+    return exists(html)&&exists(helper)?{html,helper,icons,compatible:exists(base+"/protocol")&&String(hs.fs.read(base+"/protocol")).trim()===protocol&&Object.values(icons).every(exists)}:null;
   }
   if(typeof hs.ui?.webview!=="function"||typeof hs.ui?.window!=="function")return null;
   return generation();
 }
-function start(hs,{item:allocated,assets=resolveAssets(hs)}={}) {
+function start(hs,{item:allocated,assets=resolveAssets(hs),loadIcon=path=>HSImage.fromPath(path)}={}) {
   if(!assets)return false;
   const exists=p=>typeof hs.fs.exists==="function"?hs.fs.exists(p):!!hs.fs.attributes(p);
   const settings=createSettingsHandler(hs,exists);
@@ -30,8 +31,18 @@ function start(hs,{item:allocated,assets=resolveAssets(hs)}={}) {
     item.title="↻";item.setTooltip("VPN: требуется update:vpn и Reload Config");
     return {close(){},stop(){}};
   }
+  let icons=null;
+  try{
+    const loaded=Object.fromEntries(Object.entries(assets.icons).map(([status,path])=>{
+      const image=loadIcon(path);
+      if(!image)throw Error("image unavailable");
+      image.template=false;
+      return [status,image];
+    }));
+    icons=loaded;
+  }catch{console.error("[VPN] Internet icon unavailable");}
   let session=null,inflight=false;
-  const monitor=createMonitor({hs,item,generation:()=>assets,busy:()=>inflight,publish:receipt=>{
+  const monitor=createMonitor({hs,item,icons,generation:()=>assets,busy:()=>inflight,publish:receipt=>{
     const current=session;if(!current)return;
     try{current.wv.evalJSResult("window.__vpnHealth?.("+JSON.stringify(receipt)+");",()=>{});}catch{}
   }});

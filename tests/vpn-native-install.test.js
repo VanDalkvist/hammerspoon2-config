@@ -70,6 +70,7 @@ test("full canonical update publishes compatible generation, failed publication 
   fs.writeFileSync(init,old+"\n"+catcher+"\n");fs.writeFileSync(mod,"old host");fs.writeFileSync(shared,"existing shared module");
   const {update}=await import("../scripts/update-vpn.mjs");const calls=[],run=(bin,args)=>calls.push([bin,...args]);
   fs.writeFileSync(path.join(dist,"panel.html"),"panel");fs.writeFileSync(path.join(dist,"vpn-helper.mjs"),"helper");fs.writeFileSync(path.join(dist,"protocol"),require("../modules/vpn-panel/protocol.js")+"\n");
+  for(const status of ["ok","failed","unknown"]){const name="internet-"+status+".png";fs.copyFileSync(path.join(root,"vpn-app/modules/pack/assets",name),path.join(dist,name));}
   await update({config,dist,run});
   const pointer=fs.readFileSync(path.join(target,"current"),"utf8");
   assert.equal(fs.readFileSync(path.join(target,pointer.trim(),"protocol"),"utf8").trim(),require("../modules/vpn-panel/protocol.js"));
