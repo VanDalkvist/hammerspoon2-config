@@ -1,0 +1,27 @@
+{
+  "name": "@vanya/hammerspoon-tools",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "test": "node --test modules/ui/order.test.js modules/ui/bridge.test.js modules/pack/index.test.mjs",
+    "build": "npm run lint:design && vite build && node --input-type=module -e \"import '@vanya/ui/check-built'\" && node modules/pack/cli.mjs build",
+    "lint:design": "vanya-ui-lint",
+    "install:local": "node modules/pack/cli.mjs install"
+  },
+  "dependencies": {
+    "@vanya/ui": "git+ssh://git@github.com/VanDalkvist/vanya-ui.git#semver:5.*",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "@fontsource/manrope": "5.2.8",
+    "@fontsource/jetbrains-mono": "5.2.8"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.0.0",
+    "tailwindcss": "^4.0.0",
+    "vite": "8.3.6"
+  }
+}

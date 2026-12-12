@@ -1,0 +1,10 @@
+import React from "react";
+import {createRoot} from "react-dom/client";
+import {applyTheme} from "@vanya/ui";
+import {ToolsPanel} from "./ToolsPanel.jsx";
+import {createBridge} from "./bridge.js";
+import "./style.css";
+const appearance=window.matchMedia("(prefers-color-scheme: dark)");
+const syncTheme=()=>applyTheme("system");
+syncTheme();appearance.addEventListener("change",syncTheme);
+createRoot(document.getElementById("root")).render(<ToolsPanel controller={createBridge(window)}/>);

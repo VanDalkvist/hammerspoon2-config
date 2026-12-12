@@ -1,0 +1,33 @@
+@import "@fontsource/manrope/400.css";
+@import "@fontsource/manrope/500.css";
+@import "@fontsource/manrope/600.css";
+@import "@fontsource/manrope/700.css";
+@import "@fontsource/jetbrains-mono/400.css";
+@import "@vanya/ui/tokens.css";
+@source "./";
+@source "../../node_modules/@vanya/ui/src";
+@source "../../node_modules/@vanya/ui/modules";
+
+html,body,#root {height:100%;margin:0;}
+body {background:var(--ground);color:var(--ink);font-family:var(--font-sans);font-size:var(--size-md-font);}
+.tools-shell {display:flex;flex-direction:column;height:100%;min-height:0;padding:0 12px;box-sizing:border-box;}
+.tools-header {min-height:40px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-shrink:0;}
+.tools-header h1 {margin:0;font-size:var(--size-md-font);}
+.tools-description {margin:0;color:var(--ink-soft);font-size:var(--size-sm-font);line-height:var(--size-sm-line);}
+.tools-list-region {flex:1;min-height:0;margin:6px 0;}
+.tools-list {list-style:none;padding:0;margin:0;}
+.tools-row {position:relative;display:flex;align-items:center;min-height:34px;gap:8px;border-bottom:1px solid var(--border);}
+.tools-row:last-child {border-bottom:0;}
+.tools-row[data-dragging=true] {opacity:.5;}
+.tools-row[data-insert=before]::before,.tools-row[data-insert=after]::after {content:"";position:absolute;left:0;right:0;height:2px;background:var(--accent);pointer-events:none;z-index:1;}
+.tools-row[data-insert=before]::before {top:0;}
+.tools-row[data-insert=after]::after {bottom:0;}
+.tools-grip {cursor:grab;justify-content:center;flex-shrink:0;}
+.tools-grip:active {cursor:grabbing;}
+.tools-grip svg {width:var(--size-md-icon);height:var(--size-md-icon);}
+.tools-label {flex:1;min-width:0;overflow-wrap:anywhere;}
+.tools-index {font-family:var(--font-mono);font-size:var(--size-sm-font);color:var(--ink-faint);}
+.tools-message {padding:8px 0;color:var(--ink-soft);}
+.tools-footer {flex-shrink:0;display:grid;gap:5px;padding:8px 0 9px;border-top:1px solid var(--border);}
+.tools-status {font-size:var(--size-sm-font);line-height:var(--size-sm-line);color:var(--ink-soft);min-height:var(--size-sm-line);}
+.tools-apply {width:100%;justify-content:center;}
