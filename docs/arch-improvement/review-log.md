@@ -342,3 +342,9 @@ Highest leverage: (A) correct provider-aware live measurement and status/latency
 - Initial source: 12624727e7c7c78df6a2ad90bfed1ef30ed35af5; beta.4 native API has no status item position setter.
 - Isolated preference model and allowlisted read/set handler: 9/9 Node tests passed. Regression red/green: partial readback falsely confirmed complete save; now requires complete persisted permutation.
 - S6/S8/S9 remain open for React, native composition, installed dependency verification and macOS smoke. Existing status item behavior unchanged.
+
+## 2026-12-12 — Tools Manager / explicit order config and reload (WIP)
+
+- Research: beta.4 status item Swift API has no position setter or autosaveName; old Hammerspoon 1 supports autosaveName; private macOS preferred-position values can be unstable. Select own hs.userdefaults array and reverse native item creation on explicit reload. Existing source documents creation direction; actual physical placement remains unverified.
+- Implementation: isolated local preferences, native WebKit request and session gate, existing native objects injected into memory/PM2/VPN, separate React package with native drag and keyboard, single-HTML CSP pack and canonical installation. Exact historical blank-line init migration staged before native files are copied. Source integration is WIP.
+- V8 isolated behavioral checks: 9 preference, 9 native manager, 2 root composition, 4 pure migration, 7 UI logic/bridge. Node CLI, browser, design build, actual Mac, independent S9 and full baseline rule-body acceptance open. See [plan](../superpowers/plans/2026-12-12-tools-manager-order.md).

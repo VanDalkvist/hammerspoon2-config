@@ -84,7 +84,7 @@ test("full canonical update publishes compatible generation, failed publication 
 
 test("full copy migration replaces both old desktop and standalone VPN with one composed host",()=>{
   const desktop="try { require(\"./modules/desktop-utilities.js\"); }"+"\n"+"catch (error) { console.error(\"[Desktop utilities] Loader FAILED: \"+String(error)); }"+"\n";
-  const original='console.log("keep");\n'+desktop+current+"\n"+catcher+"\n";
+  const original='console.log("keep");\n'+desktop.replaceAll("\n","\n\n")+current+"\n\n"+catcher+"\n";
   const result=mergeFullInit(original,source);
   assert.ok(result.includes('console.log("keep");'));
   assert.equal(result.split('desktop-utilities.js').length-1,1);

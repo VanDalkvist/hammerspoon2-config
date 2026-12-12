@@ -40,6 +40,7 @@ function main() {
     const root = fs.realpathSync(path.join(__dirname, ".."));
     execFileSync("npm",["install","--ignore-scripts","--allow-git=all"],{cwd:root,stdio:"inherit"});
     execFileSync("npm",["run","build:seeds"],{cwd:root,stdio:"inherit"});
+    execFileSync("npm",["run","update:tools"],{cwd:root,stdio:"inherit"});
     const config = path.join(os.homedir(), ".config", "Hammerspoon2");
     const target = path.join(config, "init.js");
     for (const file of ["init.js", "modules/hot-reload.js", "modules/screenshots.js", "modules/desktop-utilities.js", "modules/desktop-logic.js", "modules/clipboard-history.js", "modules/pm2-status.js", "modules/browser-url.js"]) {

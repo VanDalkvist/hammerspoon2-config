@@ -21,8 +21,9 @@ function stripDesktopInit(original){
   for(let i=0;i<lines.length;i++){
     const line=lines[i];
     if(line===DESKTOP||line===OLD_DESKTOP){
-      if(lines[i+1]!==DESKTOP_CATCH)throw Error("Incomplete desktop entrypoint");
-      i++;continue;
+      let end=i+1;while(end<lines.length&&!lines[end].trim())end++;
+      if(lines[end]!==DESKTOP_CATCH)throw Error("Incomplete desktop entrypoint");
+      i=end;continue;
     }
     if(/^\s*require\((["'])\.\/modules\/desktop-utilities\.js\1\)\s*;?\s*$/.test(line))continue;
     if(line===DESKTOP_CATCH||line.includes("modules/desktop-utilities.js"))throw Error("Unknown desktop entrypoint; inspect local config");
@@ -50,7 +51,8 @@ function mergeVpnInit(original,source,remove=false){
     if(inside)continue;
     if(known.has(line)){
       // Recognized historical duplicate/dangling try from the old line-wise installer.
-      insert();if(lines[i+1]===CATCH)i++;continue;
+      insert();let end=i+1;while(end<lines.length&&!lines[end].trim())end++;
+      if(lines[end]===CATCH)i=end;continue;
     }
     if(line.includes("vpn-panel/index.js")||line===CATCH)throw Error("Unknown VPN init entrypoint; inspect local config");
     out.push(line);
@@ -66,17 +68,17 @@ function isLinked(original,root){
   if(a<0&&b<0)return false;
   if(a<0||b<=a||lines.lastIndexOf(start)!==a||lines.lastIndexOf(end)!==b||!lines.slice(a+1,b).includes("require("+JSON.stringify(root+"/init.js")+");"))
     throw Error("Linked Hammerspoon checkout differs; inspect local init.js");
-  if(lines.some((line,i)=>(i<a||i>b)&&(line.includes("vpn-panel/index.js")||line===BEGIN)))throw Error("Duplicate local VPN entrypoint outside linked checkout");
+  if(lines.some((line,i)=>(i<a||i>b)&&(line.includes("vpn-panel/index.js")||line===BEGIN||line.includes("modules/desktop-utilities.js"))))throw Error("Duplicate local desktop entrypoint outside linked checkout");
   return true;
 }
 function regular(file){
   try{const st=fs.lstatSync(file);if(!st.isFile())throw Error("Expected regular file: "+file);return st;}
   catch(e){if(e.code==="ENOENT")return null;throw e;}
 }
-function stageInit(config,source,backup,full=false){
+function stageInit(config,source,backup){
   const target=path.join(config,"init.js"),st=regular(target);
   const original=st?fs.readFileSync(target,"utf8"):"";
-  const next=full?mergeFullInit(original,source):mergeVpnInit(original,source);
+  const next=mergeVpnInit(original,source);
   const staged=path.join(backup,"init.next.js");
   fs.writeFileSync(staged,next,{mode:st?.mode??0o600});
   execFileSync(process.execPath,["--check",staged],{stdio:"pipe"});
@@ -122,8 +124,9 @@ function installNative(root,config){
 }
 module.exports={mergeVpnInit,stripVpnInit,stripDesktopInit,mergeFullInit,isLinked,installNative,entrypoint};
 if(require.main===module){
-  const [op,root,config,backup]=process.argv.slice(2);
-  if(op!=="merge-init"||!root||!config||!backup)throw Error("Expected merge-init ROOT CONFIG BACKUP");
-  const next=stageInit(config,fs.readFileSync(path.join(root,"init.js"),"utf8"),backup,true);
-  fs.renameSync(next.staged,next.target);
+  const [op,root,input,output]=process.argv.slice(2);
+  if(op!=="stage-full"||!root||!input||!output)throw Error("Expected stage-full ROOT INPUT OUTPUT");
+  const next=mergeFullInit(fs.readFileSync(input,"utf8"),fs.readFileSync(path.join(root,"init.js"),"utf8"));
+  fs.writeFileSync(output,next,{mode:0o600});
+  execFileSync(process.execPath,["--check",output],{stdio:"pipe"});
 }

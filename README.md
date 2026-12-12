@@ -80,3 +80,11 @@ npm --prefix "$HOME/Projects/hammerspoon2-config" run update:vpn
 ```
 
 The canonical update script uses project-scoped Git permission, builds both assets, handles linked or copied native configuration, backs up changed copied files and atomically publishes an immutable asset generation with the native protocol epoch. Running hosts pin their generation until reload; incompatible generations display an update-required indicator. Reload Config in Hammerspoon 2 afterward. No global npm changes. CI calls the same script with `--deps-only`; test via `npm run test:vpn`. Native macOS appearance, actual routing and controller acceptance require device smoke. To disable the optional panel, remove the local `vpn-panel/current` pointer and reload. See [current acceptance plan](docs/superpowers/plans/2026-12-12-vpn-header-list-acceptance.md) and [review log](docs/arch-improvement/review-log.md).
+
+## Tools Manager
+
+Click the gear in the menu bar, drag RAM / SSD / Brave / PM2 / VPN into the intended left-to-right order, then choose **Применить и перезагрузить**. Arrow Up/Down on a drag handle moves that row by one. The list is a draft until Apply: the host confirms the saved order under `vanya.tools.order` in the dedicated `hs.userdefaults` suite, then requests one configuration reload. This clears the in-memory clipboard history. No private macOS status-position defaults are modified. Unavailable tools are omitted; saved identities remain in the preference. The manager itself has a fixed creation slot. Actual OS placement is subject to macOS and requires native smoke verification.
+
+For an already linked checkout after git pull, use `npm run update:tools` from the repository root. This runs native fixtures, installs the React dependencies, runs package tests and builds/publishes the local WebView. New link and full copied installation build this panel too. For a copied older configuration use the full `./install.sh` (which migrates the owned desktop/VPN entrypoints); VPN-only updates do not migrate that host. Run `npm run test:tools-order` to verify the native preference, request and composition fixtures. Node 26+ follows the existing Vite/WebView toolchain.
+
+Native macOS positioning, real drag and browser acceptance remain open. Research and test evidence: [Tools Manager order plan](docs/superpowers/plans/2026-12-12-tools-manager-order.md).

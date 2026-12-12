@@ -45,7 +45,7 @@ export function ToolsPanel({controller}){
     event.preventDefault();focusAfter.current=id;
     reorder(current=>moveBy(current,id,event.key==="ArrowUp"?-1:1));
   }
-  const status=phase!=="ready"?"":pending?"Порядок сохранён. Перезагрузка…":error?(errors[error]||"Не удалось применить порядок."):dirty?"Есть изменения":"Порядок сохранён";
+  const status=phase!=="ready"?"":pending?(state.reloadScheduled?"Порядок сохранён. Перезагрузка…":"Сохраняю порядок…"):error?(errors[error]||"Не удалось применить порядок."):dirty?"Есть изменения":"Порядок сохранён";
   return <main className="tools-shell" ref={setRoot} data-tag="Z01">
     <header className="tools-header"><h1 className="ui-type-subheading" data-tag="E01">Порядок в строке меню</h1>
       <ActionButton aria-pressed={markup} title="Разметка для ревью" onClick={()=>setMarkup(x=>!x)} data-tag="E02">Разметка</ActionButton></header>

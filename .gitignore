@@ -20,3 +20,8 @@ modules/varc-seeds.generated.js
 vpn-app/dist/
 vpn-app/ui-receipt.json
 vpn-app/ui-verification.json
+
+# Tools Manager build artifacts and local design receipts
+tools-app/dist/
+tools-app/ui-receipt.json
+tools-app/ui-verification.json

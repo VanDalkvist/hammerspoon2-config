@@ -1,6 +1,6 @@
 const {panelFrame}=require("../menu-ui.js");
 const {createManagerHandler}=require("./layout.js");
-const MARKER="<!doctype html><!-- tools-manager:1 -->";
+const MARKER="<!doctype html><!-- tools-manager:"+require("./protocol.js")+" -->";
 function startManager(hs,{preferences,bootOrder,labels,report}){
   let session=null,reloadTimer=null;
   const item=hs.menubar.create(false);

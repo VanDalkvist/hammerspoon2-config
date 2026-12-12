@@ -55,3 +55,9 @@ Architecture stage active development; same pinned baseline/Arch Loop as above. 
 
 ### Native contract checkpoint
 Exact fetched preference tests: 9/9 in V8 isolate. New layout/bridge/native host: 9/9 in V8 isolate with test assertion adapter and injected native fixtures; RED missing module. Node CLI and native macOS not run. Composition and React pending.
+
+### Implementation checkpoint
+- Native composition and migration source integrated: two composition tests and four pure migration checks passed in V8 isolate; syntax checked for changed CJS sources. VPN standalone API retained for real old copy-mode update and independent module tests. Existing full install owns migration; linked host uses one composed entrypoint.
+- React package `tools-app` reuses Vite, system theme, ActionButton, ScrollRegion and Markup from the existing VPN/DS pattern. Drag handles use native HTML drag/drop, stable identity and ArrowUp/ArrowDown. Explicit Apply persists and reloads. Seven UI pure tests passed in V8 isolate (order, saved versus boot order, bridge). Pending write and confirmed reload request have separate status. New asset pack uses protocol marker, CSP hashes and atomic local publication. Root `npm run update:tools` builds/installs the UI; copy installer and link setup call the same command.
+- Old line-wise copy installer emitted blank lines between try/catch. Migration recognizes exact owned entries with blank lines, stages and syntax-checks the new init before replacing runtime modules. Full copy file writes still require actual local verification.
+- Build, Vanya UI lint/check, Node package suite, real browser/drag, local installer and macOS physical placement are NOT_RUN until executable evidence is available. WIP source only; do not claim independent S9 acceptance.

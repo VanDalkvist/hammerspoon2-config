@@ -1,0 +1,21 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {mkdtemp,mkdir,writeFile,readFile,rm} from "node:fs/promises";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
+import {createHash} from "node:crypto";
+import {pack,install} from "./index.mjs";
+test("packed WebView is self-contained and atomically published with exact CSP hashes",async t=>{
+  const root=await mkdtemp(join(tmpdir(),"tools-pack-"));t.after(()=>rm(root,{recursive:true,force:true}));
+  const dist=join(root,"dist"),target=join(root,"target");await mkdir(dist);
+  const js="console.log('tools');",css="body{margin:0}";
+  await writeFile(join(dist,"tools.js"),js);await writeFile(join(dist,"tools.css"),css);
+  await pack({dist});await install({dist,target});
+  const html=await readFile(join(target,"panel.html"),"utf8");
+  assert.ok(html.startsWith("<!doctype html><!-- tools-manager:1 -->"));
+  for(const source of [js,css])assert.ok(html.includes("sha256-"+createHash("sha256").update(source).digest("base64")));
+  assert.ok(html.includes("default-src 'none'"));
+  await writeFile(join(dist,"panel.html"),"bad");
+  await assert.rejects(install({dist,target}),/protocol mismatch/);
+  assert.equal(await readFile(join(target,"panel.html"),"utf8"),html);
+});
