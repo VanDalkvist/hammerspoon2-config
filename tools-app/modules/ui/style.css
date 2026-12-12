@@ -31,7 +31,7 @@ body {background:var(--ground);color:var(--ink);font-family:var(--font-sans);fon
 
 /* Self composer: one editable surface, bounded captured context and compact footer. */
 .self-shell {box-sizing:border-box;display:flex;flex-direction:column;height:100%;min-height:0;padding:12px;gap:12px;}
-.self-note {box-sizing:border-box;display:block;width:100%;flex:1;min-height:56px;resize:none;background:var(--ground);color:var(--ink);font:inherit;line-height:1.55;border:1px solid var(--border);border-radius:8px;padding:12px;outline:none;}
+.self-note {box-sizing:border-box;display:block;width:100%;flex:1;min-height:56px;resize:none;background:var(--ground);color:var(--ink);font:inherit;line-height:1.55;border:1px solid var(--border);border-radius:var(--radius-sm);padding:12px;outline:none;}
 .self-note:focus {border-color:var(--accent);}
 .self-note::placeholder {color:var(--ink-soft);}
 .self-context {flex:0 1 auto;min-height:0;max-height:42%;overflow:auto;border-left:2px solid var(--border);padding:4px 10px;display:grid;gap:8px;color:var(--ink-soft);font-size:var(--size-sm-font);line-height:var(--size-sm-line);}

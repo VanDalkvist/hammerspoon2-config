@@ -14,3 +14,5 @@ Source-owned native API verified against Hammerspoon2 beta.4 c2bdb3413a23161f588
 Native controller/host and shared React composer implemented. Exact updated native module: 7/7 isolated JS fixtures passed (including old clipboard, stale session, pending close, uncertain result). Full npm/React build, design lint and native WebKit acceptance NOT_RUN; no independent S9 claim. Existing package build required before new panel opens. No separate daemon or dependency added.
 
 Post-implementation review: separated submitting (transport reply outstanding) from pending (host accepted). Status polling starts only after accepted reply, avoiding a possible ready/status race. Source-reviewed, browser acceptance remains NOT_RUN.
+
+Owner Mac build receipt: design-lint shadcn clean, Impeccable clean, Stylelint 1 violation on self-note literal border-radius 8px. Bounded repair: existing Vanya UI --radius-sm token (5px); no policy changes. Upstream rule https://stylelint.io/user-guide/rules/value-type-custom-property-required-list/. Source token verified at pinned UI revision and current main. Full lint/build rerun pending on Mac.
