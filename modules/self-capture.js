@@ -148,7 +148,10 @@ function start(hs){
    win.webview(wv);attached=true;
    const controller=createCaptureSession({selection,url,warning,send:(text,done)=>send(text,done,trace),close,trace,onResult(phase){
     if(phase==="sent"||phase==="submitted"){
-     notify(phase==="sent"?"Отправлено":"Принято Telegram · доставка ожидается");
+     try{
+      hs.ui.alert(phase==="sent"?"✓ Отправлено в Self":"✓ Принято Telegram · доставка ожидается").duration(1.8).padding(12).show();
+      trace.record("success_feedback",{phase});
+     }catch{trace.record("success_feedback_failed",{phase});}
     }
     if(session!==current){clear(phase==="unconfirmed"?"Отправка не подтверждена. Проверь Self перед повтором.":undefined);}
    }});

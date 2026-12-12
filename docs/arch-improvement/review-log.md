@@ -377,3 +377,6 @@ Self Capture shortcut follow-up: owner selected a single Option+Shift+S. Old bin
 
 ## Self Capture error diagnostics
 Owner screenshot: unconfirmed send. Source gaps: discarded stderr, collapsed errors, missing callback on failed launch in pinned Hammerspoon. Added per-attempt structured trace, sanitized CLI evidence, copy action plus manual selection fallback and console logging. Explicit timeout and launch failure state. 14/14 isolated fixtures PASS; full lint/build and native end-to-end pending. Telegram Experiments 0.11.3 delivers safe provider code/step metadata. Original delivery/root cause UNKNOWN. See Self Capture plan.
+
+## Self Capture success feedback
+Owner confirmed live delivery and requested a short visible acknowledgement. Replaced success-path system notification with native temporary alert for 1.8s; accepted and sent states remain distinct, composer close unchanged. 18/18 isolated fixtures PASS including single toast and failure isolation. Native appearance NOT_RUN; no rebuild of compatible existing assets required.
