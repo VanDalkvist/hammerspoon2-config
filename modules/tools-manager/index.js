@@ -1,10 +1,17 @@
 const {panelFrame}=require("../menu-ui.js");
 const {createManagerHandler}=require("./layout.js");
 const MARKER="<!doctype html><!-- tools-manager:"+require("./protocol.js")+" -->";
-function startManager(hs,{item,preferences,bootOrder,labels,report}){
+function startManager(hs,{item,preferences,bootOrder,labels,report,Image=typeof HSImage!=="undefined"?HSImage:null}){
   let session=null,reloadTimer=null;
   if(!item)throw Error("Manager item unavailable");
-  item.title="⚙";
+  // Use the same native template SF Symbol path as PM2.
+  let icon=null;
+  try{
+    icon=Image?.fromSymbol("gearshape")||null;
+    if(icon){icon.template=true;item.setIcon(icon);}
+  }catch{icon=null;}
+  item.title=icon?"":"⚙";
+  if(!icon)report("gear_symbol_unavailable");
   item.setTooltip("Управление инструментами Hammerspoon");
   function close(){
     const prior=session;session=null;

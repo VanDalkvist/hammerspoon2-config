@@ -71,3 +71,7 @@ Exact fetched preference tests: 9/9 in V8 isolate. New layout/bridge/native host
 ## 2026-12-12 — Compact Tools Manager and sortable gear
 
 Owner requested removal of explanatory text and inclusion of the manager itself in the reorderable list. The composition now allocates the gear alongside other native items, injects its exact handle, and persists the same six-item permutation. Existing five-item preferences preserve their relative order; the newly known gear appends per existing preference contract. Default no-preference order starts with the gear. UI has rows, one Apply action, and error-only feedback. Review markup remains available through Cmd+Shift+M; reload warning moved to the Apply tooltip. Actual macOS placement and rendered UI remain unverified.
+
+## 2026-12-12 — Native gear size
+
+Owner confirmed the Tools Manager worked on their Mac, then requested a normal-sized gear. Replace the text glyph with the native `HSImage.fromSymbol("gearshape")` template image via `setIcon`, using the existing PM2 symbol path. Keep the existing allocated item and click/order lifecycle unchanged. The text glyph preserves manager access if native symbol creation fails, with an explicit diagnostic. Regression: old host fails native image assertion; updated host passes all 9 manager tests in V8 isolate. Native appearance of this new icon still requires Mac inspection; no React change or rebuild needed for linked checkout. Host 0.17.2.
