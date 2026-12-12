@@ -136,12 +136,12 @@ function trend(previous, next, elapsed) {
         outRate:previous.swapoutBytes!==null&&next.swapoutBytes!==null&&next.swapoutBytes>=previous.swapoutBytes?(next.swapoutBytes-previous.swapoutBytes)/elapsed:null};
 }
 
-module.exports = function startMemoryMonitor(hs, Image = typeof HSImage !== "undefined" ? HSImage : null, panel=null) {
+module.exports = function startMemoryMonitor(hs, Image = typeof HSImage !== "undefined" ? HSImage : null, panel=null, allocated=null) {
 const settings = loadThresholds(hs.fs);
 // macOS places newly created status items to the left of existing ones.
-const item = hs.menubar.create(false); // RAM: first created, rightmost of resource items.
-const diskItem = hs.menubar.create(false);
-const braveItem = hs.menubar.create(false);
+const item = allocated ? allocated.ram : hs.menubar.create(false);
+const diskItem = allocated ? allocated.ssd : hs.menubar.create(false);
+const braveItem = allocated ? allocated.brave : hs.menubar.create(false);
 item.title = "—";
 diskItem.title = "—";
 braveItem.title = "—";

@@ -2,12 +2,12 @@ const fs = require("node:fs");
 const path = require("node:path");
 const os = require("node:os");
 const { execFileSync } = require("node:child_process");
-const {stripVpnInit}=require("./vpn-native-install.js");
+const {stripVpnInit,stripDesktopInit}=require("./vpn-native-install.js");
 
 function buildConfig(original, root, indexLock) {
     const start = "// BEGIN managed Hammerspoon checkout";
     const end = "// END managed Hammerspoon checkout";
-    const lines = stripVpnInit(original).split(/\r?\n/);
+    const lines = stripDesktopInit(stripVpnInit(original)).split(/\r?\n/);
     let inside = false, blocks = 0;
     const retained = [];
     for (const line of lines) {

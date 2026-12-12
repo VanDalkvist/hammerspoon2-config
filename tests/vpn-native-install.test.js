@@ -4,11 +4,11 @@ const fs=require("node:fs");
 const path=require("node:path");
 const os=require("node:os");
 const {execFileSync}=require("node:child_process");
-const {mergeVpnInit,isLinked,installNative}=require("../scripts/vpn-native-install.js");
+const {mergeVpnInit,mergeFullInit,isLinked,installNative}=require("../scripts/vpn-native-install.js");
 const root=path.resolve(__dirname,".."),source=fs.readFileSync(path.join(root,"init.js"),"utf8");
 const old='try { require("./modules/vpn-panel/index.js").start(hs); }';
 const catcher='catch (error) { console.error("[VPN] Loader unavailable"); }';
-const current=source.split("\n").find(l=>l.includes("vpn-panel/index.js"));
+const current="try { const vpnHost=require(\"./modules/vpn-panel/index.js\").start(hs); if(vpnHost){const previousShutdown=hs.onShutdown; hs.onShutdown=reason=>{try{vpnHost.stop()}finally{if(typeof previousShutdown===\"function\")previousShutdown(reason)}};} }";
 test("copy-mode exact old and interrupted duplicate init merge preserves unrelated code and one registration",t=>{
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),"vpn-init-"));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
   const original='console.log("before");\n'+old+'\n'+catcher+'\nconsole.log("after");\n'+current+'\n';
@@ -80,4 +80,18 @@ test("full canonical update publishes compatible generation, failed publication 
   assert.equal(fs.readFileSync(mod,"utf8"),"prior installed host");assert.equal(fs.readFileSync(init,"utf8"),priorInit);
   assert.equal(fs.readFileSync(path.join(target,"current"),"utf8"),pointer);assert.equal(fs.readFileSync(shared,"utf8"),"existing shared module");
   assert.equal(calls.length,4);
+});
+
+test("full copy migration replaces both old desktop and standalone VPN with one composed host",()=>{
+  const desktop="try { require(\"./modules/desktop-utilities.js\"); }"+"\n"+"catch (error) { console.error(\"[Desktop utilities] Loader FAILED: \"+String(error)); }"+"\n";
+  const original='console.log("keep");\n'+desktop+current+"\n"+catcher+"\n";
+  const result=mergeFullInit(original,source);
+  assert.ok(result.includes('console.log("keep");'));
+  assert.equal(result.split('desktop-utilities.js').length-1,1);
+  assert.ok(result.includes('.start(hs); }'));
+  assert.ok(!result.includes('vpn-panel/index.js'));
+  assert.equal(mergeFullInit(result,source),result);
+  assert.equal(mergeVpnInit(result,source),result);
+  const {buildConfig}=require("../scripts/link.js");
+  assert.ok(!buildConfig(result,root,"lock").includes('desktop-utilities.js'));
 });

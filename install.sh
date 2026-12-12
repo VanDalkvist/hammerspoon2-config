@@ -18,7 +18,7 @@ fi
 mkdir -p "$BACKUP/modules"
 
 # Explicit public runtime files; keep local overrides outside this list.
-for name in vpn-panel/index.js vpn-panel/settings.js vpn-panel/favorites.js vpn-panel/monitor.js vpn-panel/task.js vpn-panel/protocol.js local-backup-report/index.js local-backup-status/index.js screenshots.js desktop-utilities.js desktop-logic.js menu-ui.js ferma-jobs.js backup-job.js job-actions.js varc-publisher.js varc-seeds.generated.js service-sections.js clipboard-history.js pm2-status.js browser-url.js memory-monitor.js approvals.js; do
+for name in tools-order/index.js tools-manager/layout.js tools-manager/index.js vpn-panel/index.js vpn-panel/settings.js vpn-panel/favorites.js vpn-panel/monitor.js vpn-panel/task.js vpn-panel/protocol.js local-backup-report/index.js local-backup-status/index.js screenshots.js desktop-utilities.js desktop-logic.js menu-ui.js ferma-jobs.js backup-job.js job-actions.js varc-publisher.js varc-seeds.generated.js service-sections.js clipboard-history.js pm2-status.js browser-url.js memory-monitor.js approvals.js; do
   test -f "$ROOT/modules/$name"
   mkdir -p "$(dirname "$CONFIG/modules/$name")" "$(dirname "$BACKUP/modules/$name")"
   if [ -f "$CONFIG/modules/$name" ]; then
@@ -36,7 +36,7 @@ rm -f "$TMP"
 # Source-of-truth entrypoints in the repository; preserve other local code.
 while IFS= read -r line; do
   [ -n "$line" ] || continue
-  case "$line" in *'require("./modules/vpn-panel/index.js")'*|'catch (error) { console.error("[VPN] Loader unavailable"); }') continue;; esac
+  case "$line" in *'require("./modules/desktop-utilities.js")'*|'catch (error) { console.error("[Desktop utilities] Loader FAILED: "+String(error)); }'|*'require("./modules/vpn-panel/index.js")'*|'catch (error) { console.error("[VPN] Loader unavailable"); }') continue;; esac
   if ! grep -Fxq "$line" "$CONFIG/init.js"; then
     printf '\n%s\n' "$line" >> "$CONFIG/init.js"
   fi

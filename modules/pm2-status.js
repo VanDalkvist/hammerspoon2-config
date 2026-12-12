@@ -59,8 +59,8 @@ function queryPM2(proc,load,delay){
 const shellQuote=s=>"'"+s.replace(/'/g,"'\\''")+"'";
 const command='export PATH="$HOME/.local/bin:$HOME/.bun/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:$PATH"; exec node -e '+shellQuote("("+queryPM2.toString()+")(process,require,setTimeout)");
 
-module.exports=function startPM2(hs, Image=typeof HSImage!=="undefined"?HSImage:null, panel=null, sections=null){
-    const item=hs.menubar.create(false);
+module.exports=function startPM2(hs, Image=typeof HSImage!=="undefined"?HSImage:null, panel=null, sections=null, allocated=null){
+    const item=allocated || hs.menubar.create(false);
     let status="Loading",active=null,processes=null,fresh=false,sampledAt=null,nativeRows=[];
     let panelBound=false;
     const icons=new Map();

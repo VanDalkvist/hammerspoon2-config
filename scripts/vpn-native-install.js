@@ -1,4 +1,4 @@
-// Own only the VPN entrypoint and the explicit native runtime files.
+// VPN copy updates and migration of the owned desktop entrypoints.
 const fs=require("node:fs");
 const path=require("node:path");
 const {execFileSync}=require("node:child_process");
@@ -6,16 +6,39 @@ const BEGIN="// BEGIN managed VPN panel", END="// END managed VPN panel";
 const OLD='try { require("./modules/vpn-panel/index.js").start(hs); }';
 const CATCH='catch (error) { console.error("[VPN] Loader unavailable"); }';
 const PREVIOUS='try { const vpnHost=require("./modules/vpn-panel/index.js").start(hs); if(vpnHost){const previousShutdown=hs.onShutdown; hs.onShutdown=reason=>{try{vpnHost.stop()}finally{if(typeof previousShutdown==="function")previousShutdown(reason)}};} }';
+const DESKTOP="try { require(\"./modules/desktop-utilities.js\").start(hs); }";
+const OLD_DESKTOP="try { require(\"./modules/desktop-utilities.js\"); }";
+const DESKTOP_CATCH="catch (error) { console.error(\"[Desktop utilities] Loader FAILED: \"+String(error)); }";
 const FILES=["modules/vpn-panel/index.js","modules/vpn-panel/settings.js","modules/vpn-panel/favorites.js","modules/vpn-panel/monitor.js","modules/vpn-panel/task.js","modules/vpn-panel/protocol.js","modules/menu-ui.js"];
 function entrypoint(source){
-  const lines=source.split(/\r?\n/),starts=lines.filter(l=>l.includes('require("./modules/vpn-panel/index.js")'));
-  if(starts.length!==1||!lines.includes(CATCH))throw Error("VPN source entrypoint ambiguous");
-  const i=lines.indexOf(starts[0]);
-  if(lines[i+1]!==CATCH)throw Error("VPN source entrypoint incomplete");
-  return [starts[0],CATCH];
+  const lines=source.split(/\r?\n/);
+  const i=lines.indexOf(DESKTOP);
+  if(i<0||lines.lastIndexOf(DESKTOP)!==i||lines[i+1]!==DESKTOP_CATCH)throw Error("Desktop source entrypoint ambiguous");
+  return [DESKTOP,DESKTOP_CATCH];
+}
+function stripDesktopInit(original){
+  const lines=original.split(/\r?\n/),out=[];
+  for(let i=0;i<lines.length;i++){
+    const line=lines[i];
+    if(line===DESKTOP||line===OLD_DESKTOP){
+      if(lines[i+1]!==DESKTOP_CATCH)throw Error("Incomplete desktop entrypoint");
+      i++;continue;
+    }
+    if(/^\s*require\((["'])\.\/modules\/desktop-utilities\.js\1\)\s*;?\s*$/.test(line))continue;
+    if(line===DESKTOP_CATCH||line.includes("modules/desktop-utilities.js"))throw Error("Unknown desktop entrypoint; inspect local config");
+    out.push(line);
+  }
+  return out.join("\n").trimEnd()+"\n";
+}
+function mergeFullInit(original,source){
+  const block=entrypoint(source),clean=stripDesktopInit(stripVpnInit(original));
+  return clean.trimEnd()+"\n"+block.join("\n")+"\n";
 }
 function mergeVpnInit(original,source,remove=false){
-  const block=[BEGIN,...(source?entrypoint(source):[PREVIOUS,CATCH]),END];
+  // A full installation owns the composed host. A VPN-only update of an existing
+  // standalone copied config must not introduce a dependency on uninstalled desktop files.
+  if(source){entrypoint(source);if(original.split(/\r?\n/).includes(DESKTOP))return stripVpnInit(original);}
+  const block=[BEGIN,PREVIOUS,CATCH,END];
   const known=new Set([OLD,PREVIOUS,block[1]]);
   const lines=original.split(/\r?\n/),out=[];
   let inserted=false,inside=false,managed=0;
@@ -50,10 +73,10 @@ function regular(file){
   try{const st=fs.lstatSync(file);if(!st.isFile())throw Error("Expected regular file: "+file);return st;}
   catch(e){if(e.code==="ENOENT")return null;throw e;}
 }
-function stageInit(config,source,backup){
+function stageInit(config,source,backup,full=false){
   const target=path.join(config,"init.js"),st=regular(target);
   const original=st?fs.readFileSync(target,"utf8"):"";
-  const next=mergeVpnInit(original,source);
+  const next=full?mergeFullInit(original,source):mergeVpnInit(original,source);
   const staged=path.join(backup,"init.next.js");
   fs.writeFileSync(staged,next,{mode:st?.mode??0o600});
   execFileSync(process.execPath,["--check",staged],{stdio:"pipe"});
@@ -97,10 +120,10 @@ function installNative(root,config){
   }catch(error){rollback();throw error;}
   return {mode:"copy",backup,rollback};
 }
-module.exports={mergeVpnInit,stripVpnInit,isLinked,installNative,entrypoint};
+module.exports={mergeVpnInit,stripVpnInit,stripDesktopInit,mergeFullInit,isLinked,installNative,entrypoint};
 if(require.main===module){
   const [op,root,config,backup]=process.argv.slice(2);
   if(op!=="merge-init"||!root||!config||!backup)throw Error("Expected merge-init ROOT CONFIG BACKUP");
-  const next=stageInit(config,fs.readFileSync(path.join(root,"init.js"),"utf8"),backup);
+  const next=stageInit(config,fs.readFileSync(path.join(root,"init.js"),"utf8"),backup,true);
   fs.renameSync(next.staged,next.target);
 }

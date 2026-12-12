@@ -5,7 +5,7 @@ const {createFavoritesHandler,createProviderChoiceHandler}=require("./favorites.
 const {createMonitor}=require("./monitor.js");
 const {runHelper}=require("./task.js");
 const protocol=require("./protocol.js");
-function start(hs) {
+function resolveAssets(hs) {
   const dir=hs.fs.homeDirectory()+"/.config/Hammerspoon2/vpn-panel";
   const exists=p=>typeof hs.fs.exists==="function"?hs.fs.exists(p):!!hs.fs.attributes(p);
   function generation(){
@@ -16,13 +16,16 @@ function start(hs) {
     const html=base+"/panel.html",helper=base+"/vpn-helper.mjs";
     return exists(html)&&exists(helper)?{html,helper,compatible:exists(base+"/protocol")&&String(hs.fs.read(base+"/protocol")).trim()===protocol}:null;
   }
+  if(typeof hs.ui?.webview!=="function"||typeof hs.ui?.window!=="function")return null;
+  return generation();
+}
+function start(hs,{item:allocated,assets=resolveAssets(hs)}={}) {
+  if(!assets)return false;
+  const exists=p=>typeof hs.fs.exists==="function"?hs.fs.exists(p):!!hs.fs.attributes(p);
   const settings=createSettingsHandler(hs,exists);
   const favorites=createFavoritesHandler(hs.userdefaults);
   const providerChoice=createProviderChoiceHandler(hs.userdefaults);
-  const assets=generation();
-  if(!assets)return false;
-  if(typeof hs.ui?.webview!=="function"||typeof hs.ui?.window!=="function")return false;
-  const item=hs.menubar.create(false);
+  const item=allocated||hs.menubar.create(false);
   if(!assets.compatible){
     item.title="↻";item.setTooltip("VPN: требуется update:vpn и Reload Config");
     return {close(){},stop(){}};
@@ -86,4 +89,4 @@ function start(hs) {
   });
   return {close,stop(){monitor.stop();close();}};
 }
-module.exports={start};
+module.exports={start,resolveAssets};
