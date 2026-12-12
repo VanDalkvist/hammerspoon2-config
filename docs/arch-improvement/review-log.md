@@ -360,3 +360,7 @@ RED against previous composition: 3 failures. GREEN in V8 isolate: 21 native pre
 ## 2026-12-12 — Native gear size
 
 Owner confirmed the Tools Manager worked on their Mac, then requested a normal-sized gear. Replace the text glyph with the native `HSImage.fromSymbol("gearshape")` template image via `setIcon`, using the existing PM2 symbol path. Keep the existing allocated item and click/order lifecycle unchanged. The text glyph preserves manager access if native symbol creation fails, with an explicit diagnostic. Regression: old host fails native image assertion; updated host passes all 9 manager tests in V8 isolate. Native appearance of this new icon still requires Mac inspection; no React change or rebuild needed for linked checkout. Host 0.17.2.
+
+## 2026-12-12 — Self Capture
+
+Owner correction: route to canonical Data Pipes sources.self, independent Telegram Experiments scenario via existing tghead. Hammerspoon uses existing native prompt, eventtap, browser URL helpers and task APIs, text-only; two owner-explicit shortcuts, no new menu item, no React build. Clipboard capture requires change count; secure input and existing secret heuristics block sensitive copies. Exact text goes on stdin, no IDs or note contents in this public repo. No automatic retries. Unit fixture checks and real Mac acceptance separate; see README. Linked checkout reload, copy installer includes module. No bridge or Collector changes in this slice.

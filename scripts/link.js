@@ -43,7 +43,7 @@ function main() {
     execFileSync("npm",["run","update:tools"],{cwd:root,stdio:"inherit"});
     const config = path.join(os.homedir(), ".config", "Hammerspoon2");
     const target = path.join(config, "init.js");
-    for (const file of ["init.js", "modules/hot-reload.js", "modules/screenshots.js", "modules/desktop-utilities.js", "modules/desktop-logic.js", "modules/clipboard-history.js", "modules/pm2-status.js", "modules/browser-url.js"]) {
+    for (const file of ["init.js", "modules/hot-reload.js", "modules/screenshots.js", "modules/desktop-utilities.js", "modules/desktop-logic.js", "modules/clipboard-history.js", "modules/pm2-status.js", "modules/browser-url.js", "modules/self-capture.js"]) {
         if (!fs.statSync(path.join(root, file)).isFile()) throw new Error("Missing runtime file: " + file);
     }
     const lockPath = execFileSync("git", ["rev-parse", "--git-path", "index.lock"], {cwd:root, encoding:"utf8"}).trim();

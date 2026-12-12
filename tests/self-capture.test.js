@@ -1,0 +1,12 @@
+const test=require("node:test"),assert=require("node:assert/strict");
+const {start,composeText}=require("../modules/self-capture.js");
+function fixture(){
+ const keys=[],tasks=[],notices=[],prompts=[],timers=[];let count=1,text="stale";
+ const app={pid:12,bundleID:"com.brave.Browser"};
+ const hs={fs:{homeDirectory:()=>"/fixture"},hotkey:{bind(mods,key,pressed,released){keys.push(released);return {destroy(){}};}},notify:{show:(title,msg)=>notices.push(msg)},application:{frontmost:()=>app},eventtap:{isSecureInputEnabled:()=>false,keyStroke(){count++;text="selected";}},pasteboard:{get changeCount(){return count},readString:()=>text,types:()=>["public.utf8-plain-text"]},osascript:{applescript:()=>Promise.resolve({success:true,result:"https://example.org"})},ui:{textPrompt(){const p={informativeText(t){p.info=t;return p},defaultText(){return p},buttons(){return p},onButton(fn){p.choose=fn;return p},show(){prompts.push(p)}};return p;}},timer:{doAfter(s,fn){timers.push(fn);return {stop(){}}}},task:{create(bin,args,finish,env,output){const t={bin,args,finish,output,start(){},sendInput(v){t.text=v},closeInput(){},kill9(){}};tasks.push(t);return t;}}};
+ start(hs);return {keys,tasks,notices,prompts,timers,hs};
+}
+test("compose preserves selection and link",()=>assert.equal(composeText(" note "," selection ","https://example.org"),"note\n\nselection\n\nhttps://example.org"));
+test("thought sends only after explicit submit via stdin",()=>{const f=fixture();f.keys[0]();assert.equal(f.tasks.length,0);f.prompts[0].choose(0,"idea");assert.equal(f.tasks.length,1);assert.equal(f.tasks[0].text,"idea");assert.equal(f.tasks[0].args.includes("idea"),false);f.tasks[0].output("stdout",'{"status":"submitted"}');f.tasks[0].finish(0);assert.match(f.notices[0],/ожидается/);});
+test("selection sends captured text and URL, cancellation sends nothing",async()=>{const f=fixture();f.keys[1]();f.timers[0]();await Promise.resolve();assert.equal(f.prompts.length,1);f.prompts[0].choose(1,"");assert.equal(f.tasks.length,0);f.keys[1]();f.timers[1]();await Promise.resolve();f.prompts[1].choose(0,"comment");assert.equal(f.tasks[0].text,"comment\n\nselected\n\nhttps://example.org");});
+test("old clipboard is never sent when copy does not change it",async()=>{const f=fixture();f.hs.eventtap.keyStroke=()=>{};f.keys[1]();for(let i=0;i<6;i++)f.timers[i]();await Promise.resolve();f.prompts[0].choose(0,"");assert.equal(f.tasks[0].text,"https://example.org");});

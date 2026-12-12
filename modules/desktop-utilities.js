@@ -32,10 +32,11 @@ function start(hs){
   const config=hs.fs.homeDirectory()+"/.config/Hammerspoon2/";
   const disabled=name=>typeof hs.fs.exists==="function"?hs.fs.exists(config+name+".disabled"):!!hs.fs.attributes(config+name+".disabled");
   const report=(code,id)=>console.error("[Tools Manager] "+code+(id?" "+id:""));
-  for(const name of ["clipboard-history","browser-url"]){
+  for(const name of ["clipboard-history","browser-url","self-capture"]){
     try{
       if(disabled(name)){console.log("[Desktop utilities] "+name+" DISABLED");continue;}
-      require("./"+name+".js")(hs);
+      const tool=require("./"+name+".js");
+      (name==="self-capture"?tool.start:tool)(hs);
       console.log("[Desktop utilities] "+name+" LOADED");
     }catch(error){console.error("[Desktop utilities] "+name+" FAILED: "+String(error));}
   }

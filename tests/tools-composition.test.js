@@ -14,6 +14,7 @@ function fixture({disabled=[],vpnAvailable=true,stored=["ram","vpn","brave","pm2
     "./vpn-panel/index.js":{resolveAssets:()=>vpnAvailable?{html:"fixture"}:null,start:(h,{item})=>{calls.push(["vpn",item.serial]);return {stop:()=>calls.push(["vpn-stop"])}}},
     "./clipboard-history.js":()=>calls.push(["clipboard"]),
     "./browser-url.js":()=>calls.push(["browser"]),
+    "./self-capture.js":{start:()=>calls.push(["self-capture"])},
     "./memory-monitor.js":(h,img,panel,items)=>calls.push(["memory",items.ram.serial,items.ssd.serial,items.brave.serial]),
     "./pm2-status.js":(h,img,panel,sections,item)=>calls.push(["pm2",item.serial]),
     "./job-actions.js":{createJobActions:()=>({action(){},decorate:x=>x})},

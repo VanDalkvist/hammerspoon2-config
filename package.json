@@ -1,7 +1,7 @@
 {
   "name": "hammerspoon2-config",
   "private": true,
-  "version": "0.17.2",
+  "version": "0.17.3",
   "scripts": {
     "build:seeds": "esbuild @vanya/arc-sdk/seeds --bundle --platform=neutral --format=cjs --target=es2022 --outfile=modules/varc-seeds.generated.js",
     "test:jobs": "node tests/job-actions.test.js",
@@ -10,7 +10,8 @@
     "update:vpn": "node scripts/update-vpn.mjs",
     "test:approvals": "node --test tests/approvals.test.js",
     "test:tools-order": "node --test tests/tools-order.test.js tests/tools-manager.test.js tests/tools-composition.test.js",
-    "update:tools": "npm run test:tools-order && node --test tests/vpn-native-install.test.js && npm --prefix tools-app install --ignore-scripts --allow-git=all --no-audit --no-fund && npm --prefix tools-app test && npm --prefix tools-app run build && npm --prefix tools-app run install:local"
+    "update:tools": "npm run test:tools-order && node --test tests/vpn-native-install.test.js && npm --prefix tools-app install --ignore-scripts --allow-git=all --no-audit --no-fund && npm --prefix tools-app test && npm --prefix tools-app run build && npm --prefix tools-app run install:local",
+    "test:self": "node --test tests/self-capture.test.js"
   },
   "devDependencies": {
     "@vanya/arc-sdk": "git+ssh://git@github.com/VanDalkvist/varc-sdk.git#e070d830eda664b47b7777c409913b5d38452352",
