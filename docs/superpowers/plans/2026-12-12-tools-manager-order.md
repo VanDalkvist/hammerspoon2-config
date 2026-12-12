@@ -52,3 +52,6 @@ Owner clarified that changing the configuration and reloading (automatically or 
 
 ### Context and verification limits
 Architecture stage active development; same pinned baseline/Arch Loop as above. Relevant decisions AP-011/012/013/016/020/021/022/025/026/032/043/050/051/052/053/054/064/068/069/073/074/076, MOD-001, MAIN-001 and NATIVE-001; no remote persistence, network service, tenant, SQL, auth or privileged system changes. User-selected interaction and reuse constrain scope; full baseline/UI rule-body acceptance remains pending. Remote host cannot resolve GitHub or npm network and has no macOS runtime; source reads through connector and isolated behavioral tests available. Full build, device and independent dual S9 must remain unverified if unavailable.
+
+### Native contract checkpoint
+Exact fetched preference tests: 9/9 in V8 isolate. New layout/bridge/native host: 9/9 in V8 isolate with test assertion adapter and injected native fixtures; RED missing module. Node CLI and native macOS not run. Composition and React pending.
