@@ -28,7 +28,7 @@ export function SelfCapturePanel({send}){
  const text=[note.trim(),context?.selection.trim(),context?.url].filter(Boolean).join("\n\n");
  const tooLong=text.length>4096,canSend=phase==="ready"&&!!text&&!tooLong;
  async function submit(){
-  if(!canSend||locked.current)return;locked.current=true;setError("");setPhase("pending");
+  if(!canSend||locked.current)return;locked.current=true;setError("");setPhase("submitting");
   try{
    const r=await request({op:"submit",note});
    if(!r.ok){if(["empty","too_long","secret","invalid_input"].includes(r.code)){locked.current=false;setPhase("ready");setError(errors[r.code]);}else{setPhase("unconfirmed");setError(errors[r.code]||"Отправка не подтверждена.");}return;}
@@ -40,7 +40,7 @@ export function SelfCapturePanel({send}){
   if(event.key==="Escape"){event.preventDefault();close();}
   if(event.key==="Enter"&&event.metaKey&&!event.nativeEvent.isComposing){event.preventDefault();submit();}
  }
- const finished=phase==="sent"||phase==="submitted";
+ const finished=phase==="sent"||phase==="submitted",working=phase==="submitting"||phase==="pending";
  const status=error|| (tooLong?"До 4096 символов на сообщение.":phase==="unconfirmed"?"Отправка не подтверждена. Проверь Self перед повтором.":context?.warning||"");
  return <main className="self-shell" onKeyDown={key} data-tag="Z10">
   <textarea className="self-note" aria-label="Мысль" placeholder={context?.selection||context?.url?"Добавить мысль…":"О чём думаешь?"} ref={input} value={note} onChange={e=>setNote(e.target.value)} readOnly={phase!=="ready"} maxLength={4096} data-tag="E10"/>
@@ -54,7 +54,7 @@ export function SelfCapturePanel({send}){
     <ActionButton size="md" onClick={close} data-tag="E11">{phase==="unconfirmed"||finished?"Закрыть":"Отмена"}</ActionButton>
     <div className="self-submit">
      <span className="self-shortcut" aria-hidden="true">⌘ ↵</span>
-     <ActionButton size="md" variant="prominent" disabled={!canSend&&phase!=="pending"&&!finished} actionState={phase==="pending"?"pending":finished?"success":"idle"} onClick={submit} data-tag="E12">{finished?"Принято":"Отправить"}</ActionButton>
+     <ActionButton size="md" variant="prominent" disabled={!canSend&&!working&&!finished} actionState={working?"pending":finished?"success":"idle"} onClick={submit} data-tag="E12">{phase==="sent"?"Отправлено":phase==="submitted"?"Принято":"Отправить"}</ActionButton>
     </div>
    </div>
   </footer>

@@ -368,3 +368,5 @@ Owner correction: route to canonical Data Pipes sources.self, independent Telegr
 ## 2026-12-12 — Self composer UI
 
 Owner confirmed previous send works and requested nicer UI. [Scoped plan](../superpowers/plans/2026-12-12-self-capture-panel.md). Native hotkey, capture and delivery preserved; replaced prompt with centered React composer in existing tools bundle, native one-dispatch session. Full context stays visible, note multiline, Cmd+Enter/Escape. Pending and unknown explicit. 7/7 exact native fixtures passed in JS isolate; real build, design lint, visual/native focus and independent S9 NOT_RUN. New capability marker prevents stale asset use; update:tools required. No Telegram changes.
+
+Review fix: explicit submitting state prevents status poll before native admission; sent/submitted labels distinct. Browser acceptance pending.
