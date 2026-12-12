@@ -372,3 +372,5 @@ Owner confirmed previous send works and requested nicer UI. [Scoped plan](../sup
 Review fix: explicit submitting state prevents status poll before native admission; sent/submitted labels distinct. Browser acceptance pending.
 
 Self composer follow-up: owner design-lint reported 1 new violation in `.self-note` (`border-radius:8px`). Replaced with canonical `var(--radius-sm)`, verified declaration in pinned UI tokens; no other style changes. Full design-lint rerun NOT_RUN locally.
+
+Self Capture shortcut follow-up: owner selected a single Option+Shift+S. Old bindings removed; fresh selected text plus browser URL or blank composer. Protected sources skip copy. 9/9 exact isolated native fixture checks passed. Mac acceptance NOT_RUN. No React or Telegram change.

@@ -20,3 +20,5 @@ Owner Mac build receipt: design-lint shadcn clean, Impeccable clean, Stylelint 1
 ## Owner follow-up — one shortcut
 
 Replace both Self shortcuts with Option+Shift+S (physical S keycode 1). Preserve the current capture path and explicit submit. When no fresh nonblank text is copied, open an empty composer and omit browser URL; a fresh selection in a supported browser keeps its URL. Sensitive source/secure input must not be copied; manual empty composer remains available. Retain stale-clipboard/focus guard, unchanged React assets and native single-dispatch session. Tests: exactly one binding, blank and selection paths use the same release callback, no stale clipboard/URL, protected source skips copy, cancellation and pending/unknown regressions. Native Mac acceptance separate.
+
+Implementation receipt: one physical S binding with alt+shift; blank composer for absent/nonblank selection or protected context, URL only with fresh selection. Exact native fixture code 9/9 passed in JS isolate. React bundle unchanged, no rebuild needed for installed compatible assets. Mac hotkey/selection native verification pending.

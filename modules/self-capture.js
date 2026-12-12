@@ -98,18 +98,19 @@ function start(hs){
    clear("Не удалось открыть окно Self");
   }
  }
- function open(){if(busy)return;busy=true;try{prompt();}catch{clear("Не удалось открыть ввод");}}
+ function blank(){try{prompt();}catch{clear("Не удалось открыть ввод");}}
  function capture(){
   if(busy)return;busy=true;
   const app=hs.application.frontmost(),pid=app?.pid,bundle=app?.bundleID;
-  if(!pid||shouldSkip([],bundle,hs.eventtap.isSecureInputEnabled(),"")){clear("Захват недоступен");return;}
+  if(!pid||shouldSkip([],bundle,hs.eventtap.isSecureInputEnabled(),"")){blank();return;}
   const before=hs.pasteboard.changeCount;
   function collect(attempt){
    if(hs.application.frontmost()?.pid!==pid){clear("Активное приложение изменилось");return;}
    const changed=hs.pasteboard.changeCount!==before;
    if(!changed&&attempt<6){hs.timer.doAfter(0.08,()=>collect(attempt+1));return;}
    const selection=changed?hs.pasteboard.readString()||"":"";
-   if(changed&&shouldSkip(hs.pasteboard.types(),bundle,hs.eventtap.isSecureInputEnabled(),selection)){clear("Выделение похоже на секрет");return;}
+   if(changed&&shouldSkip(hs.pasteboard.types(),bundle,hs.eventtap.isSecureInputEnabled(),selection)){blank();return;}
+   if(!selection.trim()){blank();return;}
    const code=browserScript(bundle);
    const show=(url,warning)=>{if(hs.application.frontmost()?.pid!==pid){clear("Активное приложение изменилось");return;}try{prompt(selection,url,warning);}catch{clear("Не удалось открыть ввод");}};
    if(!code){show("","");return;}
@@ -120,9 +121,7 @@ function start(hs){
   }
   try{hs.eventtap.keyStroke(["cmd"],8,app);hs.timer.doAfter(0.08,()=>collect(1));}catch{clear("Не удалось получить выделение");}
  }
- const first=hs.hotkey.bind(["ctrl","alt"],1,()=>{},open,null);
- if(!first)throw Error("Self capture shortcut unavailable");
- const second=hs.hotkey.bind(["ctrl","alt","shift"],1,()=>{},capture,null);
- if(!second){first.destroy();throw Error("Self selection shortcut unavailable");}
+ const key=hs.hotkey.bind(["alt","shift"],1,()=>{},capture,null);
+ if(!key)throw Error("Self capture shortcut unavailable");
 }
 module.exports={start,composeText,createCaptureSession};
