@@ -16,3 +16,7 @@ Native controller/host and shared React composer implemented. Exact updated nati
 Post-implementation review: separated submitting (transport reply outstanding) from pending (host accepted). Status polling starts only after accepted reply, avoiding a possible ready/status race. Source-reviewed, browser acceptance remains NOT_RUN.
 
 Owner Mac build receipt: design-lint shadcn clean, Impeccable clean, Stylelint 1 violation on self-note literal border-radius 8px. Bounded repair: existing Vanya UI --radius-sm token (5px); no policy changes. Upstream rule https://stylelint.io/user-guide/rules/value-type-custom-property-required-list/. Source token verified at pinned UI revision and current main. Full lint/build rerun pending on Mac.
+
+## Owner follow-up — one shortcut
+
+Replace both Self shortcuts with Option+Shift+S (physical S keycode 1). Preserve the current capture path and explicit submit. When no fresh nonblank text is copied, open an empty composer and omit browser URL; a fresh selection in a supported browser keeps its URL. Sensitive source/secure input must not be copied; manual empty composer remains available. Retain stale-clipboard/focus guard, unchanged React assets and native single-dispatch session. Tests: exactly one binding, blank and selection paths use the same release callback, no stale clipboard/URL, protected source skips copy, cancellation and pending/unknown regressions. Native Mac acceptance separate.
