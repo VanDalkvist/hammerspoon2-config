@@ -31,3 +31,5 @@ Scope: trace one attempt from capture/bridge through task, script, getChat, send
 - [ ] Telegram script: stage-aware stderr diagnostic contract, safe native error projection; test synthetic spawn failures and native responses, no live send.
 - [ ] Hammerspoon session/task: record structured events, stdout/stderr summary and source-owned diagnostics, terminal status, explicit copy action. Test success, failure, timeout, malformed output, privacy, copy without retry.
 - [ ] UI: display copy logs on errors, copy feedback/fallback, report bridge failure category, preserve draft. Version/marker and installer consistency. Run tests and design build where available; record actual verification.
+
+Implementation receipt: Telegram Experiments 0.11.3 d75595f94f0128fc4005ebeff78c9cf4bd0ad14a (3/3 injected native tests PASS). Hammerspoon 14/14 exact source fixtures PASS, including clipboard, privacy, launch failure and timeout; JS isolate. Full npm/design/build/macOS and independent S9 NOT_RUN. Cause of original user incident remains UNKNOWN until real trace. No new send issued.

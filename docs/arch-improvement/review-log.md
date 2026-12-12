@@ -374,3 +374,6 @@ Review fix: explicit submitting state prevents status poll before native admissi
 Self composer follow-up: owner design-lint reported 1 new violation in `.self-note` (`border-radius:8px`). Replaced with canonical `var(--radius-sm)`, verified declaration in pinned UI tokens; no other style changes. Full design-lint rerun NOT_RUN locally.
 
 Self Capture shortcut follow-up: owner selected a single Option+Shift+S. Old bindings removed; fresh selected text plus browser URL or blank composer. Protected sources skip copy. 9/9 exact isolated native fixture checks passed. Mac acceptance NOT_RUN. No React or Telegram change.
+
+## Self Capture error diagnostics
+Owner screenshot: unconfirmed send. Source gaps: discarded stderr, collapsed errors, missing callback on failed launch in pinned Hammerspoon. Added per-attempt structured trace, sanitized CLI evidence, copy action plus manual selection fallback and console logging. Explicit timeout and launch failure state. 14/14 isolated fixtures PASS; full lint/build and native end-to-end pending. Telegram Experiments 0.11.3 delivers safe provider code/step metadata. Original delivery/root cause UNKNOWN. See Self Capture plan.
