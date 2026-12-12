@@ -97,3 +97,6 @@ When owner adds requirements while implementation is in progress, persist each i
 - Tools Manager: macOS position persistence depends on native identity; beta.4 JS API lacks autosaveName/position, so source-only create-order checks cannot establish physical placement. Keep draft, confirmed saved preference, boot creation intent and observed placement distinct. Historical copy installer inserted blank lines between try/catch; stage actual owned init migration before runtime copies. See Tools Manager plan; native evidence pending.
 
 - Tools Manager owner feedback: keep the interface self-explanatory; rows and one action, errors only, instructions in tooltips. Include the manager gear in the same inventory/order/creation contract as its peers. Review overlay is opt-in via shortcut.
+
+## VPN-31 learning
+- One native menu item can display a non-template local image before its title (verified Hammerspoon2 beta.4 source). Reuse sanitized DIRECT receipt and existing lifecycle; node latency and direct health are independent. Require added immutable image assets with generation protocol, test failed publication and expiry/invalidation. Actual AppKit rendering remains a separate device gate. CI f3c3f3ed-be93-44bb-844c-dd16064cc281, 81/81 and 8/8.
