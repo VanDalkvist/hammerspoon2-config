@@ -72,7 +72,8 @@ test("native manager requires live session and explicit apply",()=>{
   const f=fixture(),desired=[...catalog].reverse(),timers=[],views=[],items=[];let reloads=0;
   const hs={fs:{homeDirectory:()=>"/fixture",read:()=>"<!doctype html><!-- tools-manager:1 --><html></html>"},menubar:{create(){const item={setTooltip(){},setClickCallback(fn){this.click=fn},destroy(){},popUpMenu(){}};items.push(item);return item;}},mouse:{getCurrentScreen:()=>({frame:{x:0,y:0,w:1440,h:900}}),absolutePosition:()=>({x:900,y:0})},ui:{webview(){const v={onMessage(key,fn){this.handle=fn},loadHTML(html){this.html=html},destroy(){}};views.push(v);return v;},window(){const w={titled(){return w},windowTitle(){return w},closable(){return w},miniaturizable(){return w},allowResize(){return w},level(){return w},webview(){return w},onHide(fn){w.hide=fn;return w},show(){return w},destroy(){}};return w;}},timer:{doAfter(delay,fn){timers.push(fn);return {stop(){}}}},reload(){reloads++}};
   const preferences=localPreferences({catalog,active:catalog,store:f.store});
-  const host=startManager(hs,{preferences,bootOrder:catalog,labels,report:()=>{}});
+  const item=hs.menubar.create(false);
+  const host=startManager(hs,{item,preferences,bootOrder:catalog,labels,report:()=>{}});
   assert.equal(items.length,1);items[0].click();assert.equal(views.length,1);
   const old=views[0],send=(v,p)=>JSON.parse(v.handle(JSON.stringify(p)));
   assert.deepEqual(send(old,{op:"read"}).order,catalog);assert.equal(timers.length,0);

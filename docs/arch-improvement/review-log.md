@@ -350,3 +350,9 @@ Highest leverage: (A) correct provider-aware live measurement and status/latency
 - V8 isolated behavioral checks: 9 preference, 9 native manager, 2 root composition, 4 pure migration, 7 UI logic/bridge. Node CLI, browser, design build, actual Mac, independent S9 and full baseline rule-body acceptance open. See [plan](../superpowers/plans/2026-12-12-tools-manager-order.md).
 
 - Candidate `291c0b2fcceb311e7ada0609595f723619beb28e`: exact-source Node 22.16.0 UI logic/bridge/pack suite 8/8 PASS; seven relevant files' blob hashes verified against GitHub, real pack fixture filesystem and hash checks. Final candidate 20/20 isolated native/composition tests PASS. Full Node regression suite, Vite/DS build, browser, native Mac placement and independent S9 remain NOT_RUN/NOT_VERIFIED.
+
+## 2026-12-12 — Compact Tools Manager and sortable gear
+
+Owner requested removal of explanatory text and inclusion of the manager itself in the reorderable list. The composition now allocates the gear alongside other native items, injects its exact handle, and persists the same six-item permutation. Existing five-item preferences preserve their relative order; the newly known gear appends per existing preference contract. Default no-preference order starts with the gear. UI has rows, one Apply action, and error-only feedback. Review markup remains available through Cmd+Shift+M; reload warning moved to the Apply tooltip. Actual macOS placement and rendered UI remain unverified.
+
+RED against previous composition: 3 failures. GREEN in V8 isolate: 21 native preference/manager/composition tests and 5 pure UI order tests. Node CLI, browser, build and actual macOS NOT_RUN.

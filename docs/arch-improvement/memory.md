@@ -95,3 +95,5 @@ When owner adds requirements while implementation is in progress, persist each i
 - 2026-12-12 — Tools Manager: normalizing persisted preferences for display can mask incomplete storage readback. Confirm writes against the complete stored permutation before reporting success. Regression reproduced with partial readback; fixed in isolated preference contract (9/9 tests). Native adapter and UI pending.
 
 - Tools Manager: macOS position persistence depends on native identity; beta.4 JS API lacks autosaveName/position, so source-only create-order checks cannot establish physical placement. Keep draft, confirmed saved preference, boot creation intent and observed placement distinct. Historical copy installer inserted blank lines between try/catch; stage actual owned init migration before runtime copies. See Tools Manager plan; native evidence pending.
+
+- Tools Manager owner feedback: keep the interface self-explanatory; rows and one action, errors only, instructions in tooltips. Include the manager gear in the same inventory/order/creation contract as its peers. Review overlay is opt-in via shortcut.

@@ -1,9 +1,9 @@
 const {panelFrame}=require("../menu-ui.js");
 const {createManagerHandler}=require("./layout.js");
 const MARKER="<!doctype html><!-- tools-manager:"+require("./protocol.js")+" -->";
-function startManager(hs,{preferences,bootOrder,labels,report}){
+function startManager(hs,{item,preferences,bootOrder,labels,report}){
   let session=null,reloadTimer=null;
-  const item=hs.menubar.create(false);
+  if(!item)throw Error("Manager item unavailable");
   item.title="⚙";
   item.setTooltip("Управление инструментами Hammerspoon");
   function close(){
@@ -28,7 +28,7 @@ function startManager(hs,{preferences,bootOrder,labels,report}){
       if(!frame)throw Error("frame");
       wv=hs.ui.webview();
       if(typeof wv.onMessage!=="function")throw Error("bridge");
-      win=hs.ui.window(frame).titled(true).windowTitle("Tools Manager").closable(true).miniaturizable(false).allowResize(true).level("floating");
+      win=hs.ui.window(frame).titled(true).windowTitle("Инструменты").closable(true).miniaturizable(false).allowResize(true).level("floating");
       win.webview(wv);attached=true;
       const current={window:win};session=current;
       wv.onMessage("toolsOrder",raw=>session===current?handle(raw):JSON.stringify({ok:false,code:"session_closed"}));

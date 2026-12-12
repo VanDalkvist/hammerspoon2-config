@@ -28,14 +28,26 @@ function fixture({disabled=[],vpnAvailable=true,stored=["ram","vpn","brave","pm2
   return {hs,made,calls,start:()=>mod.exports.start(hs),manager:()=>managerOptions};
 }
 test("composition injects the actual allocated native items across module boundaries",()=>{
-  const f=fixture();assert.deepEqual(f.start().bootOrder,["ram","vpn","brave","pm2","ssd"]);
-  assert.equal(f.made.length,5);
-  assert.deepEqual(f.calls.filter(c=>["memory","pm2","vpn"].includes(c[0])),[["memory",4,0,2],["pm2",1],["vpn",3]]);
-  assert.deepEqual(f.manager().bootOrder,["ram","vpn","brave","pm2","ssd"]);
+  const f=fixture();assert.deepEqual(f.start().bootOrder,["ram","vpn","brave","pm2","ssd","manager"]);
+  assert.equal(f.made.length,6);
+  assert.deepEqual(f.calls.filter(c=>["memory","pm2","vpn"].includes(c[0])),[["memory",5,1,3],["pm2",2],["vpn",4]]);
+  assert.deepEqual(f.manager().bootOrder,["ram","vpn","brave","pm2","ssd","manager"]);assert.equal(f.manager().item,f.made[0]);
   f.hs.onShutdown("reload");assert.deepEqual(f.calls.slice(-3),[["manager-stop"],["vpn-stop"],["prior"]]);
 });
 test("disabled memory and absent VPN create no blank or duplicate items",()=>{
   const f=fixture({disabled:["memory-monitor"],vpnAvailable:false});
-  assert.deepEqual(f.start().bootOrder,["pm2"]);assert.equal(f.made.length,1);
-  assert.deepEqual(f.calls.filter(c=>["memory","pm2","vpn"].includes(c[0])),[["pm2",0]]);
+  assert.deepEqual(f.start().bootOrder,["pm2","manager"]);assert.equal(f.made.length,2);
+  assert.deepEqual(f.calls.filter(c=>["memory","pm2","vpn"].includes(c[0])),[["pm2",1]]);
+});
+
+test("manager uses its saved slot between two tools and the same native handle",()=>{
+  const stored=["ram","vpn","manager","brave","pm2","ssd"],f=fixture({stored});
+  assert.deepEqual(f.start().bootOrder,stored);
+  assert.equal(f.made.length,6);
+  assert.equal(f.manager().item,f.made[3]);
+  assert.deepEqual(f.manager().bootOrder,stored);
+  const next=["manager","ram","vpn","brave","pm2","ssd"];
+  assert.deepEqual(f.manager().preferences.save(next),{ok:true,order:next});
+  const reopened=fixture({stored:next});assert.deepEqual(reopened.start().bootOrder,next);
+  assert.equal(reopened.manager().item,reopened.made[5]);
 });

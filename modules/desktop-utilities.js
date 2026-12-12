@@ -2,7 +2,7 @@ const {createPanel}=require("./menu-ui.js");
 const {createLayout,localPreferences}=require("./tools-manager/layout.js");
 const {startManager}=require("./tools-manager/index.js");
 const vpn=require("./vpn-panel/index.js");
-const LABELS=Object.freeze({vpn:"VPN",pm2:"PM2",brave:"Brave",ssd:"SSD",ram:"RAM"});
+const LABELS=Object.freeze({manager:"Настройки",vpn:"VPN",pm2:"PM2",brave:"Brave",ssd:"SSD",ram:"RAM"});
 // Display order left to right. Native creation runs in reverse.
 const CATALOG=Object.freeze(Object.keys(LABELS));
 function startPM2(hs,panel,item){
@@ -42,7 +42,7 @@ function start(hs){
   const memory=!disabled("memory-monitor"),pm2=!disabled("pm2-status");
   let assets=null;
   try{assets=vpn.resolveAssets(hs);}catch{report("vpn_assets_unavailable");}
-  const active=CATALOG.filter(id=>id==="vpn"?!!assets:id==="pm2"?pm2:memory);
+  const active=CATALOG.filter(id=>id==="manager"|| (id==="vpn"?!!assets:id==="pm2"?pm2:memory));
   const {items,order}=createLayout({catalog:CATALOG,active,store:hs.userdefaults,createItem:()=>hs.menubar.create(false),report});
   const panel=createPanel(hs);
   const remove=ids=>{for(const id of ids){const item=items.get(id);items.delete(id);if(item)try{item.destroy();}catch{report("item_cleanup_failed",id);}}};
@@ -57,10 +57,12 @@ function start(hs){
   if(assets)launch("vpn",["vpn"],()=>{vpnHost=vpn.start(hs,{item:items.get("vpn"),assets});if(!vpnHost)throw Error("VPN unavailable");});
   const bootOrder=order.filter(id=>items.has(id));
   let manager=null;
-  try{manager=startManager(hs,{preferences:localPreferences({catalog:CATALOG,active:bootOrder,store:hs.userdefaults}),bootOrder,labels:LABELS,report});}
-  catch{report("manager_unavailable");}
+  if(items.has("manager")){
+    try{manager=startManager(hs,{item:items.get("manager"),preferences:localPreferences({catalog:CATALOG,active:bootOrder,store:hs.userdefaults}),bootOrder,labels:LABELS,report});}
+    catch{remove(["manager"]);report("manager_unavailable");}
+  }
   const previousShutdown=hs.onShutdown;
   hs.onShutdown=reason=>{try{manager?.stop();}finally{try{vpnHost?.stop();}finally{if(typeof previousShutdown==="function")previousShutdown(reason);}}};
-  return {bootOrder};
+  return {bootOrder:order.filter(id=>items.has(id))};
 }
 module.exports={start};

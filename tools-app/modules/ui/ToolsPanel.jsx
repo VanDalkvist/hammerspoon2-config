@@ -3,7 +3,7 @@ import {ActionButton,ScrollRegion} from "@vanya/ui";
 import {useMarkup} from "@vanya/ui/markup/react";
 import {moveBy,moveOrder} from "./order.js";
 import {useToolsOrder} from "./useToolsOrder.js";
-const address={vpn:"E10.1",pm2:"E10.2",brave:"E10.3",ssd:"E10.4",ram:"E10.5"};
+const address={vpn:"E10.1",pm2:"E10.2",brave:"E10.3",ssd:"E10.4",ram:"E10.5",manager:"E10.6"};
 const errors={
   invalid_preference:"Сохранённый порядок повреждён. Настройки не изменены.",
   storage_unavailable:"Хранилище настроек недоступно.",
@@ -19,6 +19,8 @@ function Grip(){return <svg viewBox="0 0 16 16" aria-hidden="true" focusable="fa
 export function ToolsPanel({controller}){
   const [root,setRoot]=useState(null),[markup,setMarkup]=useState(false);
   useMarkup({root,scope:"tools-manager",mode:markup?"addresses":"off"});
+  // Review markup is opt-in via the keyboard, without taking space from the tool list.
+  function toggleMarkup(event){if(event.metaKey&&event.shiftKey&&event.code==="KeyM"){event.preventDefault();setMarkup(x=>!x);}}
   const {state,reorder,apply,dirty}=useToolsOrder(controller);
   const {phase,order,labels,pending,error}=state;
   const dragRef=useRef(null),handles=useRef(new Map()),focusAfter=useRef(null);
@@ -45,11 +47,8 @@ export function ToolsPanel({controller}){
     event.preventDefault();focusAfter.current=id;
     reorder(current=>moveBy(current,id,event.key==="ArrowUp"?-1:1));
   }
-  const status=phase!=="ready"?"":pending?(state.reloadScheduled?"Порядок сохранён. Перезагрузка…":"Сохраняю порядок…"):error?(errors[error]||"Не удалось применить порядок."):dirty?"Есть изменения":"Порядок сохранён";
-  return <main className="tools-shell" ref={setRoot} data-tag="Z01">
-    <header className="tools-header"><h1 className="ui-type-subheading" data-tag="E01">Порядок в строке меню</h1>
-      <ActionButton aria-pressed={markup} title="Разметка для ревью" onClick={()=>setMarkup(x=>!x)} data-tag="E02">Разметка</ActionButton></header>
-    <p className="tools-description">Слева направо · перетащи за ручку</p>
+  const status=phase==="ready"&&error&&!pending?(errors[error]||"Не удалось применить порядок."):null;
+  return <main className="tools-shell" ref={setRoot} data-tag="Z01" onKeyDown={toggleMarkup}>
     <ScrollRegion label="Инструменты" className="tools-list-region" data-tag="Z02">
       {phase==="loading"?<p className="tools-message" role="status">Загрузка…</p>:phase==="error"?<p className="tools-message" role="alert">{errors[error]||"Не удалось прочитать порядок."}</p>:order.length===0?<p className="tools-message">Нет доступных инструментов</p>:<ol className="tools-list" onDragLeave={event=>{if(!event.currentTarget.contains(event.relatedTarget))setTarget(null);}}>
         {order.map((id,index)=><li className="tools-row" key={id}
@@ -61,14 +60,13 @@ export function ToolsPanel({controller}){
             onKeyDown={event=>keyboard(event,id)} ref={node=>{if(node)handles.current.set(id,node);else handles.current.delete(id);}} data-tag={address[id]}>
             <Grip/>
           </ActionButton>
-          <span className="tools-label">{labels[id]}</span><span className="tools-index" aria-hidden="true">{index+1}</span>
+          <span className="tools-label">{id==="manager"&&<span aria-hidden="true" className="tools-gear">⚙ </span>}{labels[id]}</span>
         </li>)}
       </ol>}
     </ScrollRegion>
     <footer className="tools-footer" data-tag="Z03">
-      <div className="tools-status" role={error&&phase==="ready"?"alert":"status"}>{status}</div>
-      <ActionButton size="md" variant="prominent" className="tools-apply" disabled={!dirty||pending||phase!=="ready"} actionState={pending?"pending":"idle"} onClick={apply} data-tag="E03">Применить и перезагрузить</ActionButton>
-      <p className="tools-description">Reload очищает временную историю буфера обмена.</p>
+      {status&&<div className="tools-status" role="alert">{status}</div>}
+      <ActionButton size="md" variant="prominent" className="tools-apply" disabled={!dirty||pending||phase!=="ready"} actionState={pending?"pending":"idle"} statusLabel={pending?(state.reloadScheduled?"Перезагрузка":"Сохранение"):undefined} title="Применить порядок и перезагрузить Hammerspoon. Временная история буфера обмена очистится." onClick={apply} data-tag="E03">Применить</ActionButton>
     </footer>
   </main>;
 }

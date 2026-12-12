@@ -26,3 +26,9 @@ test("saved and running order are independent after a failed reload",()=>{
   assert.equal(needsApply(original,changed,original),true);
   assert.equal(needsApply(original,original,original),false);
 });
+
+test("gear can be dragged or keyboard moved like any tool",()=>{
+  const order=["manager",...original];
+  assert.deepEqual(moveOrder(order,"manager","ram"),[...original,"manager"]);
+  assert.deepEqual(moveBy(order,"manager",1),["vpn","manager","pm2","brave","ssd","ram"]);
+});
