@@ -9,3 +9,6 @@ Owner confirmed native Self Capture delivery works; requested a nicer interface.
 
 ## Boundaries and evidence
 Source-owned native API verified against Hammerspoon2 beta.4 c2bdb3413a23161f5882bb511ec2df8abbe832d8 (HSUIWindow, HSUITextPrompt, HSTask); Vanya UI source fe096a5497d82d31294fd179f5168492d32643e0 (TextField single-line only, ActionButton public API). Prior context/workspace revision 8f15c78ceddf01f43f4088f42811cf9f7e61b567, Arch Loop 50163b148b9850c14be1db0ae70f2f412d1f66bb. Scope selection: fix requested composer only; remaining Mac/UI evidence unavailable in current host, no new infra or data flow. Previous native owner acceptance is baseline evidence, not proof of new WebKit behavior.
+
+## Implementation receipt
+Native controller/host and shared React composer implemented. Exact updated native module: 7/7 isolated JS fixtures passed (including old clipboard, stale session, pending close, uncertain result). Full npm/React build, design lint and native WebKit acceptance NOT_RUN; no independent S9 claim. Existing package build required before new panel opens. No separate daemon or dependency added.

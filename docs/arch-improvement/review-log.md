@@ -364,3 +364,7 @@ Owner confirmed the Tools Manager worked on their Mac, then requested a normal-s
 ## 2026-12-12 — Self Capture
 
 Owner correction: route to canonical Data Pipes sources.self, independent Telegram Experiments scenario via existing tghead. Hammerspoon uses existing native prompt, eventtap, browser URL helpers and task APIs, text-only; two owner-explicit shortcuts, no new menu item, no React build. Clipboard capture requires change count; secure input and existing secret heuristics block sensitive copies. Exact text goes on stdin, no IDs or note contents in this public repo. No automatic retries. Unit fixture checks and real Mac acceptance separate; see README. Linked checkout reload, copy installer includes module. No bridge or Collector changes in this slice.
+
+## 2026-12-12 — Self composer UI
+
+Owner confirmed previous send works and requested nicer UI. [Scoped plan](../superpowers/plans/2026-12-12-self-capture-panel.md). Native hotkey, capture and delivery preserved; replaced prompt with centered React composer in existing tools bundle, native one-dispatch session. Full context stays visible, note multiline, Cmd+Enter/Escape. Pending and unknown explicit. 7/7 exact native fixtures passed in JS isolate; real build, design lint, visual/native focus and independent S9 NOT_RUN. New capability marker prevents stale asset use; update:tools required. No Telegram changes.

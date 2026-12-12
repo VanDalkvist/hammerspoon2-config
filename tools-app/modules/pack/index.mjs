@@ -9,7 +9,7 @@ export async function pack({dist}){
   const css=await readFile(join(dist,"tools.css"),"utf8");
   if(/<\/style/i.test(css))throw Error("Unsafe style terminator");
   const csp="default-src 'none'; script-src 'sha256-"+hash(js)+"'; style-src 'sha256-"+hash(css)+"'; font-src data:; img-src data:; base-uri 'none'; form-action 'none'";
-  const html=marker+'<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="'+csp+'"><title>Tools Manager</title><style>'+css+'</style></head><body><div id="root"></div><script>'+js+'</script></body></html>';
+  const html=marker+"<!-- self-capture:1 -->"+'<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="'+csp+'"><title>Tools Manager</title><style>'+css+'</style></head><body><div id="root"></div><script>'+js+'</script></body></html>';
   await writeFile(join(dist,"panel.html"),html);
 }
 export async function install({dist,target}){

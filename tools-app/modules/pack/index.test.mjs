@@ -12,7 +12,7 @@ test("packed WebView is self-contained and atomically published with exact CSP h
   await writeFile(join(dist,"tools.js"),js);await writeFile(join(dist,"tools.css"),css);
   await pack({dist});await install({dist,target});
   const html=await readFile(join(target,"panel.html"),"utf8");
-  assert.ok(html.startsWith("<!doctype html><!-- tools-manager:1 -->"));
+  assert.ok(html.startsWith("<!doctype html><!-- tools-manager:1 --><!-- self-capture:1 -->"));
   for(const source of [js,css])assert.ok(html.includes("sha256-"+createHash("sha256").update(source).digest("base64")));
   assert.ok(html.includes("default-src 'none'"));
   await writeFile(join(dist,"panel.html"),"bad");
