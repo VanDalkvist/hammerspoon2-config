@@ -24,3 +24,74 @@ Backlog preserved: exceptions editor/current site, history/stability, favorite r
 The owner clarified that the current VPN window is small and described a button opening a separate page where data flow is visualized. Treat this as a framing constraint and exploration input only. The owner explicitly corrected the earlier characterization as an approved decision: there is no product solution agreed yet.
 
 The name Network X-Ray, button location, page/window dimensions and hosting, flow layout and grouping, animation, selection interactions, live sampling, technical architecture and implementation sequence are assistant proposals. They remain unapproved hypotheses. Compare concrete alternatives and actual Mihomo observations in discovery before any implementation plan or architecture decision. No code change authorized by this clarification. Preserve other ideas in backlog.
+
+
+## Переиспользуемое готовое и рекомендуемый разрез · 2026-12-12
+
+**Статус: рекомендация для обсуждения. Владелец ещё не утвердил продуктовую или архитектурную реализацию. Код не менялся.**
+
+### Job, который стоит проверить первым
+
+Когда сайт или агент теряет доступ, быстро увидеть путь конкретного соединения от процесса на Mac через правило Mihomo и фактическую цепочку прокси к домену; определить этап, на котором заканчивается подтверждённая связь.
+
+Критерий первого результата: реальное соединение Codex или браузера видно с процессом (если Mihomo его сообщает), доменом, совпавшим правилом, цепочкой `chains`, направлением и скоростью передачи. DIRECT и PROXY визуально различимы. Отсутствующие данные показываются как неизвестные.
+
+### Что переиспользуем
+
+| Слой | Готовое | Что берём |
+|---|---|---|
+| Источник фактов | [Mihomo API `/connections`](https://wiki.metacubex.one/en/api/#connections) | Один WebSocket с интервалом по умолчанию 1000 мс. В сообщении уже есть активные соединения, metadata/process, upload/download, start, chains, providerChains, rule, rulePayload и общие счётчики. |
+| Проверенная реализация Mihomo | [MetaCubeXD](https://github.com/MetaCubeX/metacubexd) | WebSocket lifecycle/reconnect, diff upload/download по connection ID, агрегация и сворачиваемая иерархия из NetworkTopology. Код MIT. |
+| Раскладка потока | [`@visx/sankey` 4.0.0](https://github.com/airbnb/visx/tree/485c0359664ee8e612992defb16e1f035ed40b23/packages/visx-sankey) | Готовый Sankey layout для направленного графа; React 18/19, MIT, собственный рендер узлов и линий через children. |
+| WebSocket в Node | [`ws` 8.23.2](https://github.com/websockets/ws/tree/068aea44b0a8735fb671a0fc39c0093e1646bfe6) | Авторизационный HTTP header, reconnect и управление соединением. MIT; runtime dependencies отсутствуют, optional peer optimizations не обязательны. |
+| Окно | [Hammerspoon 2 `hs.ui.window` + `hs.ui.webview`](https://github.com/Hammerspoon/Hammerspoon2/blob/c2bdb3413a23161f5882bb511ec2df8abbe832d8/Hammerspoon%202/Modules/hs.ui/Core/HSUIWindow.swift) | Второе нативное окно с локальным WebView и тем же приложением/bridge. |
+| Проверка страны и AI-доступа | [GeoCheck](https://github.com/remnawave/geocheck/tree/581444c009cbb90f07a8a383fdb92f101eabafeb) | Готовый диагностический CLI, JSON и самодостаточный SVG-отчёт. Около 40 GeoIP-источников, connectivity checks, reputation, path analysis, service availability. MIT. |
+
+### Что уже есть в нашем коде
+
+- `mihomo-daemon@0.8.1` содержит `MihomoClient` с HTTP Fetch и Bearer Authorization. `MihomoAdapter` реализует чтение состояния, выбор узла, измерение задержек и обновление подписок. Контракта наблюдения за активными соединениями пока нет. [Исходник клиента](https://github.com/VanDalkvist/mihomo-daemon/blob/4ca4d2813b60a2ef61b755b5ef85d5cfd7099684/src/client.ts) · [VPN adapter](https://github.com/VanDalkvist/mihomo-daemon/blob/4ca4d2813b60a2ef61b755b5ef85d5cfd7099684/modules/vpn-control/adapter.ts)
+- VPN UI уже работает на React/Vite и Vanya UI. Native host создаёт `hs.ui.window` и `hs.ui.webview`, передаёт команды через message bridge. Текущий `runHelper` — одноразовый процесс с итоговым JSON; для живого потока понадобится отдельный управляемый streaming task. [Native host](https://github.com/VanDalkvist/hammerspoon2-config/blob/f78aea539770726677d6b1922ff751282c74e0d2/modules/vpn-panel/index.js) · [Task helper](https://github.com/VanDalkvist/hammerspoon2-config/blob/f78aea539770726677d6b1922ff751282c74e0d2/modules/vpn-panel/task.js)
+- Текущий host управляет одним panel session/window. Второе окно потребует отдельного `xraySession`, второго WebView и собственного закрытия stream. Существующий маленький список серверов может остаться неизменным.
+
+### Рекомендуемая сборка первого прототипа
+
+1. **Сначала проверить живые данные на Mac.** Получить read-only snapshot `/connections` во время работы нескольких приложений. Проверить реальные значения process/host, порядок `chains`, `providerChains`, наличие DIRECT и PROXY, а также короткоживущие соединения. До этого порядок узлов в графе остаётся гипотезой.
+2. **Добавить отдельный read-only observer в `mihomo-daemon`.** Использовать `ws` и существующий Bearer secret из native helper. Секрет остаётся в Node-процессе и никогда не попадает в WebView. Существующий `VpnPort` управления не раздувать streaming-обязанностями.
+3. **Открывать поток только при открытой X-Ray странице.** Один WebSocket `/connections?interval=1000`; закрывать его при закрытии X-Ray. Сначала оставить интервал 1 секунда, затем измерить нагрузку и полноту наблюдения. Ответ `/connections` уже содержит общие totals, поэтому отдельный `/traffic` socket для первого графа не нужен.
+4. **Рендерить агрегированный Sankey-граф.** Колонки: приложение/process → совпавшее правило → фактическая цепочка Mihomo (DIRECT либо группы/узлы) → домен назначения. Геометрию строить по числу активных соединений; движение частиц и интенсивность свечения — по реальным delta upload/download. Клик по узлу/линии раскрывает лежащие под ним соединения, IP, порт, TCP/UDP, возраст и точное правило.
+5. **Сохранить локальность и приватность.** Поток живёт только пока открыта страница; историю по умолчанию не сохранять. Секрет, полный process path и сырые URL в UI не передавать. Никаких автоматических переключений серверов.
+
+### GeoCheck — отдельная операция по запросу
+
+GeoCheck решает другую задачу: сравнивает географию и репутацию внешнего IP, проверяет системные connectivity endpoints, трассирует физические сетевые hops и проверяет доступность ряда сервисов, включая ChatGPT, Gemini и Claude. Его `--json` даёт структурированный отчёт, `--svg` — готовую самодостаточную картинку, `--demo --json` — тестовые данные для разработки.
+
+Для macOS нужен нативный binary. Docker `--network host` на macOS видит сеть Linux VM; такой запуск не описывает точно сетевой путь Mac. Для hop-by-hop raw-socket trace GeoCheck просит `sudo`; без raw socket остаётся TCP-handshake latency без списка hops. Запускать по явному действию пользователя, после фиксации версии/checksum и анализа внешних endpoints. GeoCheck проверяет доступность сервисов снаружи; результат не подтверждает авторизацию, лимиты или состояние конкретного аккаунта.
+
+### Границы фактической модели
+
+- Mihomo `chains` показывает **логическую цепочку outbound внутри Mihomo**. Это достоверная основа для графа «процесс → правило → proxy chain → host».
+- Физические маршрутизаторы/AS между VPN-выходом и сайтом относятся к отдельному traceroute. Они не выводятся из `chains`; часть hops может быть скрыта VPN-туннелем, ICMP-фильтрацией и маршрутизацией провайдера.
+- `/connections` содержит активные соединения на момент snapshot. Короткие соединения могут завершиться между снимками; исторический журнал из этого API автоматически не получается.
+- Наличие соединения до `api.openai.com` подтверждает наблюдаемый маршрут. Оно само по себе не подтверждает успешность API-запроса, доступность региона или квоту аккаунта.
+- Для account-level диагностики позднее потребуется отдельная проверка с реальным авторизованным клиентом и явной классификацией DNS/TLS/HTTP/auth/rate-limit. API-ключи в VPN UI не помещать.
+
+### Чем отличается от альтернатив
+
+- Полный MetaCubeXD — готовая Vue/Pinia-панель со множеством функций. В наш React/Vanya UI переносим семантику данных, агрегацию, diff и полезные паттерны. Компонент `NetworkTopology.vue` использует D3 и строит дерево групп/узлов/правил/клиентов; его индексы `chains[0]` / `chains[1]` перепроверяем на реальном snapshot до переноса.
+- React Flow — универсальная среда интерактивных узлов и связей. Для первого read-only направленного потока Sankey layout точнее соответствует данным и даёт готовую раскладку по величине потока. Редактирование рёбер и перетаскивание узлов в первой версии не нужны.
+- GeoCheck не участвует в live stream. Его внешние измерения запускаются отдельно и показываются как датированный диагностический отчёт.
+
+### Следующий самый дешёвый эксперимент
+
+Сделать read-only capture active connections на Mac и сверить его с двумя реальными действиями: одно соединение через PROXY и одно через DIRECT. Это проверит главную техническую предпосылку до разработки визуального слоя.
+
+**Открытые вопросы:** доступность process metadata в текущем профиле Mihomo; точный порядок цепочки на живых соединениях; достаточность интервала 1 секунда; желаемая геометрия и размер второго окна. Все пункты остаются гипотезами до живого capture и визуального прототипа.
+
+### Проверенные источники
+
+- [Mihomo API — Connections](https://wiki.metacubex.one/en/api/#connections), документация от 2026-07-18.
+- [MetaCubeXD NetworkTopology.vue](https://github.com/MetaCubeX/metacubexd/blob/c4d05d444f935c33cd8be20b23788e76b86cb7cf/packages/ui/components/NetworkTopology.vue), [WebSocket lifecycle](https://github.com/MetaCubeX/metacubexd/blob/c4d05d444f935c33cd8be20b23788e76b86cb7cf/packages/ui/composables/useWebSocket.ts), [per-connection diff](https://github.com/MetaCubeX/metacubexd/blob/c4d05d444f935c33cd8be20b23788e76b86cb7cf/packages/ui/stores/connections.ts), MIT.
+- [@visx/sankey package manifest](https://github.com/airbnb/visx/blob/485c0359664ee8e612992defb16e1f035ed40b23/packages/visx-sankey/package.json), v4.0.0, MIT, React 18/19.
+- [ws package manifest](https://github.com/websockets/ws/blob/068aea44b0a8735fb671a0fc39c0093e1646bfe6/package.json), v8.23.2, MIT.
+- [GeoCheck README](https://github.com/remnawave/geocheck/blob/581444c009cbb90f07a8a383fdb92f101eabafeb/README.md), [LICENSE](https://github.com/remnawave/geocheck/blob/581444c009cbb90f07a8a383fdb92f101eabafeb/LICENSE), MIT.
+- [Hammerspoon 2 HSUIWindow](https://github.com/Hammerspoon/Hammerspoon2/blob/c2bdb3413a23161f5882bb511ec2df8abbe832d8/Hammerspoon%202/Modules/hs.ui/Core/HSUIWindow.swift).
