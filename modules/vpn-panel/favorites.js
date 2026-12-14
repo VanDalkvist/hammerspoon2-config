@@ -1,5 +1,6 @@
 // Owner-local preferences; no network, paths, arbitrary setting keys or remote persistence.
 const KEY="vanya.vpn.favorites";
+const MODE_KEY="vanya.vpn.favoritesOnly";
 const validName=name=>typeof name==="string"&&name.length>0&&name.length<=4096&&!/[\u0000-\u001f\u007f]/u.test(name);
 function createFavoritesHandler(store){
   const fail=()=>JSON.stringify({ok:false});
@@ -14,6 +15,18 @@ function createFavoritesHandler(store){
     try{
       const data=JSON.parse(raw);
       if(!data||typeof data!=="object"||Array.isArray(data))return fail();
+      if(data.op==="readMode"||data.op==="setMode"){
+        const readMode=()=>{
+          const value=store.get(MODE_KEY)??false;
+          if(typeof value!=="boolean")throw Error("invalid favorites mode");
+          return value;
+        };
+        if(data.op==="readMode"&&Object.keys(data).length===1)return JSON.stringify({ok:true,only:readMode()});
+        if(data.op!=="setMode"||Object.keys(data).length!==2||typeof data.only!=="boolean")return fail();
+        store.set(MODE_KEY,data.only);
+        if(readMode()!==data.only)return fail();
+        return JSON.stringify({ok:true,only:data.only});
+      }
       const names=read();
       if(data.op==="read"&&Object.keys(data).length===1)return JSON.stringify({ok:true,names});
       if(data.op!=="toggle"||Object.keys(data).length!==2||!validName(data.name))return fail();

@@ -34,7 +34,7 @@ async function fixture(t,{offline=false,preferences={id:""}}={}){
         window.setTimeout(()=>window.__vpnDeliver(id,result),command.op==="select"?80:0);
         return Promise.resolve("accepted");
       }},
-      vpnFavorites:{postMessage(raw){const {op,name}=JSON.parse(raw);favoriteCalls.push({op,name});if(op==="toggle")names=names.includes(name)?names.filter(n=>n!==name):[...names,name];return Promise.resolve(JSON.stringify({ok:true,names}));}},
+      vpnFavorites:{postMessage(raw){const {op,name,only}=JSON.parse(raw);if(op==="readMode"||op==="setMode"){if(op==="setMode"){if(preferences.failMode)return Promise.resolve(JSON.stringify({ok:false}));preferences.only=only;}return Promise.resolve(JSON.stringify({ok:true,only:preferences.only??false}));}favoriteCalls.push({op,name});if(op==="toggle")names=names.includes(name)?names.filter(n=>n!==name):[...names,name];return Promise.resolve(JSON.stringify({ok:true,names}));}},
       vpnProviderChoice:{postMessage(raw){const body=JSON.parse(raw);if(body.op==="set"){if(preferences.fail)return Promise.resolve(JSON.stringify({ok:false}));preferences.id=body.id;}return Promise.resolve(JSON.stringify({ok:true,id:preferences.id}));}},
       vpnHealth:{postMessage(){return Promise.resolve(JSON.stringify(offline?null:receipt()));}},
       vpnSettings:{postMessage(raw){const {op}=JSON.parse(raw);nativeActions.push(op);return Promise.resolve(op==="openConfig"?"opened":"copied");}}
@@ -158,4 +158,22 @@ test("operation receipt is outside the scroll region and success expires",async 
   assert.ok(notice.closest(".vpn-notifications"));assert.equal(notice.closest(".vpn-list"),null);
   await delay(5200);
   assert.equal(f.doc.querySelector('[data-operation="refreshSubscriptions"]'),null);
+});
+
+test("packed WebView restores both favorites filter states across document destruction",async t=>{
+  const preferences={id:"two"};
+  const a=await fixture(t,{preferences});
+  await a.until(()=>a.button("Избранное")?.disabled===false&&a.doc.querySelector("select")?.value==="two");
+  a.button("Избранное").click();await a.until(()=>a.button("Избранное").getAttribute("aria-pressed")==="true");
+  assert.equal(preferences.only,true);a.dom.window.close();
+  const b=await fixture(t,{preferences});
+  await b.until(()=>b.button("Избранное")?.getAttribute("aria-pressed")==="true"&&b.doc.querySelector("[data-provider-count]")?.textContent==="Избранное (1)");
+  assert.deepEqual(b.namesOfRows(),["🇫🇮 Demo A"]);
+  preferences.failMode=true;b.button("Избранное").click();await b.until(()=>b.doc.querySelector("main").textContent.includes("Режим избранного не сохранён"));
+  assert.equal(b.button("Избранное").getAttribute("aria-pressed"),"true");
+  preferences.failMode=false;b.button("Избранное").click();await b.until(()=>b.button("Избранное").getAttribute("aria-pressed")==="false"&&b.doc.querySelector("select")?.value==="two");
+  assert.equal(preferences.only,false);b.dom.window.close();
+  const c=await fixture(t,{preferences});await c.until(()=>c.button("Избранное")?.disabled===false&&c.doc.querySelector("select")?.value==="two"&&c.nodes().length===1);
+  assert.equal(c.button("Избранное").getAttribute("aria-pressed"),"false");
+  assert.ok(c.calls.every(command=>command.op==="read"));
 });

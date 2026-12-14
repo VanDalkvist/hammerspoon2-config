@@ -64,3 +64,15 @@ test("subscription preference has a fixed independent port and confirmed identit
   assert.deepEqual(await f.bridge.providerChoice("set","one"),{ok:false});
   assert.deepEqual(await f.bridge.providerChoice("arbitrary"),{ok:false});
 });
+
+test("favorites filter uses the native preference port and checks write readback",async()=>{
+  const f=fixture(),calls=[];let only=false;
+  f.host.webkit.messageHandlers.vpnFavorites={postMessage(raw){const body=JSON.parse(raw);calls.push(body);if(body.op==="setMode")only=body.only;return Promise.resolve(JSON.stringify({ok:true,only}));}};
+  assert.deepEqual(await f.bridge.favoritesMode("read"),{ok:true,only:false});
+  assert.deepEqual(await f.bridge.favoritesMode("set",true),{ok:true,only:true});
+  assert.deepEqual(await f.bridge.favoritesMode("set",false),{ok:true,only:false});
+  assert.deepEqual(calls,[{op:"readMode"},{op:"setMode",only:true},{op:"setMode",only:false}]);
+  f.host.webkit.messageHandlers.vpnFavorites.postMessage=()=>Promise.resolve('{"ok":true,"only":false}');
+  assert.deepEqual(await f.bridge.favoritesMode("set",true),{ok:false});
+  assert.deepEqual(await f.bridge.favoritesMode("set","true"),{ok:false});
+});

@@ -94,8 +94,11 @@ try{
   });
   let providerChoice='';
   await page.exposeBinding('auditProviderChoice',(_source,raw)=>{const body=JSON.parse(raw);if(body.op==='set')providerChoice=body.id;return JSON.stringify({ok:true,id:providerChoice});});
+  let favoritesOnly=false;
   await page.exposeBinding('auditFavorites',(_source,raw)=>{
-    const {op,name}=JSON.parse(raw);
+    const {op,name,only}=JSON.parse(raw);
+    if(op==='setMode')favoritesOnly=only;
+    if(op==='readMode'||op==='setMode')return JSON.stringify({ok:true,only:favoritesOnly});
     if(op==='toggle'){if(favoriteNames.has(name))favoriteNames.delete(name);else favoriteNames.add(name);}
     return JSON.stringify({ok:true,names:[...favoriteNames]});
   });
@@ -148,6 +151,7 @@ try{
   const nodes=()=>page.locator('.vpn-node');
   const choose=async name=>{const n=await completed();await nodes().filter({hasText:name}).first().click();await awaitResponse(n);};
   const starred=name=>button('Избранное: '+name);
+  const toggleFavorites=async()=>{const pressed=await button('Избранное').getAttribute('aria-pressed');await button('Избранное').click();await page.waitForFunction(value=>document.querySelector('button[aria-label="Избранное"]')?.getAttribute('aria-pressed')!==value,pressed);};
   const selectProvider=async id=>{const select=page.getByRole('combobox',{name:'Подписка'});await select.selectOption(id);await page.waitForFunction(id=>{const el=document.querySelector('select[aria-label="Подписка"]');return el&&!el.disabled&&el.value===id;},id);};
   const ready=async()=>{await page.waitForFunction(()=>document.querySelector('[data-selected-summary]')?.textContent.endsWith('125 ms'));};
   const assertColor=async (selector,token)=>{
@@ -181,20 +185,22 @@ try{
   await page.waitForFunction(name=>{const el=[...document.querySelectorAll('.vpn-row-star')].find(b=>b.getAttribute('aria-label')==='Избранное: '+name);return el?.getAttribute('aria-pressed')==='true'&&getComputedStyle(el).opacity==='1'&&getComputedStyle(el.querySelector('svg')).fill!=='none';},names[4]);
   await starred(other[0]).click();await page.waitForFunction(name=>[...document.querySelectorAll('button')].some(b=>b.getAttribute('aria-label')==='Избранное: '+name&&b.getAttribute('aria-pressed')==='true'),other[0]);
   const startWrites=writes.length,startCommands=commands.length;
-  await button('Избранное').click();assert.equal(await nodes().count(),3);assert.equal(await nodes().first().getAttribute('title'),names[7]);
+  await toggleFavorites();assert.equal(await nodes().count(),3);assert.equal(await nodes().first().getAttribute('title'),names[7]);
   assert.equal(await page.locator('[data-provider-count]').textContent(),'Избранное (3)');
   assert.equal(writes.length,startWrites);assert.equal(commands.length,startCommands);
   await shot('02-favorites');
+  await open();await ready();await page.waitForFunction(()=>document.querySelector('button[aria-label="Избранное"]')?.getAttribute('aria-pressed')==='true');
+  assert.equal(await nodes().count(),3);
   await choose('Switzerland');await page.waitForFunction(()=>document.querySelector('[data-selected-flag]')?.textContent==='🇨🇭');await ready();
   assert.equal(selected,other[0]);assert.deepEqual(writes.slice(startWrites),[{path:'/proxies/PROXY',name:other[0]}]);
   assert.equal(await nodes().first().getAttribute('title'),other[0]);
   await starred(other[0]).click();await page.waitForFunction(name=>[...document.querySelectorAll('button')].some(b=>b.getAttribute('aria-label')==='Избранное: '+name&&b.getAttribute('aria-pressed')==='false'),other[0]);
   assert.equal(await nodes().first().getAttribute('title'),other[0]);assert.equal(await starred(other[0]).getAttribute('aria-pressed'),'false');
   await page.emulateMedia({colorScheme:'dark'});await page.waitForFunction(()=>document.documentElement.dataset.theme==='dark');await shot('03-favorites-dark');
-  await button('Избранное').click();await selectProvider('demo');assert.equal(await nodes().count(),16);
+  await toggleFavorites();await selectProvider('demo');assert.equal(await nodes().count(),16);
   assert.equal(await page.locator('select option:checked').textContent(),'Demo subscription (16)');assert.equal(await page.locator('[data-pinned-selected]').count(),0);
-  await button('Избранное').click();assert.equal(await nodes().count(),2);assert.equal(await nodes().first().getAttribute('title'),other[0]);
-  await button('Избранное').click();assert.equal(await page.getByRole('combobox',{name:'Подписка'}).inputValue(),'demo');
+  await toggleFavorites();assert.equal(await nodes().count(),2);assert.equal(await nodes().first().getAttribute('title'),other[0]);
+  await toggleFavorites();assert.equal(await page.getByRole('combobox',{name:'Подписка'}).inputValue(),'demo');
   await selectProvider('');
   const pin=page.locator('[data-pinned-selected]');
   const scrollTop=()=>page.locator('.vpn-list').evaluate(el=>{el.scrollTop=0;});
@@ -263,13 +269,13 @@ try{
   assert.equal(await refreshNotice.evaluate(el=>getComputedStyle(el.closest('.vpn-notifications')).position),'absolute');
   await shot('07a-refresh-success');
   await refreshNotice.getByRole('button',{name:'Закрыть'}).click();await ready();
-  await button('Избранное').click();failSubscription=true;n=await completed();await button('Обновить подписки').click();await awaitResponse(n);
+  await toggleFavorites();failSubscription=true;n=await completed();await button('Обновить подписки').click();await awaitResponse(n);
   await refreshNotice.waitFor();assert.match(await refreshNotice.textContent(),/1 из 2 обновлено/);
   assert.deepEqual(providerWrites.slice(1).sort(),['/providers/proxies/demo','/providers/proxies/other']);
   assert.equal(writes.length,priorWrites);assert.equal(selected,names[0]);
   assert.equal(await starred(names[4]).getAttribute('aria-pressed'),'true');
   await shot('07b-refresh-partial');await refreshNotice.getByRole('button',{name:'Закрыть'}).click();
-  failSubscription=false;await button('Избранное').click();await selectProvider('');extra=[];await refresh();await ready();
+  failSubscription=false;await toggleFavorites();await selectProvider('');extra=[];await refresh();await ready();
   empty=true;await refresh();await page.getByText(/Нет доступных серверов\. Проверьте подписки/).waitFor();await shot('08-empty');
   offline=true;await open();await page.getByRole('alert').waitFor();assert.ok((await page.getByRole('alert').innerText()).includes('Не удалось получить состояние'));await shot('08b-cold-error');
   offline=false;empty=false;await refresh();await page.getByRole('alert').waitFor({state:'hidden'});await ready();

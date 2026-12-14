@@ -4,7 +4,7 @@ import {useMarkup} from "@vanya/ui/markup/react";
 import {deriveDailyList,deriveHealth,subscriptionLabel,refreshScope,rowMeasurement} from "./presentation.js";
 import {commandKey} from "./model.js";
 import {useVpnModel} from "./useVpnModel.js";
-import {useFavorites} from "./useFavorites.js";
+import {useFavorites,useFavoritesMode} from "./useFavorites.js";
 import {DaemonSettings} from "./DaemonSettings.jsx";
 import {usePinnedSelection} from "./usePinnedSelection.js";
 
@@ -44,7 +44,8 @@ export function VpnPanel({controller}){
   useMarkup({root,scope:"vpn",mode:markup});
   const {snapshot:state,pending:command,error:errorCode,receipt,providerId,chooseProvider,preference,reloadPreference,run,delays,lastKnown,outcomes,dismiss}=useVpnModel(controller);
   const favorites=useFavorites(controller);
-  const [favoritesOnly,setFavoritesOnly]=useState(false),[diagnostics,setDiagnostics]=useState(false);
+  const favoritesMode=useFavoritesMode(controller),favoritesOnly=favoritesMode.only;
+  const [diagnostics,setDiagnostics]=useState(false);
   const settingsButton=useRef(null),backButton=useRef(null),focusTarget=useRef("");
   const pending=commandKey(command);
   const error=errorCode?(messages[errorCode]||messages.unavailable):"";
@@ -98,7 +99,7 @@ export function VpnPanel({controller}){
       </div>
       <ActionButton className="vpn-icon" data-tag="E14" aria-label="Обновить подписки" title={refresh.available?(refresh.id?"Обновить выбранную подписку":"Обновить все HTTP-подписки"):"Нет доступных HTTP-подписок"} disabled={!refresh.available||!preference.ready||preference.pending||busy&&pending!=="refreshSubscriptions"} actionState={pending==="refreshSubscriptions"?"pending":undefined} onClick={()=>run({op:"refreshSubscriptions",id:refresh.id})}>{pending!=="refreshSubscriptions"&&<Icon name="refresh"/>}</ActionButton>
       <ActionButton className="vpn-icon" data-tag="E15" aria-label="Пинг серверов" title="Измерить задержки всех серверов ручной группы" disabled={!state?.controls.select||stale||busy&&pending!=="probe"} actionState={pending==="probe"?"pending":undefined} onClick={()=>run({op:"probe"})}>{pending!=="probe"&&<Icon name="ping"/>}</ActionButton>
-      <ActionButton className="vpn-icon vpn-star" data-tag="E07" aria-label="Избранное" title={favoritesOnly?"Все серверы":"Только избранные"} aria-pressed={favoritesOnly} onClick={()=>setFavoritesOnly(v=>!v)}><Icon name="star"/></ActionButton>
+      <ActionButton className="vpn-icon vpn-star" data-tag="E07" aria-label="Избранное" title={favoritesOnly?"Все серверы":"Только избранные"} aria-pressed={favoritesOnly} disabled={!favoritesMode.ready||favoritesMode.pending} onClick={favoritesMode.toggle}><Icon name="star"/></ActionButton>
       <ActionButton ref={settingsButton} className="vpn-icon" data-tag="E09" data-warning={stale} aria-label="Настройки" title="Настройки" onClick={openDiagnostics}><Icon name="settings"/></ActionButton>
     </header>
     <div className="vpn-list-frame">
@@ -119,13 +120,14 @@ export function VpnPanel({controller}){
         })}
       </ul>{!list.rows.length&&<p role="status" className="vpn-empty">{favoritesOnly?"Нет избранных доступных серверов. Добавьте серверы в полном списке.":list.providers.some(p=>p.nodes.length)?"В этой подписке нет доступных серверов. Выберите другую подписку.":"Нет доступных серверов. Проверьте подписки и ручную группу в настройках."}</p>}</>}
     </ScrollRegion></div>
-    {(error||Object.keys(outcomes).length>0||preference.error||favorites.error)&&<aside className="vpn-notifications" aria-label="Уведомления">
+    {(error||Object.keys(outcomes).length>0||preference.error||favorites.error||favoritesMode.error)&&<aside className="vpn-notifications" aria-label="Уведомления">
       {error&&<div className="vpn-notice" role="alert"><strong>{state?"Данные устарели":"Не удалось получить состояние"}</strong><p>{error}</p><ActionButton variant="accent" className="vpn-detail-action" data-tag="E10" disabled={busy&&pending!=="read"} actionState={pending==="read"?"pending":undefined} onClick={()=>run({op:"read"})}>Обновить</ActionButton></div>}
       {Object.entries(outcomes).map(([op,result])=><OperationNotice key={op} op={op} result={result} dismiss={dismiss}>
         <strong>{op==="refreshSubscriptions"?"Подписки: "+result.items.filter(x=>x.status==="updated").length+" из "+result.items.length+" обновлено":op==="probe"?"Пинг серверов не завершён":"Переключение не подтверждено"}</strong>
         {(!result.ok||!result.readback)&&<p>{op==="refreshSubscriptions"?(result.items.length?result.items.filter(x=>x.status!=="updated").map(x=>list.providers.find(p=>p.id===x.id)?.name||x.id).join(", ")+" · обновление не подтверждено.":"Обновление подписок не подтверждено."):(messages[result.code]||messages.unavailable)}{!result.readback?" Состояние требует проверки.":""}</p>}
       </OperationNotice>)}
       {preference.error&&<div className="vpn-notice" role="status">Выбор подписки не сохранён или недоступен. <ActionButton variant="accent" disabled={preference.pending} onClick={reloadPreference}>Повторить</ActionButton></div>}
+      {favoritesMode.error&&<div className="vpn-notice" role="status">Режим избранного не сохранён или недоступен. <ActionButton variant="accent" disabled={favoritesMode.pending} onClick={favoritesMode.reload}>Повторить</ActionButton></div>}
       {favorites.error&&<div className="vpn-notice" role="status">Избранное недоступно. <ActionButton variant="accent" disabled={favorites.pending} onClick={favorites.reload}>Повторить</ActionButton></div>}
     </aside>}
     </>}

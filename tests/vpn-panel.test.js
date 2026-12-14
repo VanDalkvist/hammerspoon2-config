@@ -3,7 +3,7 @@ const assert=require("node:assert/strict");
 const {start:nativeStart}=require("../modules/vpn-panel/index.js");
 const start=(hs,opts={})=>nativeStart(hs,{loadIcon:path=>({path,template:true}),...opts});
 
-function fixture({installed=true,protocol="4",generation="gen-demo"}={}){
+function fixture({installed=true,protocol="5",generation="gen-demo"}={}){
   const views=[],tasks=[],timers=[],ticks=[],clipboard=[],opened=[];
   const prefs=new Map();
   let plist={Label:"io.github.metacubex.mihomo",ProgramArguments:["/opt/homebrew/bin/mihomo","-d","/synthetic/Mihomo config"]},copyOK=true,openOK=true,configExists=true;
@@ -227,4 +227,24 @@ test("DIRECT globe clears on expiry and mutation invalidation without a second t
   monitor.refresh();f.tasks[0].stream("stdout",JSON.stringify({ok:true,state:{mode:"rule",tunEnabled:true,activeProxy:"A"},health:{selected:"A",delay:8,node:"ok",direct:"ok"}}));f.tasks[0].exit(0);
   assert.equal(f.item.icon,icons.ok);now+=75001;monitor.handle('{"op":"read"}');assert.equal(f.item.icon,icons.unknown);
   monitor.invalidate();assert.equal(f.item.icon,icons.unknown);assert.equal(f.ticks.length,1);monitor.stop();
+});
+
+test("favorites filter persists on native window reopen and is independent of provider and names",()=>{
+  const f=fixture();start(f.hs);f.item.click();
+  const call=(view,body)=>JSON.parse(view.handlers.vpnFavorites(JSON.stringify(body)));
+  const a=f.views[0];assert.deepEqual(call(a,{op:"readMode"}),{ok:true,only:false});
+  assert.deepEqual(call(a,{op:"setMode",only:true}),{ok:true,only:true});
+  assert.deepEqual(call(a,{op:"toggle",name:"A"}),{ok:true,names:["A"]});
+  f.item.click();f.item.click();const b=f.views[1];
+  assert.deepEqual(call(b,{op:"readMode"}),{ok:true,only:true});
+  assert.deepEqual(call(b,{op:"read"}),{ok:true,names:["A"]});
+  assert.deepEqual(call(a,{op:"setMode",only:false}),{ok:false});
+  for(const body of [{op:"setMode",only:"false"},{op:"setMode",only:true,key:"other"},{op:"readMode",key:"other"}])assert.deepEqual(call(b,body),{ok:false});
+  assert.deepEqual(call(b,{op:"setMode",only:false}),{ok:true,only:false});
+  f.item.click();f.item.click();assert.deepEqual(call(f.views[2],{op:"readMode"}),{ok:true,only:false});
+  assert.deepEqual([...f.prefs],[["vanya.vpn.favoritesOnly",false],["vanya.vpn.favorites",["A"]]]);
+  assert.equal(f.tasks.length,0);
+  const {createFavoritesHandler}=require("../modules/vpn-panel/favorites.js");
+  const failed=createFavoritesHandler({get:()=>false,set(){}});
+  assert.deepEqual(JSON.parse(failed('{"op":"setMode","only":true}')),{ok:false});
 });
