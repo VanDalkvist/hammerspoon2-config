@@ -34,10 +34,11 @@ function projectLocalBackup({receipt,lock},processes,fresh,now=Date.now()){
  else if(receipt?.status==="partial"||receipt?.status==="failed"){value=receipt.status==="partial"?"Partial":"Failed";tone="critical";}
  else if(p.status==="errored"||p.exitCode!==null&&p.exitCode!==undefined&&p.exitCode!==0){value="Failed";tone="critical";}
  else if(!receipt){value="No receipt";tone="unknown";}
- else if(idle){value="Complete";tone="normal";details.push("Idle · cron configured");}
+ else if(idle){value="Local copy";tone="normal";details.push("Idle · cron configured");}
  else{value="Check PM2";tone="warning";}
  if(receipt?.finishedAt!==null&&receipt?.finishedAt!==undefined&&now-receipt.finishedAt>36*3600000&&tone==="normal"&&!active){value="Overdue";tone="warning";}
  const short=receipt?[receipt.complete+"/"+receipt.total+" sources",...(receipt.finishedAt!==null?["Last "+clock(receipt.finishedAt)]:[])]:[];
+ if(receipt?.status==="complete"){details.push("Cloud recovery unverified");short.push("Cloud recovery unverified");}
  return {headingStatus:active?"Running":idle?"Idle":p?.status||"—",headingTone:tone,expectedIdle:idle&&tone==="normal"?["local-backup"]:[],rows:[{label:"Mac → iCloud",value,tone,detail:details.join(" · "),compactDetail:short.join(" · ")}]};
 }
 function createLocalBackupSection(fs,now=Date.now){

@@ -11,9 +11,9 @@ const groups=[
 ];
 function serviceRow(name,label,processes,fresh){
  const p=processes.find(x=>x.name===name);
- const value=!fresh?"Unknown":!p?"Not installed":p.status==="online"?"Online":p.status;
+ const value=!fresh?"Unknown":!p?"Not installed":p.status==="online"?"Process online":p.status;
  const tone=!fresh||!p?"unknown":p.status==="online"?"normal":"warning";
- const detail=p&&fresh?(p.status!=="online"?"Restarts "+(p.restarts??"—"):name==="data-pipes-wake"?"Collection / publication result unknown":null):null;
+ const detail=p&&fresh?(p.status!=="online"?"Restarts "+(p.restarts??"—"):name==="data-pipes-wake"?"Collection / publication result unknown":"Availability unverified"):null;
  return {label,value,tone,detail};
 }
 function projectSections(processes,fresh,projectors={},definitions=groups){

@@ -35,7 +35,8 @@ function projectBackup(read,processes,fresh,now=Date.now(),action=null){
    short.push("Next "+clock(schedule.nextAt));
   }
  }else short.push(...details);
- const rows=[{label:"GitHub → GitLab",value,tone,detail:details.join(" · "),compactDetail:short.join(" · "),...(action?{action:action("backup",reason)}:{})}];
+ const runIdentity=schedule?JSON.stringify([schedule.startedAt??null,schedule.finishedAt??null,schedule.status]):null;
+ const rows=[{label:"GitHub → GitLab",value,tone,runIdentity,detail:details.join(" · "),compactDetail:short.join(" · "),...(action?{action:action("backup",reason,runIdentity)}:{})}];
  return {title:"Backup",note:"Verified refs · daily PM2 schedule",rows};
 }
 function createBackupSection(fs,action=null){

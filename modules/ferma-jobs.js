@@ -12,24 +12,27 @@ function parseStatus(raw,id){
         const s=JSON.parse(raw);
         if(s.version!==1||s.job!==id||!Object.hasOwn(statusNames,s.status)||n(s.updatedAt)===null||(id==="enrich"?(s.nextAt!==null||s.intervalMinutes!==null):(n(s.nextAt)===null||n(s.intervalMinutes)===null||s.intervalMinutes===0))||!s.counts||typeof s.counts!=="object")return null;
         return {status:s.status,phase:safe(s.phase),reason:safe(s.reason),intervalMinutes:s.intervalMinutes,
-            manualReady:typeof s.manualToken==="string"&&/^[a-f0-9]{16}$/.test(s.manualToken),updatedAt:s.updatedAt,nextAt:s.nextAt,finishedAt:n(s.finishedAt),cooldownUntil:n(s.cooldownUntil),hold:s.hold===true,
+            manualReady:typeof s.manualToken==="string"&&/^[a-f0-9]{16}$/.test(s.manualToken),updatedAt:s.updatedAt,nextAt:s.nextAt,startedAt:n(s.startedAt),finishedAt:n(s.finishedAt),cooldownUntil:n(s.cooldownUntil),hold:s.hold===true,
             counts:Object.fromEntries(counts.map(k=>[k,n(s.counts[k])]))};
     }catch(_){return null;}
 }
 function clock(t){return new Date(t).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});}
+function dateClock(t){return new Date(t).toLocaleString([],{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"});}
 function projectJobs(read,processes,fresh,now=Date.now(),action=null,copy=null){
     const rows=jobs.map(([id,label])=>{
-        const button=reason=>{const gate=id==="enrich"?(s?.hold?"Reconcile before resume":s?.cooldownUntil>now?"Quota cooldown":fresh&&process?.status==="online"&&s?.status==="running"&&(s.nextAt===null||now<=s.nextAt+90000)?"Already running":null):reason;return {...action?{action:action(id,gate)}:{},...copy?{copyAction:copy(id)}:{}};};
+        const button=reason=>{const gate=id==="enrich"?(s?.hold?"Reconcile before resume":s?.cooldownUntil>now?"Quota cooldown":fresh&&process?.status==="online"&&s?.status==="running"&&(s.nextAt===null||now<=s.nextAt+90000)?"Already running":null):reason;return {...action?{action:action(id,gate,runIdentity)}:{},...copy?{copyAction:copy(id)}:{}};};
         const process=processes.find(p=>p.name==="ferma-"+id);
         let s=null;try{s=parseStatus(read(id),id);}catch(_){}
+        const runIdentity=s?JSON.stringify([s.startedAt,s.finishedAt,s.status]):null;
         if(!fresh)return {...button("PM2 status unavailable"),label,value:"PM2 unknown",tone:"unknown",detail:s?"Last recorded: "+statusNames[s.status]:"No verified supervisor observation"};
         if(!process||process.status!=="online")return {...button("Scheduler offline"),label,value:process?"Offline":"Not installed",tone:process?"warning":"unknown",detail:s?"Last recorded: "+statusNames[s.status]:"No active scheduler"};
         if(!s)return {...button("Scheduler receipt unavailable"),label,value:"Status unavailable",tone:"unknown",detail:"Supervisor online · no valid receipt"};
         if(s.nextAt!==null&&now>s.nextAt+90000)return {...button("Scheduler receipt stale"),label,value:"Status stale",tone:"warning",detail:"Supervisor online · last recorded "+statusNames[s.status]};
         const c=s.counts;
-        const tone=s.hold||["failed","interrupted"].includes(s.status)?"critical":["paused","deferred","review"].includes(s.status)?"warning":"normal";
-        let value=s.hold?"On hold":s.nextAt===null&&s.status==="waiting"?"Manual":statusNames[s.status],ratio=null;
+        const tone=s.hold||["failed","interrupted"].includes(s.status)?"critical":["paused","deferred","review"].includes(s.status)||c.failed>0?"warning":"normal";
+        let value=s.hold?"On hold":s.nextAt===null&&s.status==="waiting"?"Manual ready":s.status==="paused"&&s.cooldownUntil>now?"Cooldown":statusNames[s.status],ratio=null;
         const parts=[];
+        let progress=null;
         if(id==="import"){
             if(c.expected!==null&&c.completed!==null&&c.expected>0&&c.completed<=c.expected){value=f(c.completed)+"/"+f(c.expected)+" · "+value;ratio=c.completed/c.expected;}
             if(c.commits!==null)parts.push(f(c.commits)+" commits");
@@ -43,11 +46,11 @@ function projectJobs(read,processes,fresh,now=Date.now(),action=null,copy=null){
             const runVerified=c.runVerified??c.verified;
             const budget=s.status==="running"&&c.budget>0&&runVerified!==null&&runVerified<=c.budget;
             const batch=s.status==="running"&&c.batchNumber>0&&c.batchSelected>0&&c.batchDone!==null&&c.batchDone<=c.batchSelected;
-            if(budget){ratio=runVerified/c.budget;value="Run "+runVerified+"/"+c.budget;parts.push("Selected "+f(c.runSelected??c.selected)+"/"+c.budget);if(batch)parts.push("Repo batch "+c.batchNumber+" · "+c.batchDone+"/"+c.batchSelected);}
-            else if(batch){ratio=c.batchDone/c.batchSelected;value="Batch "+c.batchNumber+" · "+c.batchDone+"/"+c.batchSelected;parts.push("Current batch · "+f(c.batchVerified)+" verified");}
-            else if(s.status==="running"&&c.pending>0&&c.verified!==null&&c.verified<=c.pending)ratio=c.verified/c.pending;
-            if(s.status!=="running"&&c.ready!==null&&c.pending!==null&&c.ready+c.pending>0)ratio=c.ready/(c.ready+c.pending);
-            if(ratio!==null&&!batch&&!budget)parts.push(s.status==="running"?"Verified / initial pending":"Ready / (ready + pending)");
+            if(budget){progress="Run "+runVerified+"/"+c.budget;parts.push("Selected "+f(c.runSelected??c.selected)+"/"+c.budget);if(batch)parts.push("Repo batch "+c.batchNumber+" · "+c.batchDone+"/"+c.batchSelected);}
+            else if(batch){progress="Batch "+c.batchNumber+" · "+c.batchDone+"/"+c.batchSelected;parts.push("Current batch · "+f(c.batchVerified)+" verified");}
+            else if(s.status==="running"&&c.verified!==null)progress=c.verified+" verified this run";
+            if(c.ready!==null&&c.pending!==null&&c.ready+c.pending>0){ratio=c.ready/(c.ready+c.pending);parts.push("Recorded ready / (ready + pending)");}
+            if(progress)parts.push(progress);
         }
         if(s.status==="running"&&s.phase)parts.push(human(s.phase));
         else if(s.reason)parts.push(human(s.reason));
@@ -59,19 +62,23 @@ function projectJobs(read,processes,fresh,now=Date.now(),action=null,copy=null){
         if(id==="import"&&c.commits!==null)short.push(f(c.commits)+" commits");
         if(id==="import"&&c.failed>0)short.push(f(c.failed)+" errors");
         if(id==="enrich"){
-            if(s.status==="running"&&(c.runVerified??c.verified)!==null)short.push(f(c.runVerified??c.verified)+" verified");
-            if(s.status!=="running"&&c.ready!==null&&c.pending!==null)short.push(f(c.ready)+" ready · "+f(c.pending)+" pending");
+            if(ratio!==null)short.push(Math.round(ratio*100)+"% recorded · "+f(c.ready)+"/"+(c.ready+c.pending));
+            else short.push("Coverage unknown");
+            if(s.startedAt!==null)short.push("Run started "+dateClock(s.startedAt));
+            else if(s.finishedAt!==null)short.push("Run ended "+dateClock(s.finishedAt));
+            else if(ratio!==null)short.push("Inventory time unknown");
+            if(progress)short.push(progress);
         }
         if(s.status==="running"&&s.phase)short.push(human(s.phase));
         else if(s.reason&&(["critical","warning"].includes(tone)||id==="publish"))short.push(human(s.reason));
         if(s.hold)short.push("Reconcile before resume");
         else if(s.cooldownUntil!==null&&s.cooldownUntil>now)short.push("Cooldown until "+clock(s.cooldownUntil));
         else if(s.status!=="running"){
-            if(s.finishedAt!==null)short.push("Last "+clock(s.finishedAt));
+            if(s.finishedAt!==null&&id!=="enrich")short.push((id==="publish"&&s.status==="complete"?"Published ":"Last run ended ")+dateClock(s.finishedAt));
             if(s.nextAt!==null)short.push("Next "+clock(s.nextAt));
-            else short.push("Manual");
+            else if(id!=="enrich")short.push("Manual");
         }
-        return {...button(!s.manualReady?"Update scheduler":s.status==="running"?"Already running":s.hold?"Reconcile before resume":s.cooldownUntil>now?"Quota cooldown":null),label,value,tone,ratio,detail:parts.join(" · "),compactDetail:short.join(" · ")};
+        return {...button(!s.manualReady?"Update scheduler":s.status==="running"?"Already running":s.hold?"Reconcile before resume":s.cooldownUntil>now?"Quota cooldown":null),label,value,tone,ratio,runIdentity,detail:parts.join(" · "),compactDetail:short.join(" · ")};
     });
     return {title:"Ferma pipelines",note:"Independent jobs · Enrich manual only",rows};
 }

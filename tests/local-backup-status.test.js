@@ -6,7 +6,7 @@ const raw={version:1,status:"complete",startedAt:now-14000,finishedAt:now-1000,c
 const receipt=parseReceipt(JSON.stringify(raw)),process={name:"local-backup",status:"stopped",cronConfigured:true,exitCode:0};
 assert.equal(receipt.complete,1);
 const project=(p=process,r=receipt,lock=false,fresh=true,at=now)=>projectLocalBackup({receipt:r,lock},[p],fresh,at);
-assert.equal(project().rows[0].value,"Complete");
+assert.equal(project().rows[0].value,"Local copy");
 assert.deepEqual(project().expectedIdle,["local-backup"]);
 assert.equal(project({...process,status:"online"}).rows[0].value,"Running");
 assert.equal(project({...process,exitCode:1}).rows[0].value,"Failed");
@@ -22,8 +22,10 @@ const local=sections.find(s=>s.id==="local-backup");
 assert.equal(local.headingStatus,"Idle");assert.equal(local.headingTone,"normal");assert.ok(!sections.some(s=>s.id==="other"));
 assert.deepEqual(local.expectedIdle,["local-backup"]);
 const paths=[];const section=createLocalBackupSection({homeDirectory:()=>"/fixture",read:(path,offset,limit)=>{paths.push(path);assert.equal(limit,262145);return JSON.stringify(raw);},exists:path=>{paths.push(path);return false;}},()=>now);
-assert.equal(section([process],true).rows[0].value,"Complete");
+assert.equal(section([process],true).rows[0].value,"Local copy");
 assert.deepEqual(paths,["/fixture/.local/state/local-backup/last-run.json","/fixture/.local/state/local-backup/run.lock"]);
 console.log("Local Backup presentation PASS");
 
 assert.ok(project().rows[0].compactDetail.includes("1/1 sources"));assert.ok(!project().rows[0].compactDetail.includes("13.0 s"));
+
+assert.equal(project().rows[0].value,"Local copy");assert.ok(project().rows[0].compactDetail.includes("Cloud recovery unverified"));
