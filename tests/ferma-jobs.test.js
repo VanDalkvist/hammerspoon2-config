@@ -9,9 +9,9 @@ const run={status:"running",startedAt:at-1000,updatedAt:at,verified:161,budget:5
 const manual=(id,reason)=>({id,reason});
 const section=projectJobs(id=>map[id],all,true,at,manual,null,{inventory,run});
 assert.equal(section.rows[0].ratio,.75);assert.ok(section.rows[0].value.includes("150/200"));assert.ok(section.rows[2].detail.includes("r2 publish"));
-const active=section.rows[1];assert.equal(active.value,"8,135 / 11,454 left");assert.equal(active.ratio,3319/11454);assert.equal(active.compactDetail,"Running · 161 / 500");assert.equal(active.action.reason,"Already running");assert.ok(active.runIdentity);assert.equal(active.copyAction,undefined);
-const idle=projectJobs(()=>null,[],false,at,manual,null,{inventory,run:{...run,status:"progress"}}).rows[1];assert.equal(idle.value,active.value);assert.equal(idle.compactDetail,"Ready");assert.equal(idle.action.reason,null);
-assert.equal(projectEnrichment({inventory,run:{...run,status:"paused"}},manual,at).compactDetail,"Paused");
+const active=section.rows[1];assert.equal(active.value,"8,135 / 11,454 left");assert.equal(active.ratio,3319/11454);assert.equal(active.jobStatus,"Running");assert.equal(active.jobMetric,"8,135 / 11,454");assert.equal(active.compactDetail,"161 / 500 verified");assert.equal(active.action.reason,"Already running");assert.ok(active.runIdentity);assert.equal(active.copyAction,undefined);
+const idle=projectJobs(()=>null,[],false,at,manual,null,{inventory,run:{...run,status:"progress"}}).rows[1];assert.equal(idle.value,active.value);assert.equal(idle.jobStatus,"Ready");assert.equal(idle.compactDetail,"");assert.equal(idle.action.reason,null);
+assert.equal(projectEnrichment({inventory,run:{...run,status:"paused"}},manual,at).jobStatus,"Paused");
 assert.equal(projectEnrichment({inventory:{...inventory,partial:true}},manual,at).tone,"warning");
 assert.equal(projectEnrichment({inventory:{total:0,remaining:0,partial:false}},manual,at).ratio,1);
 assert.equal(projectEnrichment(null,manual,at).value,"— / — left");

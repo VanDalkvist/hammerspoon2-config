@@ -16,7 +16,7 @@ function parseStatus(raw,id){
             counts:Object.fromEntries(counts.map(k=>[k,n(s.counts[k])]))};
     }catch(_){return null;}
 }
-function clock(t){return new Date(t).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});}
+function clock(t){return new Date(t).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit",hourCycle:"h23"});}
 function dateClock(t){return new Date(t).toLocaleString([],{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"});}
 // The native Ferma audit owns the corpus and run metrics. No scheduler inference.
 function parseEnrichmentStatus(raw){
@@ -29,15 +29,15 @@ function parseEnrichmentStatus(raw){
 function projectEnrichment(observation,action,now){
  const {inventory:i,run:r}=parseEnrichmentStatus(observation);
  const active=r?.status==="running";
- const state=active?"Running":({paused:"Paused",review:"Review",deferred:"Deferred",failed:"Failed",interrupted:"Interrupted"}[r?.status]??"Ready");
+ const state=active?"Running":({paused:"Paused",review:"Review",deferred:"Deferred",failed:"Failed",interrupted:"Interrupted"}[r?.status]??(i?"Ready":"Unknown"));
  const tone=["Failed","Interrupted"].includes(state)?"critical":["Paused","Review","Deferred"].includes(state)||i?.partial?"warning":i?"normal":"unknown";
  const format=v=>v.toLocaleString("en-US");
  const value=i?format(i.remaining)+" / "+format(i.total)+" left":"— / — left";
  const progress=active?"Running · "+format(r.verified)+" / "+format(r.budget):state;
- const compactDetail=[progress,i?.partial?"Partial source":null,!i?"Inventory unknown":null].filter(Boolean).join(" · ");
+ const compactDetail=[active?format(r.verified)+" / "+format(r.budget)+" verified":null,i?.partial?"Partial source":null,!i?"Inventory unknown":null].filter(Boolean).join(" · ");
  const detail=[i?format(i.total-i.remaining)+" verified · latest observed corpus":"Inventory unavailable",progress,r?"Last observation "+dateClock(r.updatedAt):null,i?.partial?"Some sources incomplete":null].filter(Boolean).join(" · ");
  const runIdentity=r?JSON.stringify([r.startedAt,r.status]):null;
- return {label:"Enrichment",value,ratio:i?(i.total?(i.total-i.remaining)/i.total:1):null,tone,detail,compactDetail,runIdentity,...(action?{action:action("enrich",active?"Already running":null,runIdentity)}:{})};
+ return {label:"Enrichment",value,jobStatus:state,jobMetric:i?format(i.remaining)+" / "+format(i.total):"— / —",metricSuffix:"left",ratio:i?(i.total?(i.total-i.remaining)/i.total:1):null,tone,detail,compactDetail,runIdentity,...(action?{action:action("enrich",active?"Already running":null,runIdentity)}:{})};
 }
 function projectJobs(read,processes,fresh,now=Date.now(),action=null,copy=null,enrichment=null){
     const rows=jobs.map(([id,label])=>{
@@ -46,38 +46,39 @@ function projectJobs(read,processes,fresh,now=Date.now(),action=null,copy=null,e
         const process=processes.find(p=>p.name==="ferma-"+id);
         let s=null;try{s=parseStatus(read(id),id);}catch(_){}
         const runIdentity=s?JSON.stringify([s.startedAt,s.finishedAt,s.status]):null;
-        if(!fresh)return {...button("PM2 status unavailable"),label,value:"PM2 unknown",tone:"unknown",detail:s?"Last recorded: "+statusNames[s.status]:"No verified supervisor observation"};
-        if(!process||process.status!=="online")return {...button("Scheduler offline"),label,value:process?"Offline":"Not installed",tone:process?"warning":"unknown",detail:s?"Last recorded: "+statusNames[s.status]:"No active scheduler"};
-        if(!s)return {...button("Scheduler receipt unavailable"),label,value:"Status unavailable",tone:"unknown",detail:"Supervisor online · no valid receipt"};
-        if(s.nextAt!==null&&now>s.nextAt+90000)return {...button("Scheduler receipt stale"),label,value:"Status stale",tone:"warning",detail:"Supervisor online · last recorded "+statusNames[s.status]};
+        if(!fresh)return {...button("PM2 status unavailable"),label,value:"PM2 unknown",jobStatus:"Unknown",compactDetail:"",tone:"unknown",detail:s?"Last recorded: "+statusNames[s.status]:"No verified supervisor observation"};
+        if(!process||process.status!=="online")return {...button("Scheduler offline"),label,value:process?"Offline":"Not installed",jobStatus:process?"Offline":"Not installed",compactDetail:"",tone:process?"warning":"unknown",detail:s?"Last recorded: "+statusNames[s.status]:"No active scheduler"};
+        if(!s)return {...button("Scheduler receipt unavailable"),label,value:"Status unavailable",jobStatus:"Unknown",compactDetail:"",tone:"unknown",detail:"Supervisor online · no valid receipt"};
+        if(s.nextAt!==null&&now>s.nextAt+90000)return {...button("Scheduler receipt stale"),label,value:"Status stale",jobStatus:"Stale",compactDetail:"",tone:"warning",detail:"Supervisor online · last recorded "+statusNames[s.status]};
         const c=s.counts;
         const tone=s.hold||["failed","interrupted"].includes(s.status)?"critical":["paused","deferred","review"].includes(s.status)||c.failed>0?"warning":"normal";
         let value=s.hold?"On hold":s.nextAt===null&&s.status==="waiting"?"Manual idle":s.status==="paused"&&s.cooldownUntil>now?"Cooldown":statusNames[s.status],ratio=null;
+        const jobStatus=value;
+        let jobMetric=null;
         const parts=[];
         if(id==="import"){
-            if(c.expected!==null&&c.completed!==null&&c.expected>0&&c.completed<=c.expected){value=f(c.completed)+"/"+f(c.expected)+" · "+value;ratio=c.completed/c.expected;}
+            if(c.expected!==null&&c.completed!==null&&c.expected>0&&c.completed<=c.expected){jobMetric=f(c.completed)+" / "+f(c.expected);value=f(c.completed)+"/"+f(c.expected)+" · "+value;ratio=c.completed/c.expected;}
             if(c.commits!==null)parts.push(f(c.commits)+" commits");
             if(c.failed!==null&&c.failed>0)parts.push(f(c.failed)+" errors");
         }
         if(s.status==="running"&&s.phase)parts.push(human(s.phase));
         else if(s.reason)parts.push(human(s.reason));
-        if(s.finishedAt!==null)parts.push("Last "+clock(s.finishedAt));
+        if(s.finishedAt!==null)parts.push("Last "+dateClock(s.finishedAt));
         if(s.hold)parts.push("Reconcile before resume");
         else if(s.cooldownUntil!==null&&s.cooldownUntil>now)parts.push("Cooldown until "+clock(s.cooldownUntil));
-        else parts.push(s.nextAt===null?"Manual only":"Next slot "+clock(s.nextAt));
+        else parts.push(s.nextAt===null?"Manual only":"Next slot "+dateClock(s.nextAt));
         const short=[];
-        if(id==="import"&&c.commits!==null)short.push(f(c.commits)+" commits");
+        if(id==="import"&&c.commits!==null)short.push(c.commits.toLocaleString("en-US")+" commits");
         if(id==="import"&&c.failed>0)short.push(f(c.failed)+" errors");
         if(s.status==="running"&&s.phase)short.push(human(s.phase));
-        else if(s.reason&&(["critical","warning"].includes(tone)||id==="publish"))short.push(human(s.reason));
-        if(s.hold)short.push("Reconcile before resume");
-        else if(s.cooldownUntil!==null&&s.cooldownUntil>now)short.push("Cooldown until "+clock(s.cooldownUntil));
+        else if(s.reason&&["critical","warning"].includes(tone))short.push(human(s.reason));
+        if(s.hold)short.push("Reconcile");
+        else if(s.cooldownUntil!==null&&s.cooldownUntil>now)short.push("Until "+clock(s.cooldownUntil));
         else if(s.status!=="running"){
-            if(s.finishedAt!==null&&id!=="enrich")short.push((id==="publish"&&s.status==="complete"?"Published ":"Last run ended ")+dateClock(s.finishedAt));
+            if(s.finishedAt!==null)short.push((id==="publish"&&s.status==="complete"?"Published ":"Last ")+clock(s.finishedAt));
             if(s.nextAt!==null)short.push("Next "+clock(s.nextAt));
-            else if(id!=="enrich")short.push("Manual");
         }
-        return {...button(!s.manualReady?"Update scheduler":s.status==="running"?"Already running":s.hold?"Reconcile before resume":s.cooldownUntil>now?"Quota cooldown":null),label,value,tone,ratio,runIdentity,detail:parts.join(" · "),compactDetail:short.join(" · ")};
+        return {...button(!s.manualReady?"Update scheduler":s.status==="running"?"Already running":s.hold?"Reconcile before resume":s.cooldownUntil>now?"Quota cooldown":null),label,value,jobStatus,...(jobMetric?{jobMetric,metricSuffix:"repos"}:{}),tone,ratio,runIdentity,detail:parts.join(" · "),compactDetail:short.join(" · ")};
     });
     return {title:"Ferma pipelines",rows};
 }
