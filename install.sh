@@ -9,7 +9,7 @@ if [ -f "$CONFIG/init.js" ] && grep -Fq "// BEGIN managed Hammerspoon checkout" 
   exit 1
 fi
 
-(cd "$ROOT" && npm install --ignore-scripts --allow-git=all && npm run build:seeds && npm run update:tools)
+(cd "$ROOT" && npm install --ignore-scripts --allow-git=all && npm run build:runtime && npm run update:tools)
 mkdir -p "$CONFIG/modules" "$HOME/Screenshots"
 BACKUP="$(mktemp -d "$CONFIG/backup.XXXXXX")"
 if [ -f "$CONFIG/init.js" ]; then
@@ -34,7 +34,7 @@ done < "$ROOT/init.js"
 node "$ROOT/scripts/vpn-native-install.js" stage-full "$ROOT" "$INPUT" "$BACKUP/init.next.js"
 
 # Explicit public runtime files; keep local overrides outside this list.
-for name in tools-order/index.js tools-manager/layout.js tools-manager/index.js tools-manager/protocol.js vpn-panel/index.js vpn-panel/settings.js vpn-panel/favorites.js vpn-panel/monitor.js vpn-panel/task.js vpn-panel/protocol.js local-backup-report/index.js local-backup-status/index.js data-pipes-status/index.js screenshots.js desktop-utilities.js desktop-logic.js menu-ui.js ferma-jobs.js backup-job.js job-actions.js varc-publisher.js varc-seeds.generated.js service-sections.js clipboard-history.js pm2-status.js browser-url.js self-capture.js memory-monitor.js approvals.js; do
+for name in tools-order/index.js tools-manager/layout.js tools-manager/index.js tools-manager/protocol.js vpn-panel/index.js vpn-panel/settings.js vpn-panel/favorites.js vpn-panel/monitor.js vpn-panel/task.js vpn-panel/protocol.js local-backup-report/index.js local-backup-status/index.js data-pipes-status/index.js screenshots.js desktop-utilities.js desktop-logic.js menu-ui.js ferma-jobs.js backup-job.js job-actions.js varc-publisher.js varc-seeds.generated.js pm2-ops.generated.js service-sections.js clipboard-history.js pm2-status.js browser-url.js self-capture.js memory-monitor.js approvals.js; do
   test -f "$ROOT/modules/$name"
   mkdir -p "$(dirname "$CONFIG/modules/$name")" "$(dirname "$BACKUP/modules/$name")"
   if [ -f "$CONFIG/modules/$name" ]; then

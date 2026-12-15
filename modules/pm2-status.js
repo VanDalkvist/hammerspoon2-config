@@ -29,55 +29,9 @@ function readWakeReceipt({fs,path,uid,pmhome,filename,allocate}){
     }catch(_){return null;}finally{if(fd!==undefined)try{fs.closeSync(fd);}catch(_){}}
 }
 
-// Read the shared SQLite contract in the existing short-lived native Node sample.
-// Only the named owner path and two bounded terminal projections cross this boundary.
-function readOperationResults({load,home,env,uid},parseReceipt){
-    const unknown={collection:null,publication:null};
-    let db;
-    try{
-        const fs=load("node:fs"),path=load("node:path");
-        function absolute(value){
-            if(typeof value!=="string"||value.includes("\0"))throw Error("invalid path");
-            const resolved=value.startsWith("~/")?path.join(home,value.slice(2)):value;
-            if(!path.isAbsolute(resolved)||path.normalize(resolved)!==resolved)throw Error("invalid path");
-            return resolved;
-        }
-        function boundedText(filename,max){
-            let fd;
-            try{
-                fd=fs.openSync(filename,fs.constants.O_RDONLY|fs.constants.O_NONBLOCK);
-                const stat=fs.fstatSync(fd);
-                if(!stat.isFile()||stat.size>max)throw Error("invalid config");
-                const buffer=Buffer.alloc(max+1);let n=0;
-                while(n<buffer.length){const count=fs.readSync(fd,buffer,n,buffer.length-n,null);if(!count)break;n+=count;}
-                if(n>max)throw Error("invalid config");
-                return buffer.toString("utf8",0,n);
-            }finally{if(fd!==undefined)fs.closeSync(fd);}
-        }
-        let configured=env.VARC_OPS_DB_PATH;
-        if(!Object.hasOwn(env,"VARC_OPS_DB_PATH")){
-            const ownerHome=absolute(env.VANYA_ARC_HOME||path.join(home,".config","vanya-arc"));
-            const config=JSON.parse(boundedText(path.join(ownerHome,"credentials.json"),65536));
-            if(config?.schemaVersion!==1)throw Error("invalid config");
-            configured=load("node:util").parseEnv(boundedText(absolute(config.envFile),1048576)).VARC_OPS_DB_PATH;
-        }
-        const filename=absolute(configured);
-        if(!filename.endsWith(".sqlite"))return unknown;
-        const stat=fs.lstatSync(filename);
-        if(!stat.isFile()||stat.uid!==uid||(stat.mode&0o077)!==0)return unknown;
-        const {DatabaseSync}=load("node:sqlite");
-        db=new DatabaseSync(filename,{readOnly:true});
-        db.exec("PRAGMA busy_timeout=250; PRAGMA query_only=ON");
-        if(db.prepare("PRAGMA application_id").get().application_id!==0x564f5053||db.prepare("PRAGMA user_version").get().user_version!==1)return unknown;
-        const query=db.prepare("SELECT receipt_json FROM operation_results WHERE brick=? AND operation=? ORDER BY observed_at DESC,id DESC LIMIT 1");
-        return {collection:parseReceipt(query.get("telegram-collector","sync")?.receipt_json,"telegram-collector"),
-                publication:parseReceipt(query.get("knowledge","sync")?.receipt_json,"knowledge")};
-    }catch(_){return unknown;}finally{if(db)try{db.close();}catch(_){}}
-}
-
 // Executed in a short-lived Node process, using the installed PM2 transport only.
 // Never import PM2's CLI, Client constructor or daemon startup path.
-function queryPM2(proc,load,delay,observeWake=readWakeReceipt,observeOps=readOperationResults,parseReceipt=parseEventReceipt){
+function queryPM2(proc,load,delay,observeWake=readWakeReceipt,observeOps=()=>({collection:null,publication:null}),parseReceipt=parseEventReceipt){
     let settled=false,operationResults={collection:null,publication:null};
     const finish=(code,rows)=>{
         if(settled)return;settled=true;
@@ -88,7 +42,7 @@ function queryPM2(proc,load,delay,observeWake=readWakeReceipt,observeOps=readOpe
         const fs=load("node:fs"),os=load("node:os"),path=load("node:path"),cp=load("node:child_process");
         const read=(bin,args)=>cp.execFileSync(bin,args,{encoding:"utf8",timeout:1500,maxBuffer:262144}).trim();
         const home=os.homedir(),user=os.userInfo().username;
-        operationResults=observeOps({load,home,env:proc.env,uid:proc.getuid()},parseReceipt);
+        operationResults=observeOps({home,env:proc.env},parseReceipt);
         let pmhome=proc.env.PM2_HOME||path.join(home,".pm2");
         // Read the native daemon home independently of how launchd starts PM2.
         const plist=path.join(home,"Library/LaunchAgents","pm2."+user+".plist");
@@ -132,7 +86,13 @@ function queryPM2(proc,load,delay,observeWake=readWakeReceipt,observeOps=readOpe
     }catch(_){finish(43);}
 }
 const shellQuote=s=>"'"+s.replace(/'/g,"'\\''")+"'";
-const command='export PATH="$HOME/.local/bin:$HOME/.bun/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:$PATH"; exec node -e '+shellQuote("("+queryPM2.toString()+")(process,require,setTimeout,("+readWakeReceipt.toString()+"),("+readOperationResults.toString()+"),("+parseEventReceipt.toString()+"))");
+function buildCommand(opsSource){
+    // Module loading is confined to the existing native Node process.
+    const setup="let observeOps=()=>({collection:null,publication:null});"+
+      (typeof opsSource==="string"&&opsSource.length>0?
+       "try{const m={exports:{}};(function(module,exports,require){"+opsSource+"\n})(m,m.exports,require);observeOps=m.exports.readOperationResults;}catch(_){};":"");
+    return 'export PATH="$HOME/.local/bin:$HOME/.bun/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:$PATH"; exec node -e '+shellQuote(setup+"("+queryPM2.toString()+")(process,require,setTimeout,("+readWakeReceipt.toString()+"),observeOps,("+parseEventReceipt.toString()+"))");
+}
 
 function decodePM2Sample(raw){
  const value=JSON.parse(raw);
@@ -142,6 +102,8 @@ function decodePM2Sample(raw){
 
 module.exports=function startPM2(hs, Image=typeof HSImage!=="undefined"?HSImage:null, panel=null, sections=null, allocated=null){
     const item=allocated || hs.menubar.create(false);
+    let opsSource;try{opsSource=require("./pm2-ops.generated.js");}catch(_){console.error("[PM2] Operation results bundle unavailable; run build:pm2");}
+    const command=buildCommand(opsSource);
     let status="Loading",active=null,processes=null,fresh=false,sampledAt=null,nativeRows=[],operationResults={collection:null,publication:null};
     let panelBound=false;
     const icons=new Map();
@@ -239,5 +201,5 @@ module.exports=function startPM2(hs, Image=typeof HSImage!=="undefined"?HSImage:
 };
 module.exports.queryPM2=queryPM2;
 module.exports.readWakeReceipt=readWakeReceipt;
-module.exports.readOperationResults=readOperationResults;
+module.exports.buildCommand=buildCommand;
 module.exports.decodePM2Sample=decodePM2Sample;

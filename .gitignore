@@ -25,3 +25,7 @@ vpn-app/ui-verification.json
 tools-app/dist/
 tools-app/ui-receipt.json
 tools-app/ui-verification.json
+
+# Local bundle contains private Host Integrations code; never commit.
+modules/pm2-ops.generated.js
+modules/pm2-ops.generated.js.tmp
