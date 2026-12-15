@@ -75,10 +75,10 @@ function projectJobs(read,processes,fresh,now=Date.now(),action=null,copy=null,e
         if(s.hold)short.push("Reconcile");
         else if(s.cooldownUntil!==null&&s.cooldownUntil>now)short.push("Until "+clock(s.cooldownUntil));
         else if(s.status!=="running"){
-            if(s.finishedAt!==null)short.push((id==="publish"&&s.status==="complete"?"Published ":"Last ")+clock(s.finishedAt));
+            if(s.finishedAt!==null&&id!=="publish")short.push("Last "+clock(s.finishedAt));
             if(s.nextAt!==null)short.push("Next "+clock(s.nextAt));
         }
-        return {...button(!s.manualReady?"Update scheduler":s.status==="running"?"Already running":s.hold?"Reconcile before resume":s.cooldownUntil>now?"Quota cooldown":null),label,value,jobStatus,...(jobMetric?{jobMetric,metricSuffix:"repos"}:{}),tone,ratio,runIdentity,detail:parts.join(" · "),compactDetail:short.join(" · ")};
+        return {...button(!s.manualReady?"Update scheduler":s.status==="running"?"Already running":s.hold?"Reconcile before resume":s.cooldownUntil>now?"Quota cooldown":null),label,value,jobStatus,...(jobMetric?{jobMetric,metricSuffix:"repos"}:id==="publish"&&s.status==="complete"&&s.finishedAt!==null?{jobMetric:clock(s.finishedAt),metricSuffix:"published"}:{}),tone,ratio,runIdentity,detail:parts.join(" · "),compactDetail:short.join(" · ")};
     });
     return {title:"Ferma pipelines",rows};
 }

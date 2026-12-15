@@ -26,6 +26,6 @@ assert.equal(section([process],true).rows[0].value,"Local copy");
 assert.deepEqual(paths,["/fixture/.local/state/local-backup/last-run.json","/fixture/.local/state/local-backup/run.lock"]);
 console.log("Local Backup presentation PASS");
 
-assert.ok(project().rows[0].compactDetail.includes("1/1 sources"));assert.ok(!project().rows[0].compactDetail.includes("13.0 s"));
+assert.equal(project().rows[0].jobMetric,"1 / 1");assert.ok(!project().rows[0].compactDetail.includes("13.0 s"));
 
-assert.equal(project().rows[0].value,"Local copy");assert.ok(project().rows[0].compactDetail.includes("Cloud recovery unverified"));
+assert.equal(project().rows[0].value,"Local copy");assert.ok(project().rows[0].detail.includes("Cloud recovery unverified"));assert.ok(!project().rows[0].compactDetail.includes("Cloud recovery unverified"));

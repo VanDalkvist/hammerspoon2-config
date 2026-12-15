@@ -15,6 +15,7 @@ function parseReceipt(raw){
  }catch(_){return null;}
 }
 const clock=x=>new Date(x).toLocaleString([],{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"});
+const time=x=>new Date(x).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
 function projectLocalBackup({receipt,lock},processes,fresh,now=Date.now()){
  const p=processes.find(x=>x.name==="local-backup");
  const active=fresh&&p?.status==="online";
@@ -37,9 +38,9 @@ function projectLocalBackup({receipt,lock},processes,fresh,now=Date.now()){
  else if(idle){value="Local copy";tone="normal";details.push("Idle · cron configured");}
  else{value="Check PM2";tone="warning";}
  if(receipt?.finishedAt!==null&&receipt?.finishedAt!==undefined&&now-receipt.finishedAt>36*3600000&&tone==="normal"&&!active){value="Overdue";tone="warning";}
- const short=receipt?[receipt.complete+"/"+receipt.total+" sources",...(receipt.finishedAt!==null?["Last "+clock(receipt.finishedAt)]:[])]:[];
- if(receipt?.status==="complete"){details.push("Cloud recovery unverified");short.push("Cloud recovery unverified");}
- return {headingStatus:active?"Running":idle?"Idle":p?.status||"—",headingTone:tone,expectedIdle:idle&&tone==="normal"?["local-backup"]:[],rows:[{label:"Mac → iCloud",value,tone,detail:details.join(" · "),compactDetail:short.join(" · ")}]};
+ const short=receipt&&receipt.finishedAt!==null?["Last "+time(receipt.finishedAt)]:[];
+ if(receipt?.status==="complete"){details.push("Cloud recovery unverified");}
+ return {headingStatus:active?"Running":idle?"Idle":p?.status||"—",headingTone:tone,expectedIdle:idle&&tone==="normal"?["local-backup"]:[],rows:[{label:"Mac → iCloud",value,jobStatus:value, ...(receipt?{jobMetric:receipt.complete+" / "+receipt.total,metricSuffix:"sources",ratio:receipt.complete/receipt.total}:{}),tone,detail:details.join(" · "),compactDetail:short.join(" · ")}]};
 }
 function createLocalBackupSection(fs,now=Date.now){
  return (processes,fresh)=>{

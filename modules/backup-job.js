@@ -5,6 +5,7 @@ const stamp=x=>typeof x==="string"&&Number.isFinite(Date.parse(x))?Date.parse(x)
 const safe=x=>typeof x==="string"&&/^[a-z_]{1,80}$/.test(x)?x.replace(/_/g," "):null;
 function parse(raw){if(typeof raw!=="string"||raw.length>16384)return null;try{const value=JSON.parse(raw);return value&&typeof value==="object"&&!Array.isArray(value)?value:null;}catch(_){return null;}}
 const clock=x=>new Date(x).toLocaleString([],{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"});
+const time=x=>new Date(x).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
 function projectBackup(read,processes,fresh,now=Date.now(),action=null){
  let schedule=null,worker=null;
  try{schedule=parse(read("schedule"));worker=parse(read("receipt"));}catch(_){}
@@ -30,13 +31,14 @@ function projectBackup(read,processes,fresh,now=Date.now(),action=null){
    if(relevant&&safe(worker.phase))short.push(safe(worker.phase));
   }else{
    if(safe(schedule.reason)&&tone!=="normal")short.push(safe(schedule.reason));
-   if(schedule.status==="complete"&&n(counts?.verified)!==null)short.push(counts.verified+" verified");
-   if(n(schedule.finishedAt)!==null&&tone==="normal")short.push("Last "+clock(schedule.finishedAt));
-   short.push("Next "+clock(schedule.nextAt));
+   
+   if(n(schedule.finishedAt)!==null&&tone==="normal")short.push("Last "+time(schedule.finishedAt));
+   short.push("Next "+time(schedule.nextAt));
   }
  }else short.push(...details);
  const runIdentity=schedule?JSON.stringify([schedule.startedAt??null,schedule.finishedAt??null,schedule.status]):null;
- const rows=[{label:"GitHub → GitLab",value,tone,runIdentity,detail:details.join(" · "),compactDetail:short.join(" · "),...(action?{action:action("backup",reason,runIdentity)}:{})}];
+ const metric=active&&schedule?.status==="running"?n(counts?.pending):active&&schedule?.status==="complete"?n(counts?.verified):null;
+ const rows=[{label:"GitHub → GitLab",value,jobStatus:value,tone,runIdentity,...(metric!==null?{jobMetric:metric.toLocaleString("en-US"),metricSuffix:schedule.status==="running"?"pending":"verified"}:{}),detail:details.join(" · "),compactDetail:short.join(" · "),...(action?{action:action("backup",reason,runIdentity)}:{})}];
  return {title:"Backup",note:"Verified refs · daily PM2 schedule",rows};
 }
 function createBackupSection(fs,action=null){
