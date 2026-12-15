@@ -126,3 +126,7 @@ Enrichment compact metrics (2026-12-15): source 4cce86b, Hammerspoon 0.17.15. Re
 
 ## Compact native service panels
 - Give important operational numbers their own visual line and keep text at readable sizes. Preserve job state, controls and full diagnostics; shorten visible schedule and reason copy, with detailed dates available on hover. Test rendered HTML at the actual narrow viewport in both themes; shrinking typography is not a geometry fix. [Plan and evidence](../superpowers/plans/2026-12-15-pm2-readable-composition.md).
+
+
+## Operational dashboard composition
+- Reuse established native observation and product APIs. Display business counts, last outcome and runtime state separately. Configuration group membership, historical readiness, terminal sync metrics and current execution are distinct observations. Do not generate per-group counts from global totals. Keep normal status visually quiet, failure codes in diagnostics, and important metrics prominent. Verify narrow geometry in both themes. [Plan](../superpowers/plans/2026-12-15-services-vpn-pulse.md).
