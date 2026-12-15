@@ -39,3 +39,5 @@ const grouped=renderPanel({...sample,layout:"services",sections:[{title:"Ferma",
 
 const compact=renderPanel({title:"Services",layout:"services",summary:[],sections:[{title:"Jobs",rows:[{label:"Import",value:"Complete",detail:"Long diagnostic",compactDetail:"Short status"}]}]});assert.ok(compact.includes('title="Long diagnostic">Short status'));assert.ok(!compact.includes('<div class="summary">'));
 const {createJobActions}=require("../modules/job-actions.js");const ctl=createJobActions({});assert.equal(ctl.action("enrich",null).attention,true);assert.equal(ctl.action("import","Already running").attention,undefined);
+
+const compactBlocked=makeItem();p.bind(compactBlocked,menu,()=>({title:"Services",layout:"services",sections:[{title:"Ferma",rows:[{label:"Enrichment",value:"Manual",detail:"Manual only",compactDetail:"Manual",action:ctl.action("enrich",null)}]}]}));compactBlocked.click("left");assert.ok(webs.at(-1).html.includes(">Manual · vArc Publisher unavailable</div>"));assert.ok(webs.at(-1).html.includes('disabled aria-disabled="true"'));compactBlocked.click("left");
