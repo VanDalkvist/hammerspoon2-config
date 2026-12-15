@@ -14,7 +14,7 @@ const assert=require("node:assert/strict"),{createJobActions}=require("../module
  assert.equal(tasks[1].bin,"/fixture/varc");assert.deepEqual(tasks[1].args.slice(0,2),["publish","--input"]);
  assert.deepEqual(JSON.parse(tasks[1].args[2]),{specversion:"1.0",id,source:"urn:hammerspoon",type:"ferma.enrich.requested",data:{workers:1,batch:500,batches:1}});
  tasks[1].output("stdout",JSON.stringify({status:"accepted",id}));tasks[1].finish(0);await new Promise(resolve=>setImmediate(resolve));
- assert.ok(controls.decorate({rows:[{detail:"waiting"}]},["enrich"]).rows[0].detail.includes("Event published · execution unconfirmed"));
+ assert.ok(controls.decorate({rows:[{detail:"waiting"}]},["enrich"]).rows[0].detail.includes("Launch requested"));
  assert.ok(changes>=2);
  const again=controls.action("import",null);again.run();assert.ok(tasks[2].args[1].includes("run-job.cjs"));tasks[2].output("stdout",'{"status":"unavailable","reason":"scheduler_update_required"}');tasks[2].finish(0);assert.ok(controls.decorate({rows:[{}]},["import"]).rows[0].detail.includes("Update scheduler before launch"));
  assert.equal(createJobActions(hs).action("enrich",null).reason,"vArc Publisher unavailable");

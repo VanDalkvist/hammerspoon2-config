@@ -118,3 +118,7 @@ Owner requested common varc-ops SQLite history. PM2 uses a bounded read-only lat
 
 ## PM2 shared local readers
 - Compose owner config and local result readers through Host public capabilities. Keep product-specific receipt projection at the consumer. Reuse existing local build and native Node task; ignore generated private source, preserve missing dependency as unknown and avoid duplicate SQL/config fallback. [Evidence](../superpowers/plans/2026-12-15-pm2-host-integrations.md).
+
+
+## Enrichment compact status
+Enrichment compact metrics (2026-12-15): source 4cce86b, Hammerspoon 0.17.15. Real metric comes from Ferma 0.19.1 public audit projection: remaining = raw observed corpus minus verified resultPresent; coverage bar = verified/total. Existing vArc manual launch preserved, active native run disables button, compact run verified/budget, idle/paused/failed/unknown explicit. No scheduler Enrich counter or stale log copy. Existing Node task observes Ferma from owner workspace checkout. Exact isolated Ferma jobs and PM2 full fixture files PASS incl native run envelope. Native Mac, installed brick, full dependency suite and independent S9 NOT_RUN. Ferma tag v0.19.1 public progress source verified; existing brick range 0.* unchanged. Activate updated Ferma checkout and managed brick via native upgrade, reload panel. Actual progress sample shown in chat is synthetic.
