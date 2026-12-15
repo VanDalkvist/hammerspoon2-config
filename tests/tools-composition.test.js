@@ -21,7 +21,7 @@ function fixture({disabled=[],vpnAvailable=true,stored=["ram","vpn","brave","pm2
     "./ferma-jobs.js":{createFermaJobSection:()=>()=>[]},
     "./backup-job.js":{createBackupSection:()=>()=>[]},
     "./local-backup-status/index.js":{createLocalBackupSection:()=>()=>[]},
-    "./data-pipes-status/index.js":{createDataPipesSection:()=>()=>[]},
+    "./data-pipes-status/index.js":{projectDataPipes:()=>[]},
     "./local-backup-report/index.js":{createBackupReportAction:()=>({decorate:x=>x})},
     "./service-sections.js":{projectSections:()=>[]}
   };

@@ -6,7 +6,7 @@ const hs={menubar:{create:()=>item},timer:{doAfter:(n,fn)=>{assert.equal(n,8);ti
     commands.push(args[1]);const job={finish,stream,killed:false};jobs.push(job);
     return {start(){},closeInput(){},kill9(){job.killed=true}};
 }}};
-const answer=(job,data)=>{job.stream("stdout",JSON.stringify(data));job.finish(0)};
+const answer=(job,data,operationResults={collection:null,publication:null},code=0)=>{job.stream("stdout",JSON.stringify({processes:code===0?data:null,operationResults}));job.finish(code)};
 const Image={fromSymbol:name=>({name})};
 function readableRows(){for(const r of item.rows.filter(r=>r.title!=="-"&&r.title!=="Refresh services")){assert.ok(r.disabled!==true);assert.equal(r.fn,undefined);assert.equal(r.menu,undefined);}}
 let panelModel,updates=0;const panel={bind(target,menu,model){assert.equal(target,item);panelModel=model;return false;},update(target){assert.equal(target,item);updates++;}};
@@ -38,7 +38,7 @@ function helper({version="7.0.4",socket=true,error=false,uid=501,hook=false,hook
     return {exit,output,method,endpoint,imports,calls};
 }
 let result=helper();assert.equal(result.exit,0);assert.equal(result.method,"getMonitorData");assert.equal(result.endpoint,"/fixture/.pm2/rpc.sock");
-assert.ok(!result.output.includes("PRIVATE"));assert.equal(JSON.parse(result.output).length,3);
+assert.ok(!result.output.includes("PRIVATE"));assert.equal(JSON.parse(result.output).processes.length,3);
 assert.ok(result.calls.every(([bin])=>["/usr/bin/which","/bin/ps"].includes(bin)));
 result=helper({hook:true});assert.equal(result.exit,0);assert.equal(result.endpoint,"/fixture/custom/rpc.sock");
 for(const hookArgs of [["/bin/sh","-c","/pkg/bin/pm2 resurrect"],["/pkg/bin/pm2","start","/another.config.cjs"],undefined,[]]){
@@ -63,7 +63,7 @@ assert.equal(item.icon.name,"exclamationmark.triangle");assert.equal(readyModel(
 console.log("Finite job idle presentation PASS");
 
 const diagnostic=helper({data:[{name:"local-backup",pm2_env:{status:"stopped",exit_code:0,cron_restart:"0 3 * * *",pm_out_log_path:"/fixture/.pm2/logs/local-backup-out.log",pm_err_log_path:"/fixture/.pm2/logs/local-backup-error.log",env:{SECRET:"private"}},monit:{cpu:0,memory:0}},{...rows[0],pm2_env:{...rows[0].pm2_env,pm_out_log_path:"/private/other.log"}}]});
-assert.equal(diagnostic.exit,0);const observed=JSON.parse(diagnostic.output);assert.deepEqual(observed[0].pm2_env.reportLogs,{home:"/fixture/.pm2",stdout:"/fixture/.pm2/logs/local-backup-out.log",stderr:"/fixture/.pm2/logs/local-backup-error.log"});assert.equal(observed[1].pm2_env.reportLogs,undefined);assert.ok(!diagnostic.output.includes("SECRET"));assert.ok(!diagnostic.output.includes("/private/other.log"));
+assert.equal(diagnostic.exit,0);const observed=JSON.parse(diagnostic.output).processes;assert.deepEqual(observed[0].pm2_env.reportLogs,{home:"/fixture/.pm2",stdout:"/fixture/.pm2/logs/local-backup-out.log",stderr:"/fixture/.pm2/logs/local-backup-error.log"});assert.equal(observed[1].pm2_env.reportLogs,undefined);assert.ok(!diagnostic.output.includes("SECRET"));assert.ok(!diagnostic.output.includes("/private/other.log"));
 
 let blockedModel;const blockedPanel={bind(target,menu,model){blockedModel=model;return false;},update(){}};
 start(hs,Image,blockedPanel,()=>[{title:"Backup",headingStatus:"1/1",rows:[{label:"GitHub → GitLab",tone:"critical",value:"Blocked"}]}]);answer(jobs.at(-1),rows);
@@ -79,12 +79,12 @@ const {projectDataPipes}=require("../modules/data-pipes-status/index.js");
 const fixtureAt=1700000000000;
 const job=(id,status,counts,reason=null)=>({version:1,job:id,status,counts,reason,updatedAt:fixtureAt,finishedAt:fixtureAt-1000,nextAt:id==="enrich"?null:fixtureAt+60000,intervalMinutes:id==="enrich"?null:60,manualToken:"1234567890abcdef"});
 const fermaReceipts={import:job("import","complete",{completed:8,expected:8,commits:40}),enrich:job("enrich","waiting",{ready:10,pending:30}),publish:job("publish","complete",{},"snapshot_published")};
-let backupState="blocked",publisherReady=false,productModel,collection=null,publication=null;
-const project=(data,fresh)=>{
+let backupState="blocked",publisherReady=false,productModel;
+const project=(data,fresh,refresh,sampledAt,operationResults)=>{
  const actions=createJobActions({},()=>{},publisherReady?{publisher:{},createVarcSeed:()=>{}}:{});
  return projectSections(data,fresh,{
   ferma:(p,k)=>projectJobs(id=>JSON.stringify(fermaReceipts[id]),p,k,fixtureAt,actions.action),
-  "data-pipes":(p,k)=>projectDataPipes({collection,publication},p,k,fixtureAt),
+  "data-pipes":(p,k)=>projectDataPipes(operationResults,p,k,fixtureAt),
   backup:(p,k)=>projectBackup(kind=>kind==="schedule"?JSON.stringify({...job("varc-backup",backupState,{verified:8},backupState==="blocked"?"credentials_missing":null),startedAt:fixtureAt-2000}):null,p,k,fixtureAt,actions.action),
   "local-backup":(p,k)=>projectLocalBackup({receipt:{status:"complete",startedAt:fixtureAt-10000,finishedAt:fixtureAt-1000,complete:1,total:1},lock:false},p,k,fixtureAt)
  });
@@ -102,9 +102,11 @@ assert.equal(view.sections.find(s=>s.id==="data-pipes").rows[0].value,"Unknown")
 assert.equal(view.sections.find(s=>s.id==="local-backup").rows[0].value,"Local copy");
 backupState="complete";ticks.at(-1)();answer(jobs.at(-1),allProcesses);assert.equal(productModel().state.label,"Attention");
 publisherReady=true;ticks.at(-1)();answer(jobs.at(-1),allProcesses);assert.equal(productModel().state.label,"Status unknown");assert.equal(item.icon.name,"questionmark.circle");
-collection={version:1,job:"telegram-collector",observedAt:fixtureAt-1000,status:"reconciled",written:7,failed:0};publication={version:1,job:"knowledge",observedAt:fixtureAt-1000,status:"reconciled",created:2,failed:0};
-ticks.at(-1)();answer(jobs.at(-1),allProcesses);assert.equal(productModel().state.label,"No alerts");assert.equal(item.icon.name,"server.rack");
+const collection={version:1,job:"telegram-collector",observedAt:fixtureAt-1000,status:"reconciled",written:7,failed:0},publication={version:1,job:"knowledge",observedAt:fixtureAt-1000,status:"reconciled",created:2,failed:0};
+ticks.at(-1)();answer(jobs.at(-1),allProcesses,{collection,publication});assert.equal(productModel().state.label,"No alerts");assert.equal(item.icon.name,"server.rack");
 assert.ok(productModel().sections.find(s=>s.id==="data-pipes").rows[0].compactDetail.includes("7 written"));
+ticks.at(-1)();answer(jobs.at(-1),allProcesses.filter(p=>p.name!=="data-pipes-wake"),{collection,publication});assert.equal(productModel().sections.find(s=>s.id==="data-pipes").rows[0].value,"Last OK");assert.equal(productModel().sections.find(s=>s.id==="data-pipes").rows[2].value,"Not registered");
+ticks.at(-1)();answer(jobs.at(-1),[],{collection,publication},42);assert.equal(productModel().state.label,"Stale");assert.equal(productModel().sections.find(s=>s.id==="data-pipes").rows[0].value,"Last OK");
 console.log("PM2 product composition PASS");
 
 const {readWakeReceipt}=require("../modules/pm2-status.js");

@@ -6,12 +6,13 @@ const definitions=Object.freeze({
 const statuses=Object.freeze({reconciled:["Last OK","normal"],partial:["Partial","warning"],disabled:["Disabled","normal"],unknown:["Unconfirmed","warning"]});
 const stamp=n=>Number.isSafeInteger(n)&&n>=0&&n<=8640000000000000;
 function parseEventReceipt(raw,job){
- if(typeof raw!=="string"||raw.length>4096||!Object.hasOwn(definitions,job))return null;
+ const keys=job==="telegram-collector"?["written","failed"]:job==="knowledge"?["records","created","updated","unchanged","failed","oversized"]:null;
+ if(typeof raw!=="string"||raw.length>4096||!keys)return null;
  try{
   const v=JSON.parse(raw);
-  if(v?.version!==1||v.job!==job||!stamp(v.observedAt)||!Object.hasOwn(statuses,v.status))return null;
-  const result={version:1,job,observedAt:v.observedAt,status:v.status},def=definitions[job];
-  for(const key of [...def.counts.map(([k])=>k),...(def.extra||[])]){
+  if(v?.version!==1||v.job!==job||!Number.isSafeInteger(v.observedAt)||v.observedAt<0||v.observedAt>8640000000000000||!["reconciled","partial","disabled","unknown"].includes(v.status))return null;
+  const result={version:1,job,observedAt:v.observedAt,status:v.status};
+  for(const key of keys){
    if(Object.hasOwn(v,key)){if(!Number.isSafeInteger(v[key])||v[key]<0)return null;result[key]=v[key];}
   }
   if(v.status==="reconciled"&&result.failed>0)return null;
@@ -50,11 +51,4 @@ function wakeRow(process,fresh,now){
 function projectDataPipes({collection,publication},processes,fresh,now){
  return {rows:[resultRow("telegram-collector",collection,now),resultRow("knowledge",publication,now),wakeRow(processes.find(p=>p.name==="data-pipes-wake"),fresh,now)]};
 }
-function createDataPipesSection(fs,now=Date.now){
- const read=job=>{
-  if(typeof fs?.read!=="function"||typeof fs?.homeDirectory!=="function")return null;
-  try{return parseEventReceipt(fs.read(fs.homeDirectory()+"/.local/state/varc-meat/"+job+"/last-event-result.json",0,4097),job);}catch(_){return null;}
- };
- return (processes,fresh)=>projectDataPipes({collection:read("telegram-collector"),publication:read("knowledge")},processes,fresh,now());
-}
-module.exports={parseEventReceipt,projectDataPipes,createDataPipesSection};
+module.exports={parseEventReceipt,projectDataPipes};

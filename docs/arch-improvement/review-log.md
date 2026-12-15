@@ -391,3 +391,7 @@ Owner confirmed live delivery and requested a short visible acknowledgement. Rep
 
 ## PM2 — semantic review repair (2026-12-15)
 [Plan and evidence](../superpowers/plans/2026-12-15-pm2-semantic-review-fixes.md). Source d3141e5 / fb45462 / f5d6bca: fixed stable enrichment denominator, measurement scope, local-copy semantics, process-only liveness, manual waiting and request feedback identity; added bounded wake evidence and independent terminal Data Pipes result rows. Producer [Meat](https://github.com/VanDalkvist/varc-meat/commit/cf02530ba24bc345c5e8504d35cb4489178d167b) owns last automatic receipt; both brick versions 0.6.2; panel 0.17.12. Isolated exact fixture checks PASS for Ferma, backup, local backup, service sections, menu UI, desktop logic, PM2, Data Pipes; source event/atomic-writer injected port PASS for both bricks. Missing/partial/stale/unknown and accepted-without-result covered. Independent S9, native device/installed dependency/full suites NOT_RUN; no activation. See plan for evidence boundaries. Historical receipts preserved.
+
+
+## varc-ops latest reader (2026-12-15)
+[Plan](../superpowers/plans/2026-12-15-varc-ops-reader.md). 0.17.13 reads the shared owner-configured SQLite latest result in the existing native Node PM2 sample; operation results independent of process availability. Old per-brick JSON read path removed. Exact isolated PM2/Data Pipes fixture checks PASS; native reader test added. Full Node suite and native host/independent S9 open. No owner activation.

@@ -1,5 +1,5 @@
 const assert=require("node:assert/strict");
-const {parseEventReceipt,projectDataPipes,createDataPipesSection}=require("../modules/data-pipes-status/index.js");
+const {parseEventReceipt,projectDataPipes}=require("../modules/data-pipes-status/index.js");
 const at=1700000000000;
 const collect={version:1,job:"telegram-collector",observedAt:at-1000,status:"reconciled",written:7,failed:0};
 const publish={version:1,job:"knowledge",observedAt:at-2000,status:"partial",created:2,unchanged:3,failed:1,failureCodes:["R2_PUT_OUTCOME_UNKNOWN"]};
@@ -28,8 +28,4 @@ assert.equal(parseEventReceipt(raw({...collect,written:-1}),"telegram-collector"
 assert.equal(parseEventReceipt(raw({...collect,status:"reconciled",failed:1}),"telegram-collector"),null);
 assert.equal(parseEventReceipt(raw({...collect,observedAt:0,status:"bogus"}),"telegram-collector"),null);
 assert.equal(parseEventReceipt("x".repeat(4097),"knowledge"),null);
-const opened=[];const read=createDataPipesSection({homeDirectory:()=>"/fixture",read:(path,offset,limit)=>{opened.push([path,offset,limit]);return path.includes("telegram-collector")?raw(collect):raw(publish)}},()=>at);
-assert.equal(read([wake],true).rows[0].value,"Last OK");
-assert.deepEqual(opened,[["/fixture/.local/state/varc-meat/telegram-collector/last-event-result.json",0,4097],["/fixture/.local/state/varc-meat/knowledge/last-event-result.json",0,4097]]);
-assert.equal(createDataPipesSection({homeDirectory:()=>"/fixture",read:()=>{throw Error("private path")}},()=>at)([wake],true).rows[0].value,"Unknown");
 console.log("Data Pipes terminal result + admission checks PASS");

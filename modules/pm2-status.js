@@ -1,5 +1,6 @@
 const {summarizePM2}=require("./desktop-logic.js");
 const {serviceState}=require("./service-sections.js");
+const {parseEventReceipt}=require("./data-pipes-status/index.js");
 
 // Read only the existing wake clock's latest complete log record. Never export raw log or IDs.
 function readWakeReceipt({fs,path,uid,pmhome,filename,allocate}){
@@ -28,20 +29,66 @@ function readWakeReceipt({fs,path,uid,pmhome,filename,allocate}){
     }catch(_){return null;}finally{if(fd!==undefined)try{fs.closeSync(fd);}catch(_){}}
 }
 
+// Read the shared SQLite contract in the existing short-lived native Node sample.
+// Only the named owner path and two bounded terminal projections cross this boundary.
+function readOperationResults({load,home,env,uid},parseReceipt){
+    const unknown={collection:null,publication:null};
+    let db;
+    try{
+        const fs=load("node:fs"),path=load("node:path");
+        function absolute(value){
+            if(typeof value!=="string"||value.includes("\0"))throw Error("invalid path");
+            const resolved=value.startsWith("~/")?path.join(home,value.slice(2)):value;
+            if(!path.isAbsolute(resolved)||path.normalize(resolved)!==resolved)throw Error("invalid path");
+            return resolved;
+        }
+        function boundedText(filename,max){
+            let fd;
+            try{
+                fd=fs.openSync(filename,fs.constants.O_RDONLY|fs.constants.O_NONBLOCK);
+                const stat=fs.fstatSync(fd);
+                if(!stat.isFile()||stat.size>max)throw Error("invalid config");
+                const buffer=Buffer.alloc(max+1);let n=0;
+                while(n<buffer.length){const count=fs.readSync(fd,buffer,n,buffer.length-n,null);if(!count)break;n+=count;}
+                if(n>max)throw Error("invalid config");
+                return buffer.toString("utf8",0,n);
+            }finally{if(fd!==undefined)fs.closeSync(fd);}
+        }
+        let configured=env.VARC_OPS_DB_PATH;
+        if(!Object.hasOwn(env,"VARC_OPS_DB_PATH")){
+            const ownerHome=absolute(env.VANYA_ARC_HOME||path.join(home,".config","vanya-arc"));
+            const config=JSON.parse(boundedText(path.join(ownerHome,"credentials.json"),65536));
+            if(config?.schemaVersion!==1)throw Error("invalid config");
+            configured=load("node:util").parseEnv(boundedText(absolute(config.envFile),1048576)).VARC_OPS_DB_PATH;
+        }
+        const filename=absolute(configured);
+        if(!filename.endsWith(".sqlite"))return unknown;
+        const stat=fs.lstatSync(filename);
+        if(!stat.isFile()||stat.uid!==uid||(stat.mode&0o077)!==0)return unknown;
+        const {DatabaseSync}=load("node:sqlite");
+        db=new DatabaseSync(filename,{readOnly:true});
+        db.exec("PRAGMA busy_timeout=250; PRAGMA query_only=ON");
+        if(db.prepare("PRAGMA application_id").get().application_id!==0x564f5053||db.prepare("PRAGMA user_version").get().user_version!==1)return unknown;
+        const query=db.prepare("SELECT receipt_json FROM operation_results WHERE brick=? AND operation=? ORDER BY observed_at DESC,id DESC LIMIT 1");
+        return {collection:parseReceipt(query.get("telegram-collector","sync")?.receipt_json,"telegram-collector"),
+                publication:parseReceipt(query.get("knowledge","sync")?.receipt_json,"knowledge")};
+    }catch(_){return unknown;}finally{if(db)try{db.close();}catch(_){}}
+}
+
 // Executed in a short-lived Node process, using the installed PM2 transport only.
 // Never import PM2's CLI, Client constructor or daemon startup path.
-function queryPM2(proc,load,delay,observeWake=readWakeReceipt){
-    let settled=false;
+function queryPM2(proc,load,delay,observeWake=readWakeReceipt,observeOps=readOperationResults,parseReceipt=parseEventReceipt){
+    let settled=false,operationResults={collection:null,publication:null};
     const finish=(code,rows)=>{
         if(settled)return;settled=true;
-        if(code!==0){proc.exit(code);return;}
-        proc.stdout.write(JSON.stringify(rows),()=>proc.exit(0));
+        proc.stdout.write(JSON.stringify({processes:code===0?rows:null,operationResults}),()=>proc.exit(code));
     };
     delay(()=>finish(44),5000);
     try{
         const fs=load("node:fs"),os=load("node:os"),path=load("node:path"),cp=load("node:child_process");
         const read=(bin,args)=>cp.execFileSync(bin,args,{encoding:"utf8",timeout:1500,maxBuffer:262144}).trim();
         const home=os.homedir(),user=os.userInfo().username;
+        operationResults=observeOps({load,home,env:proc.env,uid:proc.getuid()},parseReceipt);
         let pmhome=proc.env.PM2_HOME||path.join(home,".pm2");
         // Read the native daemon home independently of how launchd starts PM2.
         const plist=path.join(home,"Library/LaunchAgents","pm2."+user+".plist");
@@ -85,11 +132,17 @@ function queryPM2(proc,load,delay,observeWake=readWakeReceipt){
     }catch(_){finish(43);}
 }
 const shellQuote=s=>"'"+s.replace(/'/g,"'\\''")+"'";
-const command='export PATH="$HOME/.local/bin:$HOME/.bun/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:$PATH"; exec node -e '+shellQuote("("+queryPM2.toString()+")(process,require,setTimeout,("+readWakeReceipt.toString()+"))");
+const command='export PATH="$HOME/.local/bin:$HOME/.bun/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:$PATH"; exec node -e '+shellQuote("("+queryPM2.toString()+")(process,require,setTimeout,("+readWakeReceipt.toString()+"),("+readOperationResults.toString()+"),("+parseEventReceipt.toString()+"))");
+
+function decodePM2Sample(raw){
+ const value=JSON.parse(raw);
+ if(!value||typeof value!=="object"||Array.isArray(value)||!(value.processes===null||Array.isArray(value.processes))||!value.operationResults||typeof value.operationResults!=="object")throw Error("Invalid PM2 sample");
+ return {processes:value.processes===null?null:summarizePM2(JSON.stringify(value.processes)),operationResults:{collection:parseEventReceipt(JSON.stringify(value.operationResults.collection),"telegram-collector"),publication:parseEventReceipt(JSON.stringify(value.operationResults.publication),"knowledge")}};
+}
 
 module.exports=function startPM2(hs, Image=typeof HSImage!=="undefined"?HSImage:null, panel=null, sections=null, allocated=null){
     const item=allocated || hs.menubar.create(false);
-    let status="Loading",active=null,processes=null,fresh=false,sampledAt=null,nativeRows=[];
+    let status="Loading",active=null,processes=null,fresh=false,sampledAt=null,nativeRows=[],operationResults={collection:null,publication:null};
     let panelBound=false;
     const icons=new Map();
     let appliedIcon;
@@ -100,7 +153,7 @@ module.exports=function startPM2(hs, Image=typeof HSImage!=="undefined"?HSImage:
         icons.set(name,image);
         return image;
     }
-    function sectionModels(){return typeof sections==="function"?sections(processes||[],fresh,()=>panel?.update?.(item),sampledAt?.getTime()??null):[];}
+    function sectionModels(){return typeof sections==="function"?sections(processes||[],fresh,()=>panel?.update?.(item),sampledAt?.getTime()??null,operationResults):[];}
     function render(){
         const {idle,icon:kind,state}=serviceState(processes||[],fresh,processes!==null,sectionModels());
         const online=fresh?processes.filter(p=>p.status==="online").length:null;
@@ -158,9 +211,11 @@ module.exports=function startPM2(hs, Image=typeof HSImage!=="undefined"?HSImage:
             try{
                 if(overflow)throw Error("Too much output");
                 if(code===0){
-                    processes=summarizePM2(output);fresh=true;sampledAt=new Date();
+                    const sample=decodePM2Sample(output);if(sample.processes===null)throw Error("Invalid PM2 response");
+                    processes=sample.processes;operationResults=sample.operationResults;fresh=true;sampledAt=new Date();
                     status="PM2 services · "+processes.filter(p=>p.status==="online").length+"/"+processes.length+" online";
                 }else{
+                    try{operationResults=decodePM2Sample(output).operationResults;}catch(_){}
                     fresh=false;
                     status=code===42?"PM2 socket or PID unavailable":code===45?"Unsupported PM2 transport version":code===44?"PM2 RPC unavailable":"PM2 observation unavailable";
                 }
@@ -184,3 +239,5 @@ module.exports=function startPM2(hs, Image=typeof HSImage!=="undefined"?HSImage:
 };
 module.exports.queryPM2=queryPM2;
 module.exports.readWakeReceipt=readWakeReceipt;
+module.exports.readOperationResults=readOperationResults;
+module.exports.decodePM2Sample=decodePM2Sample;

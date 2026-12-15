@@ -111,3 +111,6 @@ When owner adds requirements while implementation is in progress, persist each i
 ## 2026-12-15 — semantic status and terminal event receipts
 - Keep each visual metric's denominator and temporal scope stable; represent run progress separately. Manual waiting and a blocked launch are independent facts. Clear stale command feedback when observed run identity changes.
 - Wake admission is distinct from an automatic sync terminal outcome. Reuse source-owned sanitized terminal result at the existing event boundary, bounded consumer read, separate timestamp and stale/unknown states; never infer delivery/result from a green PM2 process. Local copy receipt does not prove remote recovery. Evidence: [PM2 semantic plan](../superpowers/plans/2026-12-15-pm2-semantic-review-fixes.md), producer cf02530. Native/independent acceptance open.
+
+
+Owner requested common varc-ops SQLite history. PM2 uses a bounded read-only latest-result query and keeps result observations separate from PM2 process and wake status. `VARC_OPS_DB_PATH` resolved from the owner env source; no per-brick JSON fallback. [Plan](../superpowers/plans/2026-12-15-varc-ops-reader.md).
