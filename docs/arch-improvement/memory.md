@@ -100,3 +100,9 @@ When owner adds requirements while implementation is in progress, persist each i
 
 ## VPN-31 learning
 - One native menu item can display a non-template local image before its title (verified Hammerspoon2 beta.4 source). Reuse sanitized DIRECT receipt and existing lifecycle; node latency and direct health are independent. Require added immutable image assets with generation protocol, test failed publication and expiry/invalidation. Actual AppKit rendering remains a separate device gate. CI f3c3f3ed-be93-44bb-844c-dd16064cc281, 81/81 and 8/8.
+
+
+## 2026-12-15 — PM2: короткий статус по доказательству результата
+- Симптом: зелёный статус супервизора сосуществовал с заблокированной продуктовой задачей. Причина подтверждена исходником: общий state вычислялся по PM2 process status.
+- Применять: агрегировать наблюдаемые доменные receipts и явную недоступность управления отдельно от ливнесса; штатное ожидание и завершившийся конечный процесс сохраняют нормальное состояние. Missing/stale receipt остаётся неизвестным; online планировщика не доказывает результат. Основная строка показывает короткий результат и существенную причину; технические детали доступны в подсказке. Не добавлять отдельный сборщик или scheduler ради проекции существующих receipts.
+- Evidence: [PM2 short status](../superpowers/plans/2026-12-15-pm2-short-job-status.md), e8e38fd/3b88261/d575092. Exact V8 fixture verification; independent/native acceptance open.
