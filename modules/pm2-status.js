@@ -1,4 +1,5 @@
 const {summarizePM2}=require("./desktop-logic.js");
+const {serviceState}=require("./service-sections.js");
 
 // Executed in a short-lived Node process, using the installed PM2 transport only.
 // Never import PM2's CLI, Client constructor or daemon startup path.
@@ -73,17 +74,15 @@ module.exports=function startPM2(hs, Image=typeof HSImage!=="undefined"?HSImage:
         return image;
     }
     function sectionModels(){return typeof sections==="function"?sections(processes||[],fresh,()=>panel?.update?.(item),sampledAt?.getTime()??null):[];}
-    function expectedIdle(extra){return new Set(extra.flatMap(s=>s.expectedIdle||[]));}
     function render(){
-        const idle=expectedIdle(sectionModels());
+        const {idle,icon:kind,state}=serviceState(processes||[],fresh,processes!==null,sectionModels());
         const online=fresh?processes.filter(p=>p.status==="online").length:null;
         const total=fresh?processes.length:null;
-        const kind=!fresh?"questionmark.circle":total===0?"minus.circle":processes.some(p=>p.status!=="online"&&!idle.has(p.name))?"exclamationmark.triangle":"server.rack";
         const image=symbol(kind);
         if(appliedIcon!==image){item.setIcon(image);appliedIcon=image;}
         item.title=(image?"":"PM2 ")+(fresh?online+"/"+total:"—");
         item.titleColor=null;
-        item.setTooltip("PM2 · "+status);
+        item.setTooltip("PM2 · "+state.label+" · "+status);
         const rows=[{title:fresh?"PM2  ·  "+online+"/"+total+" online":"PM2  ·  "+status}];
         if(processes!==null){
             if(!fresh)rows.push({title:"Last successful snapshot · stale"});
@@ -115,13 +114,12 @@ module.exports=function startPM2(hs, Image=typeof HSImage!=="undefined"?HSImage:
         const ram=sum("memory"),cpu=sum("cpu");
         const sorted=[...data].sort((a,b)=>Number(a.status==="online")-Number(b.status==="online")||(b.memory??-1)-(a.memory??-1)||a.name.localeCompare(b.name));
         const max=Math.max(0,...data.map(p=>p.memory??0));
-        const extra=sectionModels(),idle=expectedIdle(extra);
-        const state=!fresh?{label:known?"Stale":"Unavailable",tone:"unknown"}:data.length===0?{label:"Empty",tone:"unknown"}:data.every(p=>p.status==="online"||idle.has(p.name))?{label:online===data.length?"Online":"Ready",tone:"normal"}:{label:"Attention",tone:"warning"};
+        const extra=sectionModels(),{state}=serviceState(data,fresh,known,extra);
         return {title:"Services",state,height:Math.min(720,180+(extra.length?extra.reduce((n,s)=>n+34+(s.rows||[]).length*60,0):Math.min(data.length,8)*45)),
-            summary:[{label:"Online",value:known?online+"/"+data.length:"—"},{label:"Total RAM",value:ram===null?"—":Math.round(ram/1048576)+" MB"},{label:"Total CPU",value:cpu===null?"—":cpu.toFixed(1)+"%"}],
-            layout:"services",sections:typeof sections==="function"?extra:[{title:"PM2 processes",note:known?(data.length>8?"Top 8; full list in right-click menu · ":"")+"Bars relative to largest reported footprint":"No snapshot available",
+            summary:[],
+            layout:"services",sections:typeof sections==="function"?extra.map(s=>({...s,headingStatus:undefined})):[{title:"PM2 processes",note:known?(data.length>8?"Top 8; full list in right-click menu · ":"")+"Bars relative to largest reported footprint":"No snapshot available",
                 rows:sorted.slice(0,8).map(p=>({label:p.name,value:p.memory===null?"—":Math.round(p.memory/1048576)+" MB",ratio:max>0&&p.memory!==null?p.memory/max:null,tone:!fresh?"unknown":p.status==="online"?"normal":"warning",detail:p.status+" · CPU "+(p.cpu===null?"—":p.cpu+"%")+" · Restarts "+(p.restarts??"—")}))}],
-            footer:(sampledAt?"Sample "+sampledAt.toLocaleTimeString():"No successful sample")+" · live samples · right-click for menu"};
+            footer:[fresh?"PM2 "+online+"/"+data.length+" online":"PM2 unknown",fresh&&ram!==null?Math.round(ram/1048576)+" MB":null,fresh&&cpu!==null?cpu.toFixed(1)+"% CPU":null,sampledAt?"Sample "+sampledAt.toLocaleTimeString():"No successful sample","Right-click: processes"].filter(Boolean).join(" · ")};
     }
     function refresh(){
         if(active)return;

@@ -12,7 +12,7 @@ function readableRows(){for(const r of item.rows.filter(r=>r.title!=="-"&&r.titl
 let panelModel,updates=0;const panel={bind(target,menu,model){assert.equal(target,item);panelModel=model;return false;},update(target){assert.equal(target,item);updates++;}};
 start(hs,Image,panel,(data,fresh)=>fresh?[{title:"Fixture extension",rows:[]}]:[]);assert.equal(commands.length,1);assert.equal(item.title,"—");assert.equal(item.icon.name,"questionmark.circle");readableRows();assert.equal(item.rows.at(-1).disabled,true);
 answer(jobs[0],rows);assert.equal(item.title,"3/3");assert.equal(item.icon.name,"server.rack");assert.equal(item.icon.template,true);assert.equal(item.titleColor,null);readableRows();assert.equal(item.rows.at(-1).disabled,false);
-assert.equal(updates,1);assert.equal(panelModel().summary[0].value,"3/3");assert.equal(panelModel().summary[1].value,"3 MB");assert.equal(panelModel().summary[2].value,"0.0%");assert.equal(panelModel().sections[0].title,"Fixture extension");assert.equal(panelModel().sections.length,1);assert.equal(panelModel().layout,"services");
+assert.equal(updates,1);assert.equal(panelModel().summary.length,0);assert.ok(panelModel().footer.includes("PM2 3/3 online · 3 MB · 0.0% CPU"));assert.equal(panelModel().sections[0].title,"Fixture extension");assert.equal(panelModel().sections.length,1);assert.equal(panelModel().layout,"services");
 for(const row of rows)assert.ok(item.rows.some(r=>r.title.includes(row.name)&&r.title.includes("1 MB")&&r.title.includes("0%")&&r.title.includes("↻ 1")&&!r.menu));
 assert.ok(commands[0].includes("getMonitorData"));assert.ok(!commands[0].includes("pm2 jlist"));
 ticks[0]();ticks[0]();assert.equal(jobs.length,2);
@@ -56,7 +56,7 @@ const idlePanel={bind(target,menu,model){readyModel=model;return false;},update(
 start(hs,Image,idlePanel,(data,fresh)=>[{rows:[],expectedIdle:fresh&&data.some(p=>p.name==="local-backup"&&p.cronConfigured&&p.exitCode===0)?["local-backup"]:[]}]);
 answer(jobs.at(-1),[...rows,idleProcess]);
 assert.equal(item.title,"3/4");assert.equal(item.icon.name,"server.rack");
-assert.equal(readyModel().state.label,"Ready");assert.equal(readyModel().summary[0].value,"3/4");
+assert.equal(readyModel().state.label,"No alerts");assert.ok(readyModel().footer.includes("PM2 3/4 online"));
 assert.ok(item.rows.some(r=>r.title.startsWith("✓ idle  local-backup")));
 ticks.at(-1)();answer(jobs.at(-1),[...rows,{...idleProcess,pm2_env:{...idleProcess.pm2_env,exit_code:1}}]);
 assert.equal(item.icon.name,"exclamationmark.triangle");assert.equal(readyModel().state.label,"Attention");
@@ -64,3 +64,7 @@ console.log("Finite job idle presentation PASS");
 
 const diagnostic=helper({data:[{name:"local-backup",pm2_env:{status:"stopped",exit_code:0,cron_restart:"0 3 * * *",pm_out_log_path:"/fixture/.pm2/logs/local-backup-out.log",pm_err_log_path:"/fixture/.pm2/logs/local-backup-error.log",env:{SECRET:"private"}},monit:{cpu:0,memory:0}},{...rows[0],pm2_env:{...rows[0].pm2_env,pm_out_log_path:"/private/other.log"}}]});
 assert.equal(diagnostic.exit,0);const observed=JSON.parse(diagnostic.output);assert.deepEqual(observed[0].pm2_env.reportLogs,{home:"/fixture/.pm2",stdout:"/fixture/.pm2/logs/local-backup-out.log",stderr:"/fixture/.pm2/logs/local-backup-error.log"});assert.equal(observed[1].pm2_env.reportLogs,undefined);assert.ok(!diagnostic.output.includes("SECRET"));assert.ok(!diagnostic.output.includes("/private/other.log"));
+
+let blockedModel;const blockedPanel={bind(target,menu,model){blockedModel=model;return false;},update(){}};
+start(hs,Image,blockedPanel,()=>[{title:"Backup",headingStatus:"1/1",rows:[{label:"GitHub → GitLab",tone:"critical",value:"Blocked"}]}]);answer(jobs.at(-1),rows);
+assert.equal(blockedModel().state.label,"Attention");assert.equal(item.icon.name,"exclamationmark.triangle");assert.equal(blockedModel().sections[0].headingStatus,undefined);

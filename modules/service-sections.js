@@ -2,7 +2,8 @@
 // Extend this list with another service group or inject a dedicated projector.
 const groups=[
  {id:"ferma",title:"Ferma",services:[["ferma-import","Import"],["ferma-enrich","Enrichment"],["ferma-publish","Publish"]]},
- {id:"telegram",title:"Telegram",services:[["telegram-mcp","Telegram MCP"]]},
+ {id:"telegram",title:"Telegram",services:[["telegram-mcp","Telegram MCP"],["telegram-headless","Headless"]]},
+ {id:"data-pipes",title:"Data Pipes",services:[["data-pipes-wake","Wake clock"]]},
  {id:"brain",title:"Brain",services:[["gbrain-serve","GBrain"]]},
  {id:"backup",title:"Backup",services:[["varc-backup","GitHub → GitLab"]]},
  {id:"local-backup",title:"Local Backup",services:[["local-backup","Mac → iCloud"]]},
@@ -10,9 +11,9 @@ const groups=[
 ];
 function serviceRow(name,label,processes,fresh){
  const p=processes.find(x=>x.name===name);
- const value=!fresh?"Unknown":!p?"Not installed":p.status==="online"?(Number.isFinite(p.memory)?Math.round(p.memory/1048576)+" MB":"Online"):p.status;
+ const value=!fresh?"Unknown":!p?"Not installed":p.status==="online"?"Online":p.status;
  const tone=!fresh||!p?"unknown":p.status==="online"?"normal":"warning";
- const detail=p&&p.status!=="online"&&fresh?"CPU "+(p.cpu??"—")+"% · Restarts "+(p.restarts??"—"):null;
+ const detail=p&&fresh?(p.status!=="online"?"Restarts "+(p.restarts??"—"):name==="data-pipes-wake"?"Collection / publication result unknown":null):null;
  return {label,value,tone,detail};
 }
 function projectSections(processes,fresh,projectors={},definitions=groups){
@@ -33,4 +34,16 @@ function projectSections(processes,fresh,projectors={},definitions=groups){
  if(unassigned.length)sections.push({id:"other",title:"Other",headingStatus:String(unassigned.length),headingTone:"warning",rows:unassigned.map(p=>serviceRow(p.name,p.name,unassigned,fresh))});
  return sections;
 }
-module.exports={groups,projectSections};
+// Aggregate only observed job outcomes and supervisor status.
+function serviceState(processes,fresh,known,sections){
+ const idle=new Set(sections.flatMap(s=>s.expectedIdle||[]));
+ const rows=sections.flatMap(s=>s.rows||[]);
+ const result=(label,tone,icon)=>({state:{label,tone},icon,idle});
+ if(!fresh)return result(known?"Stale":"Unavailable","unknown","questionmark.circle");
+ if(!processes.length)return result("Empty","unknown","minus.circle");
+ if(processes.some(p=>p.status!=="online"&&!idle.has(p.name))||rows.some(r=>r.tone==="critical"||r.tone==="warning"||r.action?.attention===true))
+  return result("Attention","warning","exclamationmark.triangle");
+ if(rows.some(r=>r.tone==="unknown"))return result("Status unknown","unknown","questionmark.circle");
+ return result("No alerts","normal","server.rack");
+}
+module.exports={groups,projectSections,serviceState};
