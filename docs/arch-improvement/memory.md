@@ -114,3 +114,7 @@ When owner adds requirements while implementation is in progress, persist each i
 
 
 Owner requested common varc-ops SQLite history. PM2 uses a bounded read-only latest-result query and keeps result observations separate from PM2 process and wake status. `VARC_OPS_DB_PATH` resolved from the owner env source; no per-brick JSON fallback. [Plan](../superpowers/plans/2026-12-15-varc-ops-reader.md).
+
+
+## PM2 shared local readers
+- Compose owner config and local result readers through Host public capabilities. Keep product-specific receipt projection at the consumer. Reuse existing local build and native Node task; ignore generated private source, preserve missing dependency as unknown and avoid duplicate SQL/config fallback. [Evidence](../superpowers/plans/2026-12-15-pm2-host-integrations.md).

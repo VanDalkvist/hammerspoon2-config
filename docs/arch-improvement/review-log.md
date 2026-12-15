@@ -398,3 +398,7 @@ Owner confirmed live delivery and requested a short visible acknowledgement. Rep
 
 
 Native Node 22.16 follow-up: exact readOperationResults source slice (2859 bytes, Git blob fdfba4c73cc9cb0e92e124295aa687d35e1d0433 matches published source) queried real host-integrations SQLite populated with synthetic two-brick history. Selected owner .env via credentials.json, latest per sync and missing-path no-create checks PASS. Combined native store/reader scratch fixture; full installed suite and Mac still NOT_RUN.
+
+
+## PM2 — reuse Host Integrations (2026-12-15)
+[Plan](../superpowers/plans/2026-12-15-pm2-host-integrations.md). Owner approved inexpensive reuse. 0.17.14, source 286140cd: PM2 Node sample delegates configuration and SQLite latest to shared Host exports; removed duplicate reader. Existing npm/esbuild build/install/link extended, private generated source stays ignored. Exact isolated PM2/Data Pipes fixtures and command wrapper failure/missing cases PASS; native Node 22.16 real Host/SQLite scratch PASS with matching reader/provider blob hashes, four rows, explicit env precedence and no-create. Actual esbuild build blocked by registry DNS EAI_AGAIN; installed dependency/full suite, independent S9, Mac activation NOT_RUN. No owner data or service changes.
