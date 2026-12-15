@@ -122,3 +122,7 @@ Owner requested common varc-ops SQLite history. PM2 uses a bounded read-only lat
 
 ## Enrichment compact status
 Enrichment compact metrics (2026-12-15): source 4cce86b, Hammerspoon 0.17.15. Real metric comes from Ferma 0.19.1 public audit projection: remaining = raw observed corpus minus verified resultPresent; coverage bar = verified/total. Existing vArc manual launch preserved, active native run disables button, compact run verified/budget, idle/paused/failed/unknown explicit. No scheduler Enrich counter or stale log copy. Existing Node task observes Ferma from owner workspace checkout. Exact isolated Ferma jobs and PM2 full fixture files PASS incl native run envelope. Native Mac, installed brick, full dependency suite and independent S9 NOT_RUN. Ferma tag v0.19.1 public progress source verified; existing brick range 0.* unchanged. Activate updated Ferma checkout and managed brick via native upgrade, reload panel. Actual progress sample shown in chat is synthetic.
+
+
+## Compact native service panels
+- Give important operational numbers their own visual line and keep text at readable sizes. Preserve job state, controls and full diagnostics; shorten visible schedule and reason copy, with detailed dates available on hover. Test rendered HTML at the actual narrow viewport in both themes; shrinking typography is not a geometry fix. [Plan and evidence](../superpowers/plans/2026-12-15-pm2-readable-composition.md).
