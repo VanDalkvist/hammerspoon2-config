@@ -44,11 +44,12 @@ function createJobActions(hs,onChange=()=>{},{publisher,createVarcSeed}={}){
  }
  function decorate(section,ids){
   return {...section,rows:section.rows.map((row,i)=>{
+   if(row.tone==='normal'&&row.action?.attention===true)row={...row,tone:'warning'};
    const id=ids[i],receipt=feedback.get(id);
    if(!receipt)return row;
    if(receipt.runIdentity!==row.runIdentity){feedback.delete(id);return row;}
    const message=receipt.message;
-   return {...row,...(receipt.attention&&row.action?{action:{...row.action,attention:true}}:{}),detail:[row.detail,message].filter(Boolean).join(" · "),...(row.compactDetail!==undefined?{compactDetail:[row.compactDetail,message].filter(Boolean).join(" · ")}:{})};
+   return {...row,...(receipt.attention&&row.action?{action:{...row.action,attention:true},...(row.tone==='normal'?{tone:'warning'}:{})}:{}),detail:[row.detail,message].filter(Boolean).join(" · "),...(row.compactDetail!==undefined?{compactDetail:[row.compactDetail,message].filter(Boolean).join(" · ")}:{})};
   })};
  }
  return {action,decorate};

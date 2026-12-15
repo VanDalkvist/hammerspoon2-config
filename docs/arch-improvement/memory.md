@@ -106,3 +106,8 @@ When owner adds requirements while implementation is in progress, persist each i
 - Симптом: зелёный статус супервизора сосуществовал с заблокированной продуктовой задачей. Причина подтверждена исходником: общий state вычислялся по PM2 process status.
 - Применять: агрегировать наблюдаемые доменные receipts и явную недоступность управления отдельно от ливнесса; штатное ожидание и завершившийся конечный процесс сохраняют нормальное состояние. Missing/stale receipt остаётся неизвестным; online планировщика не доказывает результат. Основная строка показывает короткий результат и существенную причину; технические детали доступны в подсказке. Не добавлять отдельный сборщик или scheduler ради проекции существующих receipts.
 - Evidence: [PM2 short status](../superpowers/plans/2026-12-15-pm2-short-job-status.md), e8e38fd/3b88261/d575092. Exact V8 fixture verification; independent/native acceptance open.
+
+
+## 2026-12-15 — semantic status and terminal event receipts
+- Keep each visual metric's denominator and temporal scope stable; represent run progress separately. Manual waiting and a blocked launch are independent facts. Clear stale command feedback when observed run identity changes.
+- Wake admission is distinct from an automatic sync terminal outcome. Reuse source-owned sanitized terminal result at the existing event boundary, bounded consumer read, separate timestamp and stale/unknown states; never infer delivery/result from a green PM2 process. Local copy receipt does not prove remote recovery. Evidence: [PM2 semantic plan](../superpowers/plans/2026-12-15-pm2-semantic-review-fixes.md), producer cf02530. Native/independent acceptance open.

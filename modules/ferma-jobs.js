@@ -30,7 +30,7 @@ function projectJobs(read,processes,fresh,now=Date.now(),action=null,copy=null){
         if(s.nextAt!==null&&now>s.nextAt+90000)return {...button("Scheduler receipt stale"),label,value:"Status stale",tone:"warning",detail:"Supervisor online · last recorded "+statusNames[s.status]};
         const c=s.counts;
         const tone=s.hold||["failed","interrupted"].includes(s.status)?"critical":["paused","deferred","review"].includes(s.status)||c.failed>0?"warning":"normal";
-        let value=s.hold?"On hold":s.nextAt===null&&s.status==="waiting"?"Manual ready":s.status==="paused"&&s.cooldownUntil>now?"Cooldown":statusNames[s.status],ratio=null;
+        let value=s.hold?"On hold":s.nextAt===null&&s.status==="waiting"?"Manual idle":s.status==="paused"&&s.cooldownUntil>now?"Cooldown":statusNames[s.status],ratio=null;
         const parts=[];
         let progress=null;
         if(id==="import"){
