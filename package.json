@@ -1,11 +1,11 @@
 {
   "name": "hammerspoon2-config",
   "private": true,
-  "version": "0.17.11",
+  "version": "0.17.12",
   "scripts": {
     "build:seeds": "esbuild @vanya/arc-sdk/seeds --bundle --platform=neutral --format=cjs --target=es2022 --outfile=modules/varc-seeds.generated.js",
     "test:jobs": "node tests/job-actions.test.js",
-    "test:pm2": "node tests/pm2-status.test.js && node tests/service-sections.test.js && node tests/backup-job.test.js && node tests/local-backup-status.test.js && node tests/local-backup-report.test.js",
+    "test:pm2": "node tests/pm2-status.test.js && node tests/service-sections.test.js && node tests/backup-job.test.js && node tests/local-backup-status.test.js && node tests/local-backup-report.test.js && node tests/data-pipes-status.test.js && node tests/ferma-jobs.test.js && node tests/desktop-logic.test.js && node tests/menu-ui.test.js",
     "test:vpn": "node --test tests/vpn-panel.test.js tests/vpn-native-install.test.js && npm --prefix vpn-app test",
     "update:vpn": "node scripts/update-vpn.mjs",
     "test:approvals": "node --test tests/approvals.test.js",

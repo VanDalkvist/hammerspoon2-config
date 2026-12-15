@@ -19,12 +19,14 @@ function startPM2(hs,panel,item){
   const project=require("./ferma-jobs.js").createFermaJobSection(hs.fs,controls.action,hs.pasteboard);
   const backup=require("./backup-job.js").createBackupSection(hs.fs,controls.action);
   const localBackup=require("./local-backup-status/index.js").createLocalBackupSection(hs.fs);
+  const dataPipes=require("./data-pipes-status/index.js").createDataPipesSection(hs.fs);
   const reportControls=require("./local-backup-report/index.js").createBackupReportAction(hs,()=>update());
   const {projectSections}=require("./service-sections.js");
   const projectors={
       ferma:(data,fresh)=>controls.decorate(project(data,fresh),["import","enrich","publish"]),
       backup:(data,fresh)=>controls.decorate(backup(data,fresh),["backup"]),
-      "local-backup":localBackup
+      "local-backup":localBackup,
+      "data-pipes":dataPipes
   };
   start(hs,undefined,panel,(data,fresh,refresh,sampledAt)=>{update=refresh;return projectSections(data,fresh,{...projectors,"local-backup":(members,known)=>reportControls.decorate(localBackup(members,known),members,known,sampledAt)});},item);
 }

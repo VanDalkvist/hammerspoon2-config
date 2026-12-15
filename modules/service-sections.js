@@ -9,24 +9,14 @@ const groups=[
  {id:"local-backup",title:"Local Backup",services:[["local-backup","Mac → iCloud"]]},
  {id:"maintenance",title:"Maintenance",services:[["pm2-logrotate","Logrotate"]]},
 ];
-function wakeRow(label,receipt,now){
- const unknown="Collection / publication result unknown";
- if(!receipt||receipt.nextAt>now+390000)return {label,value:"Wake unknown",tone:"unknown",detail:unknown};
- const detail="Collect "+receipt.collect+" · Publish "+receipt.publish+" · "+unknown;
- if(now>receipt.nextAt+90000)return {label,value:"Wake stale",tone:"warning",detail};
- const next=new Date(receipt.nextAt).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});
- const unconfirmed=receipt.collect!=="accepted"||receipt.publish!=="accepted";
- return {label,value:unconfirmed?"Wake unconfirmed":"Requests accepted",tone:unconfirmed?"warning":"unknown",detail:detail+" · Next "+next};
-}
-function serviceRow(name,label,processes,fresh,now){
+function serviceRow(name,label,processes,fresh){
  const p=processes.find(x=>x.name===name);
- if(name==="data-pipes-wake"&&fresh&&p?.status==="online")return wakeRow(label,p.wakeReceipt,now);
  const value=!fresh?"Unknown":!p?"Not installed":p.status==="online"?"Process online":p.status;
  const tone=!fresh||!p?"unknown":p.status==="online"?"normal":"warning";
  const detail=p&&fresh?(p.status!=="online"?"Restarts "+(p.restarts??"—"):"Availability unverified"):null;
  return {label,value,tone,detail};
 }
-function projectSections(processes,fresh,projectors={},definitions=groups,now=Date.now()){
+function projectSections(processes,fresh,projectors={},definitions=groups){
  const used=new Set(),ids=new Set();
  const sections=definitions.map(g=>{
   if(ids.has(g.id))throw Error("Duplicate service group");
@@ -37,11 +27,11 @@ function projectSections(processes,fresh,projectors={},definitions=groups,now=Da
   const online=names.filter(name=>members.some(p=>p.name===name&&p.status==="online")).length;
   const own=projectors[g.id];
   const projected=typeof own==="function"?own(members,fresh):null;
-  const rows=projected?projected.rows:g.services.map(([name,label])=>serviceRow(name,label,members,fresh,now));
+  const rows=projected?projected.rows:g.services.map(([name,label])=>serviceRow(name,label,members,fresh));
   return {id:g.id,title:g.title,headingStatus:projected?.headingStatus??(fresh?online+"/"+names.length:"—"),headingTone:projected?.headingTone??(!fresh?"unknown":online===names.length?"normal":"warning"),...(projected?.expectedIdle?{expectedIdle:projected.expectedIdle}:{}),rows};
  });
  const unassigned=processes.filter(p=>!used.has(p.name));
- if(unassigned.length)sections.push({id:"other",title:"Other",headingStatus:String(unassigned.length),headingTone:"warning",rows:unassigned.map(p=>serviceRow(p.name,p.name,unassigned,fresh,now))});
+ if(unassigned.length)sections.push({id:"other",title:"Other",headingStatus:String(unassigned.length),headingTone:"warning",rows:unassigned.map(p=>serviceRow(p.name,p.name,unassigned,fresh))});
  return sections;
 }
 // Aggregate only observed job outcomes and supervisor status.

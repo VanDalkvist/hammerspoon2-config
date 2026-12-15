@@ -75,31 +75,36 @@ const {projectJobs}=require("../modules/ferma-jobs.js");
 const {projectBackup}=require("../modules/backup-job.js");
 const {projectLocalBackup}=require("../modules/local-backup-status/index.js");
 const {createJobActions}=require("../modules/job-actions.js");
+const {projectDataPipes}=require("../modules/data-pipes-status/index.js");
 const fixtureAt=1700000000000;
 const job=(id,status,counts,reason=null)=>({version:1,job:id,status,counts,reason,updatedAt:fixtureAt,finishedAt:fixtureAt-1000,nextAt:id==="enrich"?null:fixtureAt+60000,intervalMinutes:id==="enrich"?null:60,manualToken:"1234567890abcdef"});
 const fermaReceipts={import:job("import","complete",{completed:8,expected:8,commits:40}),enrich:job("enrich","waiting",{ready:10,pending:30}),publish:job("publish","complete",{},"snapshot_published")};
-let backupState="blocked",publisherReady=false,productModel;
+let backupState="blocked",publisherReady=false,productModel,collection=null,publication=null;
 const project=(data,fresh)=>{
  const actions=createJobActions({},()=>{},publisherReady?{publisher:{},createVarcSeed:()=>{}}:{});
  return projectSections(data,fresh,{
   ferma:(p,k)=>projectJobs(id=>JSON.stringify(fermaReceipts[id]),p,k,fixtureAt,actions.action),
+  "data-pipes":(p,k)=>projectDataPipes({collection,publication},p,k,fixtureAt),
   backup:(p,k)=>projectBackup(kind=>kind==="schedule"?JSON.stringify({...job("varc-backup",backupState,{verified:8},backupState==="blocked"?"credentials_missing":null),startedAt:fixtureAt-2000}):null,p,k,fixtureAt,actions.action),
   "local-backup":(p,k)=>projectLocalBackup({receipt:{status:"complete",startedAt:fixtureAt-10000,finishedAt:fixtureAt-1000,complete:1,total:1},lock:false},p,k,fixtureAt)
  });
 };
 const productPanel={bind(target,menu,model){productModel=model;return false;},update(){}};
-const allProcesses=groups.flatMap(g=>g.services.map(([name])=>name==="local-backup"?idleProcess:{name,pm2_env:{status:"online",restart_time:0},monit:{cpu:0,memory:1048576}}));
+const allProcesses=groups.flatMap(g=>g.services.map(([name])=>name==="local-backup"?idleProcess:{name,pm2_env:{status:"online",restart_time:0,...(name==="data-pipes-wake"?{wakeReceipt:{nextAt:fixtureAt+100000,collect:"accepted",publish:"accepted"}}:{})},monit:{cpu:0,memory:1048576}}));
 start(hs,Image,productPanel,project);answer(jobs.at(-1),allProcesses);
 let view=productModel();
-assert.equal(view.state.label,"Attention");assert.equal(view.sections.flatMap(s=>s.rows).length,10);
+assert.equal(view.state.label,"Attention");assert.equal(view.sections.flatMap(s=>s.rows).length,12);
 assert.ok(view.footer.includes("PM2 9/10 online"));
 assert.equal(view.sections.find(s=>s.id==="backup").rows[0].value,"Blocked");
 assert.ok(view.sections.find(s=>s.id==="backup").rows[0].compactDetail.includes("credentials missing"));
 assert.equal(view.sections.find(s=>s.id==="ferma").rows[1].action.reason,"vArc Publisher unavailable");
-assert.equal(view.sections.find(s=>s.id==="data-pipes").rows[0].detail,"Collection / publication result unknown");
+assert.equal(view.sections.find(s=>s.id==="data-pipes").rows[0].value,"Unknown");assert.equal(view.sections.find(s=>s.id==="data-pipes").rows[2].value,"Requests accepted");
 assert.equal(view.sections.find(s=>s.id==="local-backup").rows[0].value,"Local copy");
 backupState="complete";ticks.at(-1)();answer(jobs.at(-1),allProcesses);assert.equal(productModel().state.label,"Attention");
 publisherReady=true;ticks.at(-1)();answer(jobs.at(-1),allProcesses);assert.equal(productModel().state.label,"Status unknown");assert.equal(item.icon.name,"questionmark.circle");
+collection={version:1,job:"telegram-collector",observedAt:fixtureAt-1000,status:"reconciled",written:7,failed:0};publication={version:1,job:"knowledge",observedAt:fixtureAt-1000,status:"reconciled",created:2,failed:0};
+ticks.at(-1)();answer(jobs.at(-1),allProcesses);assert.equal(productModel().state.label,"No alerts");assert.equal(item.icon.name,"server.rack");
+assert.ok(productModel().sections.find(s=>s.id==="data-pipes").rows[0].compactDetail.includes("7 written"));
 console.log("PM2 product composition PASS");
 
 const {readWakeReceipt}=require("../modules/pm2-status.js");
