@@ -1,6 +1,6 @@
 const {summarizePM2}=require("./desktop-logic.js");
 const {serviceState}=require("./service-sections.js");
-const {parseEventReceipt}=require("./data-pipes-status/index.js");
+const {parseEventReceipt,parseVarcOverview,readVarcOverview}=require("./data-pipes-status/index.js");
 const {parseEnrichmentStatus}=require("./ferma-jobs.js");
 
 // Read only the existing wake clock's latest complete log record. Never export raw log or IDs.
@@ -40,11 +40,11 @@ function readFermaEnrichment({load,home}){
 }
 // Executed in a short-lived Node process, using the installed PM2 transport only.
 // Never import PM2's CLI, Client constructor or daemon startup path.
-function queryPM2(proc,load,delay,observeWake=readWakeReceipt,observeOps=()=>({collection:null,publication:null}),parseReceipt=parseEventReceipt,observeFerma=readFermaEnrichment,parseFerma=parseEnrichmentStatus){
-    let settled=false,operationResults={collection:null,publication:null},fermaEnrichment={inventory:null,run:null};
+function queryPM2(proc,load,delay,observeWake=readWakeReceipt,observeOps=()=>({collection:null,publication:null}),parseReceipt=parseEventReceipt,observeFerma=readFermaEnrichment,parseFerma=parseEnrichmentStatus,observeVarc=readVarcOverview,parseVarc=parseVarcOverview){
+    let settled=false,operationResults={collection:null,publication:null},fermaEnrichment={inventory:null,run:null},varcOverview={runtime:null,collector:null};
     const finish=(code,rows)=>{
         if(settled)return;settled=true;
-        proc.stdout.write(JSON.stringify({processes:code===0?rows:null,operationResults,fermaEnrichment}),()=>proc.exit(code));
+        proc.stdout.write(JSON.stringify({processes:code===0?rows:null,operationResults,fermaEnrichment,varcOverview}),()=>proc.exit(code));
     };
     delay(()=>finish(44),5000);
     try{
@@ -53,6 +53,7 @@ function queryPM2(proc,load,delay,observeWake=readWakeReceipt,observeOps=()=>({c
         const home=os.homedir(),user=os.userInfo().username;
         operationResults=observeOps({home,env:proc.env},parseReceipt);
         fermaEnrichment=parseFerma(observeFerma({load,home}));
+        varcOverview=observeVarc({load,home,env:proc.env},parseVarc);
         let pmhome=proc.env.PM2_HOME||path.join(home,".pm2");
         // Read the native daemon home independently of how launchd starts PM2.
         const plist=path.join(home,"Library/LaunchAgents","pm2."+user+".plist");
@@ -101,20 +102,20 @@ function buildCommand(opsSource){
     const setup="let observeOps=()=>({collection:null,publication:null});"+
       (typeof opsSource==="string"&&opsSource.length>0?
        "try{const m={exports:{}};(function(module,exports,require){"+opsSource+"\n})(m,m.exports,require);observeOps=m.exports.readOperationResults;}catch(_){};":"");
-    return 'export PATH="$HOME/.local/bin:$HOME/.bun/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:$PATH"; exec node -e '+shellQuote(setup+"("+queryPM2.toString()+")(process,require,setTimeout,("+readWakeReceipt.toString()+"),observeOps,("+parseEventReceipt.toString()+"),("+readFermaEnrichment.toString()+"),("+parseEnrichmentStatus.toString()+"))");
+    return 'export PATH="$HOME/.local/bin:$HOME/.bun/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:$PATH"; exec node -e '+shellQuote(setup+"("+queryPM2.toString()+")(process,require,setTimeout,("+readWakeReceipt.toString()+"),observeOps,("+parseEventReceipt.toString()+"),("+readFermaEnrichment.toString()+"),("+parseEnrichmentStatus.toString()+"),("+readVarcOverview.toString()+"),("+parseVarcOverview.toString()+"))");
 }
 
 function decodePM2Sample(raw){
  const value=JSON.parse(raw);
  if(!value||typeof value!=="object"||Array.isArray(value)||!(value.processes===null||Array.isArray(value.processes))||!value.operationResults||typeof value.operationResults!=="object")throw Error("Invalid PM2 sample");
- return {processes:value.processes===null?null:summarizePM2(JSON.stringify(value.processes)),operationResults:{collection:parseEventReceipt(JSON.stringify(value.operationResults.collection),"telegram-collector"),publication:parseEventReceipt(JSON.stringify(value.operationResults.publication),"knowledge")},fermaEnrichment:parseEnrichmentStatus(value.fermaEnrichment)};
+ return {processes:value.processes===null?null:summarizePM2(JSON.stringify(value.processes)),operationResults:{collection:parseEventReceipt(JSON.stringify(value.operationResults.collection),"telegram-collector"),publication:parseEventReceipt(JSON.stringify(value.operationResults.publication),"knowledge")},fermaEnrichment:parseEnrichmentStatus(value.fermaEnrichment),varcOverview:parseVarcOverview(value.varcOverview)};
 }
 
 module.exports=function startPM2(hs, Image=typeof HSImage!=="undefined"?HSImage:null, panel=null, sections=null, allocated=null){
     const item=allocated || hs.menubar.create(false);
     let opsSource;try{opsSource=require("./pm2-ops.generated.js");}catch(_){console.error("[PM2] Operation results bundle unavailable; run build:pm2");}
     const command=buildCommand(opsSource);
-    let status="Loading",active=null,processes=null,fresh=false,sampledAt=null,nativeRows=[],operationResults={collection:null,publication:null},fermaEnrichment={inventory:null,run:null};
+    let status="Loading",active=null,processes=null,fresh=false,sampledAt=null,nativeRows=[],operationResults={collection:null,publication:null},fermaEnrichment={inventory:null,run:null},varcOverview={runtime:null,collector:null};
     let panelBound=false;
     const icons=new Map();
     let appliedIcon;
@@ -125,7 +126,7 @@ module.exports=function startPM2(hs, Image=typeof HSImage!=="undefined"?HSImage:
         icons.set(name,image);
         return image;
     }
-    function sectionModels(){return typeof sections==="function"?sections(processes||[],fresh,()=>panel?.update?.(item),sampledAt?.getTime()??null,operationResults,fermaEnrichment):[];}
+    function sectionModels(){return typeof sections==="function"?sections(processes||[],fresh,()=>panel?.update?.(item),sampledAt?.getTime()??null,operationResults,fermaEnrichment,varcOverview):[];}
     function render(){
         const {idle,icon:kind,state}=serviceState(processes||[],fresh,processes!==null,sectionModels());
         const online=fresh?processes.filter(p=>p.status==="online").length:null;
@@ -184,14 +185,14 @@ module.exports=function startPM2(hs, Image=typeof HSImage!=="undefined"?HSImage:
                 if(overflow)throw Error("Too much output");
                 if(code===0){
                     const sample=decodePM2Sample(output);if(sample.processes===null)throw Error("Invalid PM2 response");
-                    processes=sample.processes;operationResults=sample.operationResults;fermaEnrichment=sample.fermaEnrichment;fresh=true;sampledAt=new Date();
+                    processes=sample.processes;operationResults=sample.operationResults;fermaEnrichment=sample.fermaEnrichment;varcOverview=sample.varcOverview;fresh=true;sampledAt=new Date();
                     status="PM2 services · "+processes.filter(p=>p.status==="online").length+"/"+processes.length+" online";
                 }else{
-                    try{const sample=decodePM2Sample(output);operationResults=sample.operationResults;fermaEnrichment=sample.fermaEnrichment;}catch(_){fermaEnrichment={inventory:null,run:null};}
+                    try{const sample=decodePM2Sample(output);operationResults=sample.operationResults;fermaEnrichment=sample.fermaEnrichment;varcOverview=sample.varcOverview;}catch(_){fermaEnrichment={inventory:null,run:null};varcOverview={runtime:null,collector:null};}
                     fresh=false;
                     status=code===42?"PM2 socket or PID unavailable":code===45?"Unsupported PM2 transport version":code===44?"PM2 RPC unavailable":"PM2 observation unavailable";
                 }
-            }catch(_){fresh=false;fermaEnrichment={inventory:null,run:null};status="PM2 response unavailable";}
+            }catch(_){fresh=false;fermaEnrichment={inventory:null,run:null};varcOverview={runtime:null,collector:null};status="PM2 response unavailable";}
             output="";render();panel?.update?.(item);
         };
         try{

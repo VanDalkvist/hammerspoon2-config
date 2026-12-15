@@ -7,8 +7,8 @@ const wake={name:"data-pipes-wake",status:"online",wakeReceipt:{nextAt:at+100000
 const raw=x=>JSON.stringify(x);
 const section=(collection=collect,publication=publish,process=wake,fresh=true)=>projectDataPipes({collection,publication},[process],fresh,at);
 let rows=section().rows;
-assert.equal(rows.length,3);assert.equal(rows[0].label,"Collection");assert.equal(rows[0].value,"Last OK");assert.equal(rows[0].tone,"normal");assert.ok(rows[0].compactDetail.includes("7 written"));
-assert.equal(rows[1].value,"Partial");assert.equal(rows[1].tone,"warning");assert.ok(rows[1].compactDetail.includes("2 created"));assert.ok(rows[1].detail.includes("R2_PUT_OUTCOME_UNKNOWN"));
+assert.equal(rows.length,3);assert.equal(rows[0].label,"Collection");assert.equal(rows[0].value,"Last OK");assert.equal(rows[0].tone,"normal");assert.equal(rows[0].metrics[0].value,"7");
+assert.equal(rows[1].value,"Partial");assert.equal(rows[1].tone,"warning");assert.equal(rows[1].metrics[1].value,"—");assert.ok(rows[1].detail.includes("R2_PUT_OUTCOME_UNKNOWN"));
 assert.equal(rows[2].value,"Requests accepted");assert.equal(rows[2].tone,"normal");
 assert.equal(section(null,null).rows[0].value,"Unknown");
 assert.equal(section({...collect,observedAt:at-900001}).rows[0].value,"Stale result");
@@ -29,3 +29,14 @@ assert.equal(parseEventReceipt(raw({...collect,status:"reconciled",failed:1}),"t
 assert.equal(parseEventReceipt(raw({...collect,observedAt:0,status:"bogus"}),"telegram-collector"),null);
 assert.equal(parseEventReceipt("x".repeat(4097),"knowledge"),null);
 console.log("Data Pipes terminal result + admission checks PASS");
+
+const {readVarcOverview,parseVarcOverview,projectRuntime}=require("../modules/data-pipes-status/index.js");
+const calls=[];
+const overview=readVarcOverview({home:"/fixture",env:{},load:()=>({execFileSync:(bin,args,options)=>{calls.push(args);assert.equal(bin,"varc");assert.equal(options.timeout,1500);return JSON.stringify(args[0]==="status"?{state:"running-unverified",composePort:"open",profileMatches:true}:{sources:3,checkpointed:2,initializing:1,newSources:0,blocked:0,sourceSettings:[{alias:"self",active:true,chatId:123},{active:true,folders:["Games"],chatId:456},{active:true,folders:["Games"],chatId:789},{active:false,folders:["Games"]}]});}})},parseVarcOverview);
+assert.deepEqual(calls,[["status","--json"],["telegram-collector","status"]]);
+assert.equal(projectRuntime(overview).rows[0].value,"Running");
+assert.equal(overview.collector.groups[1].sources,2);assert.ok(!JSON.stringify(overview).includes("chatId"));
+const grouped=projectDataPipes({collection:collect,publication:publish},[wake],true,at,overview);
+assert.deepEqual(grouped.rows[0].metrics.slice(0,2),[{label:"Sources",value:"3"},{label:"History ready",value:"2 / 3"}]);
+assert.equal(grouped.rows[0].groups[1].label,"Games");
+assert.equal(parseVarcOverview({collector:{sources:1,checkpointed:2}}).collector,null);

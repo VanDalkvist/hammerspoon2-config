@@ -39,7 +39,7 @@ function helper({version="7.0.4",socket=true,error=false,uid=501,hook=false,hook
 }
 let result=helper();assert.equal(result.exit,0);assert.equal(result.method,"getMonitorData");assert.equal(result.endpoint,"/fixture/.pm2/rpc.sock");
 assert.ok(!result.output.includes("PRIVATE"));assert.equal(JSON.parse(result.output).processes.length,3);
-assert.ok(result.calls.every(([bin])=>["/usr/bin/which","/bin/ps"].includes(bin)));
+assert.ok(result.calls.every(([bin])=>["/usr/bin/which","/bin/ps","varc"].includes(bin)));
 result=helper({hook:true});assert.equal(result.exit,0);assert.equal(result.endpoint,"/fixture/custom/rpc.sock");
 for(const hookArgs of [["/bin/sh","-c","/pkg/bin/pm2 resurrect"],["/pkg/bin/pm2","start","/another.config.cjs"],undefined,[]]){
     const observed=helper({hook:true,hookArgs});assert.equal(observed.exit,0);assert.equal(observed.endpoint,"/fixture/custom/rpc.sock");assert.equal(observed.method,"getMonitorData");
@@ -104,7 +104,7 @@ backupState="complete";ticks.at(-1)();answer(jobs.at(-1),allProcesses);assert.eq
 publisherReady=true;ticks.at(-1)();answer(jobs.at(-1),allProcesses);assert.equal(productModel().state.label,"Status unknown");assert.equal(item.icon.name,"questionmark.circle");
 const collection={version:1,job:"telegram-collector",observedAt:fixtureAt-1000,status:"reconciled",written:7,failed:0},publication={version:1,job:"knowledge",observedAt:fixtureAt-1000,status:"reconciled",created:2,failed:0};
 ticks.at(-1)();answer(jobs.at(-1),allProcesses,{collection,publication});assert.equal(productModel().state.label,"No alerts");assert.equal(item.icon.name,"server.rack");
-assert.ok(productModel().sections.find(s=>s.id==="data-pipes").rows[0].compactDetail.includes("7 written"));
+assert.equal(productModel().sections.find(s=>s.id==="data-pipes").rows[0].metrics[0].value,"7");
 ticks.at(-1)();answer(jobs.at(-1),allProcesses.filter(p=>p.name!=="data-pipes-wake"),{collection,publication});assert.equal(productModel().sections.find(s=>s.id==="data-pipes").rows[0].value,"Last OK");assert.equal(productModel().sections.find(s=>s.id==="data-pipes").rows[2].value,"Not registered");
 ticks.at(-1)();answer(jobs.at(-1),[],{collection,publication},42);assert.equal(productModel().state.label,"Stale");assert.equal(productModel().sections.find(s=>s.id==="data-pipes").rows[0].value,"Last OK");
 console.log("PM2 product composition PASS");
