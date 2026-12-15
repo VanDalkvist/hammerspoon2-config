@@ -30,7 +30,7 @@ test("native read-only SQLite result query uses selected owner env and returns b
  assert.deepEqual(module.exports.readOperationResults(args,parseEventReceipt),expected);
  assert.ok(buildCommand(packed).includes("getMonitorData"));
  assert.ok(buildCommand(undefined).includes("getMonitorData"));
- assert.deepEqual(decodePM2Sample(JSON.stringify({processes:null,operationResults:expected})),{processes:null,operationResults:expected});
+ assert.deepEqual(decodePM2Sample(JSON.stringify({processes:null,operationResults:expected})),{processes:null,operationResults:expected,fermaEnrichment:{inventory:null,run:null}});
  assert.equal(db.prepare("SELECT count(*) AS n FROM operation_results").get().n,4);
  assert.deepEqual(readOperationResults({...args,env:{VARC_OPS_DB_PATH:path.join(home,"missing.sqlite")}},parseEventReceipt),{collection:null,publication:null});
  assert.equal(fs.existsSync(path.join(home,"missing.sqlite")),false);db.close();

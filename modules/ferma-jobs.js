@@ -1,7 +1,7 @@
 // Read-only projection of scheduler status files. No Ferma execution or credentials.
 const jobs=[["import","Import"],["enrich","Enrichment"],["publish","Publish"]];
 const statusNames={waiting:"Scheduled",running:"Running",complete:"Complete",idle:"Unchanged",progress:"Batch complete",deferred:"Deferred",review:"Needs review",paused:"Paused",failed:"Failed",interrupted:"Interrupted"};
-const counts=["expected","completed","remaining","commits","failed","verified","pending","ready","claimed","active","batches","modelCalls","batchNumber","batchSelected","batchDone","batchVerified","budget","selected","remainingBudget","runSelected","runVerified"];
+const counts=["expected","completed","commits","failed"];
 const n=v=>Number.isSafeInteger(v)&&v>=0?v:null;
 const f=v=>v===null?"—":String(v);
 const safe=v=>typeof v==="string"&&/^[a-z][a-z0-9_]{0,79}$/.test(v)?v:null;
@@ -18,9 +18,31 @@ function parseStatus(raw,id){
 }
 function clock(t){return new Date(t).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});}
 function dateClock(t){return new Date(t).toLocaleString([],{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"});}
-function projectJobs(read,processes,fresh,now=Date.now(),action=null,copy=null){
+// The native Ferma audit owns the corpus and run metrics. No scheduler inference.
+function parseEnrichmentStatus(raw){
+ const count=v=>Number.isSafeInteger(v)&&v>=0;
+ const i=raw?.inventory,r=raw?.run;
+ const inventory=i&&count(i.total)&&count(i.remaining)&&i.remaining<=i.total&&typeof i.partial==="boolean"?{total:i.total,remaining:i.remaining,partial:i.partial}:null;
+ const run=r&&["running","complete","idle","progress","deferred","review","paused","failed","interrupted"].includes(r.status)&&[r.startedAt,r.updatedAt,r.verified,r.budget].every(count)&&r.updatedAt>=r.startedAt&&r.budget>0&&r.verified<=r.budget?{status:r.status,startedAt:r.startedAt,updatedAt:r.updatedAt,verified:r.verified,budget:r.budget}:null;
+ return {inventory,run};
+}
+function projectEnrichment(observation,action,now){
+ const {inventory:i,run:r}=parseEnrichmentStatus(observation);
+ const active=r?.status==="running";
+ const state=active?"Running":({paused:"Paused",review:"Review",deferred:"Deferred",failed:"Failed",interrupted:"Interrupted"}[r?.status]??"Ready");
+ const tone=["Failed","Interrupted"].includes(state)?"critical":["Paused","Review","Deferred"].includes(state)||i?.partial?"warning":i?"normal":"unknown";
+ const format=v=>v.toLocaleString("en-US");
+ const value=i?format(i.remaining)+" / "+format(i.total)+" left":"— / — left";
+ const progress=active?"Running · "+format(r.verified)+" / "+format(r.budget):state;
+ const compactDetail=[progress,i?.partial?"Partial source":null,!i?"Inventory unknown":null].filter(Boolean).join(" · ");
+ const detail=[i?format(i.total-i.remaining)+" verified · latest observed corpus":"Inventory unavailable",progress,r?"Last observation "+dateClock(r.updatedAt):null,i?.partial?"Some sources incomplete":null].filter(Boolean).join(" · ");
+ const runIdentity=r?JSON.stringify([r.startedAt,r.status]):null;
+ return {label:"Enrichment",value,ratio:i?(i.total?(i.total-i.remaining)/i.total:1):null,tone,detail,compactDetail,runIdentity,...(action?{action:action("enrich",active?"Already running":null,runIdentity)}:{})};
+}
+function projectJobs(read,processes,fresh,now=Date.now(),action=null,copy=null,enrichment=null){
     const rows=jobs.map(([id,label])=>{
-        const button=reason=>{const gate=id==="enrich"?(s?.hold?"Reconcile before resume":s?.cooldownUntil>now?"Quota cooldown":fresh&&process?.status==="online"&&s?.status==="running"&&(s.nextAt===null||now<=s.nextAt+90000)?"Already running":null):reason;return {...action?{action:action(id,gate,runIdentity)}:{},...copy?{copyAction:copy(id)}:{}};};
+        if(id==="enrich")return projectEnrichment(enrichment,action,now);
+        const button=reason=>({...action?{action:action(id,reason,runIdentity)}:{},...copy?{copyAction:copy(id)}:{}});
         const process=processes.find(p=>p.name==="ferma-"+id);
         let s=null;try{s=parseStatus(read(id),id);}catch(_){}
         const runIdentity=s?JSON.stringify([s.startedAt,s.finishedAt,s.status]):null;
@@ -32,25 +54,10 @@ function projectJobs(read,processes,fresh,now=Date.now(),action=null,copy=null){
         const tone=s.hold||["failed","interrupted"].includes(s.status)?"critical":["paused","deferred","review"].includes(s.status)||c.failed>0?"warning":"normal";
         let value=s.hold?"On hold":s.nextAt===null&&s.status==="waiting"?"Manual idle":s.status==="paused"&&s.cooldownUntil>now?"Cooldown":statusNames[s.status],ratio=null;
         const parts=[];
-        let progress=null;
         if(id==="import"){
             if(c.expected!==null&&c.completed!==null&&c.expected>0&&c.completed<=c.expected){value=f(c.completed)+"/"+f(c.expected)+" · "+value;ratio=c.completed/c.expected;}
             if(c.commits!==null)parts.push(f(c.commits)+" commits");
             if(c.failed!==null&&c.failed>0)parts.push(f(c.failed)+" errors");
-        }
-        if(id==="enrich"){
-            if(c.verified!==null)parts.push(f(c.verified)+" verified this run");
-            if(c.pending!==null)parts.push(f(c.pending)+(s.status==="running"?" pending at start":" pending"));
-            if(c.ready!==null)parts.push(f(c.ready)+(s.status==="running"?" ready at start":" ready"));
-            if(c.modelCalls!==null)parts.push(f(c.modelCalls)+" Codex calls");
-            const runVerified=c.runVerified??c.verified;
-            const budget=s.status==="running"&&c.budget>0&&runVerified!==null&&runVerified<=c.budget;
-            const batch=s.status==="running"&&c.batchNumber>0&&c.batchSelected>0&&c.batchDone!==null&&c.batchDone<=c.batchSelected;
-            if(budget){progress="Run "+runVerified+"/"+c.budget;parts.push("Selected "+f(c.runSelected??c.selected)+"/"+c.budget);if(batch)parts.push("Repo batch "+c.batchNumber+" · "+c.batchDone+"/"+c.batchSelected);}
-            else if(batch){progress="Batch "+c.batchNumber+" · "+c.batchDone+"/"+c.batchSelected;parts.push("Current batch · "+f(c.batchVerified)+" verified");}
-            else if(s.status==="running"&&c.verified!==null)progress=c.verified+" verified this run";
-            if(c.ready!==null&&c.pending!==null&&c.ready+c.pending>0){ratio=c.ready/(c.ready+c.pending);parts.push("Recorded ready / (ready + pending)");}
-            if(progress)parts.push(progress);
         }
         if(s.status==="running"&&s.phase)parts.push(human(s.phase));
         else if(s.reason)parts.push(human(s.reason));
@@ -61,14 +68,6 @@ function projectJobs(read,processes,fresh,now=Date.now(),action=null,copy=null){
         const short=[];
         if(id==="import"&&c.commits!==null)short.push(f(c.commits)+" commits");
         if(id==="import"&&c.failed>0)short.push(f(c.failed)+" errors");
-        if(id==="enrich"){
-            if(ratio!==null)short.push(Math.round(ratio*100)+"% recorded · "+f(c.ready)+"/"+(c.ready+c.pending));
-            else short.push("Coverage unknown");
-            if(s.startedAt!==null)short.push("Run started "+dateClock(s.startedAt));
-            else if(s.finishedAt!==null)short.push("Run ended "+dateClock(s.finishedAt));
-            else if(ratio!==null)short.push("Inventory time unknown");
-            if(progress)short.push(progress);
-        }
         if(s.status==="running"&&s.phase)short.push(human(s.phase));
         else if(s.reason&&(["critical","warning"].includes(tone)||id==="publish"))short.push(human(s.reason));
         if(s.hold)short.push("Reconcile before resume");
@@ -80,14 +79,14 @@ function projectJobs(read,processes,fresh,now=Date.now(),action=null,copy=null){
         }
         return {...button(!s.manualReady?"Update scheduler":s.status==="running"?"Already running":s.hold?"Reconcile before resume":s.cooldownUntil>now?"Quota cooldown":null),label,value,tone,ratio,runIdentity,detail:parts.join(" · "),compactDetail:short.join(" · ")};
     });
-    return {title:"Ferma pipelines",note:"Independent jobs · Enrich manual only",rows};
+    return {title:"Ferma pipelines",rows};
 }
 function createFermaJobSection(fs,action=null,clipboard=null){
     const copy=clipboard?id=>createLogCopy(fs,clipboard,id):null;
-    return (processes,fresh)=>projectJobs(id=>{
+    return (processes,fresh,enrichment)=>projectJobs(id=>{
         if(typeof fs?.read!=="function"||typeof fs?.homeDirectory!=="function")return null;
         return fs.read(fs.homeDirectory()+"/.local/state/harness-settings/ferma-jobs/"+id+".json",0,16385);
-    },processes,fresh,Date.now(),action,copy);
+    },processes,fresh,Date.now(),action,copy,enrichment);
 }
 const MAX_LOG=4*1024*1024;
 function createLogCopy(fs,clipboard,id){
@@ -104,4 +103,4 @@ function createLogCopy(fs,clipboard,id){
   }catch(_){return "Job log unavailable";}
  }};
 }
-module.exports={parseStatus,projectJobs,createFermaJobSection,createLogCopy};
+module.exports={parseStatus,parseEnrichmentStatus,projectEnrichment,projectJobs,createFermaJobSection,createLogCopy};

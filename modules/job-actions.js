@@ -5,7 +5,7 @@ const reasons={scheduler_update_required:"Update scheduler before launch",receip
 function createJobActions(hs,onChange=()=>{},{publisher,createVarcSeed}={}){
  const pending=new Map(),feedback=new Map();
  function action(id,reason,runIdentity){
-  const base={kind:"run",label:"Run "+id};
+  const base={kind:"run",label:id==="enrich"?"Start Enrich":"Run "+id};
   if(!names.has(id))return {...base,reason:"Unknown operation"};
   if(pending.has(id))return {...base,reason:"Requesting launch"};
   if(reason)return {...base,reason,...(!["Already running","Quota cooldown"].includes(reason)?{attention:true}:{})};
@@ -15,7 +15,7 @@ function createJobActions(hs,onChange=()=>{},{publisher,createVarcSeed}={}){
  async function publishEnrich(runIdentity){
   try{
    const seed=createVarcSeed({id:await publisher.newId(),source:'urn:hammerspoon',type:'ferma.enrich.requested',data:{workers:1,batch:500,batches:1}});
-   await publisher.publish(seed);feedback.set('enrich',{message:'Event published · execution unconfirmed',runIdentity});
+   await publisher.publish(seed);feedback.set('enrich',{message:'Launch requested',runIdentity});
   }catch(_){feedback.set('enrich',{message:labels.unavailable,runIdentity,attention:true});}
   finally{pending.delete('enrich');onChange();}
  }

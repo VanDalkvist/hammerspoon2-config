@@ -23,11 +23,10 @@ function startPM2(hs,panel,item){
   const reportControls=require("./local-backup-report/index.js").createBackupReportAction(hs,()=>update());
   const {projectSections}=require("./service-sections.js");
   const projectors={
-      ferma:(data,fresh)=>controls.decorate(project(data,fresh),["import","enrich","publish"]),
       backup:(data,fresh)=>controls.decorate(backup(data,fresh),["backup"]),
       "local-backup":localBackup
   };
-  start(hs,undefined,panel,(data,fresh,refresh,sampledAt,operationResults)=>{update=refresh;return projectSections(data,fresh,{...projectors,"data-pipes":(members,known)=>projectDataPipes(operationResults,members,known,Date.now()),"local-backup":(members,known)=>reportControls.decorate(localBackup(members,known),members,known,sampledAt)});},item);
+  start(hs,undefined,panel,(data,fresh,refresh,sampledAt,operationResults,fermaEnrichment)=>{update=refresh;return projectSections(data,fresh,{...projectors,ferma:(members,known)=>controls.decorate(project(members,known,fermaEnrichment),["import","enrich","publish"]),"data-pipes":(members,known)=>projectDataPipes(operationResults,members,known,Date.now()),"local-backup":(members,known)=>reportControls.decorate(localBackup(members,known),members,known,sampledAt)});},item);
 }
 function start(hs){
   const config=hs.fs.homeDirectory()+"/.config/Hammerspoon2/";

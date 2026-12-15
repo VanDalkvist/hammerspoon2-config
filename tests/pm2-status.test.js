@@ -6,7 +6,7 @@ const hs={menubar:{create:()=>item},timer:{doAfter:(n,fn)=>{assert.equal(n,8);ti
     commands.push(args[1]);const job={finish,stream,killed:false};jobs.push(job);
     return {start(){},closeInput(){},kill9(){job.killed=true}};
 }}};
-const answer=(job,data,operationResults={collection:null,publication:null},code=0)=>{job.stream("stdout",JSON.stringify({processes:code===0?data:null,operationResults}));job.finish(code)};
+const answer=(job,data,operationResults={collection:null,publication:null},code=0,fermaEnrichment={inventory:{total:40,remaining:30,partial:false},run:null})=>{job.stream("stdout",JSON.stringify({processes:code===0?data:null,operationResults,fermaEnrichment}));job.finish(code)};
 const Image={fromSymbol:name=>({name})};
 function readableRows(){for(const r of item.rows.filter(r=>r.title!=="-"&&r.title!=="Refresh services")){assert.ok(r.disabled!==true);assert.equal(r.fn,undefined);assert.equal(r.menu,undefined);}}
 let panelModel,updates=0;const panel={bind(target,menu,model){assert.equal(target,item);panelModel=model;return false;},update(target){assert.equal(target,item);updates++;}};
@@ -80,10 +80,10 @@ const fixtureAt=1700000000000;
 const job=(id,status,counts,reason=null)=>({version:1,job:id,status,counts,reason,updatedAt:fixtureAt,finishedAt:fixtureAt-1000,nextAt:id==="enrich"?null:fixtureAt+60000,intervalMinutes:id==="enrich"?null:60,manualToken:"1234567890abcdef"});
 const fermaReceipts={import:job("import","complete",{completed:8,expected:8,commits:40}),enrich:job("enrich","waiting",{ready:10,pending:30}),publish:job("publish","complete",{},"snapshot_published")};
 let backupState="blocked",publisherReady=false,productModel;
-const project=(data,fresh,refresh,sampledAt,operationResults)=>{
+const project=(data,fresh,refresh,sampledAt,operationResults,fermaEnrichment)=>{
  const actions=createJobActions({},()=>{},publisherReady?{publisher:{},createVarcSeed:()=>{}}:{});
  return projectSections(data,fresh,{
-  ferma:(p,k)=>projectJobs(id=>JSON.stringify(fermaReceipts[id]),p,k,fixtureAt,actions.action),
+  ferma:(p,k)=>projectJobs(id=>JSON.stringify(fermaReceipts[id]),p,k,fixtureAt,actions.action,null,fermaEnrichment),
   "data-pipes":(p,k)=>projectDataPipes(operationResults,p,k,fixtureAt),
   backup:(p,k)=>projectBackup(kind=>kind==="schedule"?JSON.stringify({...job("varc-backup",backupState,{verified:8},backupState==="blocked"?"credentials_missing":null),startedAt:fixtureAt-2000}):null,p,k,fixtureAt,actions.action),
   "local-backup":(p,k)=>projectLocalBackup({receipt:{status:"complete",startedAt:fixtureAt-10000,finishedAt:fixtureAt-1000,complete:1,total:1},lock:false},p,k,fixtureAt)
@@ -118,3 +118,9 @@ function wakeRead(raw=sample,filename=wakePath,overrides={}){
  const receipt=readWakeReceipt({fs,path,uid:501,pmhome:"/fixture/.pm2",filename,allocate:()=>({toString(){return this.text}})});return {receipt,opened,closed,readSize};
 }
 assert.deepEqual(wakeRead().receipt,{nextAt:Date.parse("2026-12-15T00:05:00.000Z"),collect:"accepted",publish:"unconfirmed"});assert.equal(wakeRead().closed,1);assert.equal(wakeRead(sample,"/private/other.log").opened,0);assert.equal(wakeRead(sample,"/fixture/.pm2/logs/other.log").opened,0);assert.equal(wakeRead(sample.slice(0,-1)).receipt,null);assert.equal(wakeRead(sample+"bad\n").receipt,null);assert.equal(wakeRead("x".repeat(20000)+"\n"+sample).readSize,16384);assert.equal(wakeRead(sample,wakePath,{fstatSync:()=>({size:sample.length,uid:502,isFile:()=>true})}).receipt,null);assert.equal(wakeRead(sample,wakePath,{openSync(){throw Error("symlink")}}).receipt,null);
+
+// Native run progress crosses the PM2 envelope independently of the scheduler.
+const enrichInventory={total:11454,remaining:8135,partial:false};
+const enrichRun={status:"running",startedAt:fixtureAt-1000,updatedAt:fixtureAt,verified:161,budget:500};
+ticks.at(-1)();answer(jobs.at(-1),allProcesses,{collection,publication},0,{inventory:enrichInventory,run:enrichRun});
+const enrichRow=productModel().sections.find(s=>s.id==="ferma").rows[1];assert.equal(enrichRow.value,"8,135 / 11,454 left");assert.equal(enrichRow.compactDetail,"Running · 161 / 500");assert.equal(enrichRow.action.reason,"Already running");
