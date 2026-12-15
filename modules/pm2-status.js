@@ -168,11 +168,11 @@ module.exports=function startPM2(hs, Image=typeof HSImage!=="undefined"?HSImage:
         const sorted=[...data].sort((a,b)=>Number(a.status==="online")-Number(b.status==="online")||(b.memory??-1)-(a.memory??-1)||a.name.localeCompare(b.name));
         const max=Math.max(0,...data.map(p=>p.memory??0));
         const extra=sectionModels(),{state}=serviceState(data,fresh,known,extra);
-        return {title:"Services",state,height:Math.min(720,180+(extra.length?extra.reduce((n,s)=>n+34+(s.rows||[]).length*60,0):Math.min(data.length,8)*45)),
+        return {title:"PM2",headerMemory:fresh&&ram!==null?Math.round(ram/1048576)+" MB":"—",state,height:Math.min(720,180+(extra.length?extra.reduce((n,s)=>n+34+(s.rows||[]).length*60,0):Math.min(data.length,8)*45)),
             summary:[],
             layout:"services",sections:typeof sections==="function"?extra.map(s=>({...s,headingStatus:undefined})):[{title:"PM2 processes",note:known?(data.length>8?"Top 8; full list in right-click menu · ":"")+"Bars relative to largest reported footprint":"No snapshot available",
                 rows:sorted.slice(0,8).map(p=>({label:p.name,value:p.memory===null?"—":Math.round(p.memory/1048576)+" MB",ratio:max>0&&p.memory!==null?p.memory/max:null,tone:!fresh?"unknown":p.status==="online"?"normal":"warning",detail:p.status+" · CPU "+(p.cpu===null?"—":p.cpu+"%")+" · Restarts "+(p.restarts??"—")}))}],
-            footer:[fresh?"PM2 "+online+"/"+data.length+" online":"PM2 unknown",fresh&&ram!==null?Math.round(ram/1048576)+" MB":null,fresh&&cpu!==null?cpu.toFixed(1)+"% CPU":null,sampledAt?"Sample "+sampledAt.toLocaleTimeString():"No successful sample","Right-click: processes"].filter(Boolean).join(" · ")};
+            footer:[fresh?"PM2 "+online+"/"+data.length+" online":"PM2 unknown",fresh&&cpu!==null?cpu.toFixed(1)+"% CPU":null,sampledAt?"Sample "+sampledAt.toLocaleTimeString():"No successful sample","Right-click: processes"].filter(Boolean).join(" · ")};
     }
     function refresh(){
         if(active)return;

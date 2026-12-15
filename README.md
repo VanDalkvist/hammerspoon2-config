@@ -107,3 +107,5 @@ Enrichment (0.17.15): manual start, `remaining / total left` for the latest obse
 Services readability (0.17.16): Ferma displays job name, state and controls on a header, large 24px metric with unit and progress track, compact operational details at 14px. Full timestamps and diagnostics remain available on hover. Other Services rows use larger text and controls; non-Services panels retain their geometry. No changes to data sources or scheduling. Linked checkouts reload after pull; no rebuild for this source-only change.
 
 Services (0.17.17): flat neutral VPN-inspired composition, Pulse-style metric grids, native vArc Runtime/Collector status in existing sampling task, source folder counts and checkpoint coverage, last sync counts from varc-ops, short timestamps. No knowledge corpus scan or new daemon. Missing product data explicit. Linked checkout reloads on pull; no rebuild of generated SDK/Host bundle required.
+
+Services (0.17.18): compact RAM toolbar with status, neutral separated surfaces and quiet inner dividers, preserved 24px metric values. Memory is the sum of fresh PM2-reported footprints, unknown when stale. Source-only linked update.
