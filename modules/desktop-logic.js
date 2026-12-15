@@ -6,13 +6,17 @@ function shouldSkip(types,bundle,secure,text){
     return typeof text==="string" && /-----BEGIN [^-]*PRIVATE KEY-----|\b(?:sk-(?:proj-)?[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[A-Z0-9]{16}|xox[baprs]-[A-Za-z0-9-]{10,})\b|(?:password|api[_-]?key|access[_-]?token)\s*[:=]\s*\S+/i.test(text);
 }
 
+function wakeReceipt(value){
+    const status=x=>["accepted","unconfirmed"].includes(x);
+    return value&&Number.isSafeInteger(value.nextAt)&&value.nextAt>=0&&value.nextAt<=8640000000000000&&status(value.collect)&&status(value.publish)?{nextAt:value.nextAt,collect:value.collect,publish:value.publish}:null;
+}
 function summarizePM2(raw){
     const data=JSON.parse(raw);
     if(!Array.isArray(data))throw Error("Invalid process list");
     return data.map(p=>{
         if(!p||typeof p.name!=="string"||typeof p.pm2_env?.status!=="string")throw Error("Invalid process entry");
         const number=x=>typeof x==="number"&&Number.isFinite(x)&&x>=0?x:null;
-        return {name:p.name.replace(/[\r\n\t]/g," ").slice(0,100),status:p.pm2_env.status.replace(/[^a-z_-]/gi,"").slice(0,24)||"unknown",cpu:number(p.monit?.cpu),memory:number(p.monit?.memory),restarts:number(p.pm2_env.restart_time),...(p.pm2_env.cronConfigured===true?{cronConfigured:true}:{}),...(Number.isInteger(p.pm2_env.exit_code)?{exitCode:p.pm2_env.exit_code}:{}),...(p.name==="local-backup"&&p.pm2_env.reportLogs?{reportLogs:Object.fromEntries(["home","stdout","stderr"].map(k=>[k,typeof p.pm2_env.reportLogs[k]==="string"&&p.pm2_env.reportLogs[k].length<=1024?p.pm2_env.reportLogs[k]:null]))}:{})};
+        return {name:p.name.replace(/[\r\n\t]/g," ").slice(0,100),status:p.pm2_env.status.replace(/[^a-z_-]/gi,"").slice(0,24)||"unknown",cpu:number(p.monit?.cpu),memory:number(p.monit?.memory),restarts:number(p.pm2_env.restart_time),...(p.pm2_env.cronConfigured===true?{cronConfigured:true}:{}),...(Number.isInteger(p.pm2_env.exit_code)?{exitCode:p.pm2_env.exit_code}:{}),...(p.name==="data-pipes-wake"&&wakeReceipt(p.pm2_env.wakeReceipt)?{wakeReceipt:wakeReceipt(p.pm2_env.wakeReceipt)}:{}),...(p.name==="local-backup"&&p.pm2_env.reportLogs?{reportLogs:Object.fromEntries(["home","stdout","stderr"].map(k=>[k,typeof p.pm2_env.reportLogs[k]==="string"&&p.pm2_env.reportLogs[k].length<=1024?p.pm2_env.reportLogs[k]:null]))}:{})};
     });
 }
 

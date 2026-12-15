@@ -14,3 +14,7 @@ function verify(ok,remember,shouldSkip,summarizePM2,browserScript,validURL){
     return n;
 }
 console.log(verify(assert.ok,remember,shouldSkip,summarizePM2,browserScript,validURL)+" desktop logic checks passed");
+
+const wakeEnv={status:"online",wakeReceipt:{nextAt:1700000300000,collect:"accepted",publish:"unconfirmed",secret:"fixture"}};
+const wakeDto=summarizePM2(JSON.stringify([{name:"data-pipes-wake",pm2_env:wakeEnv},{name:"other",pm2_env:wakeEnv} ]));assert.deepEqual(wakeDto[0].wakeReceipt,{nextAt:1700000300000,collect:"accepted",publish:"unconfirmed"});assert.equal(wakeDto[1].wakeReceipt,undefined);assert.ok(!JSON.stringify(wakeDto).includes("secret"));
+assert.equal(summarizePM2(JSON.stringify([{name:"data-pipes-wake",pm2_env:{status:"online",wakeReceipt:{nextAt:0,collect:"bad",publish:"accepted"}}}]))[0].wakeReceipt,undefined);

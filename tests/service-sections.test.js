@@ -25,3 +25,10 @@ assert.equal(serviceState([{name:"local-backup",status:"stopped"}],true,true,[{e
 assert.equal(serviceState(live,true,true,blocked).icon,"exclamationmark.triangle");
 
 assert.equal(p[1].rows[0].value,"Process online");assert.equal(p[1].rows[0].detail,"Availability unverified");
+
+const wakeAt=1700000000000;const wake=(receipt)=>projectSections([{name:"data-pipes-wake",status:"online",wakeReceipt:receipt}],true,{},groups,wakeAt).find(s=>s.id==="data-pipes").rows[0];
+assert.equal(wake(undefined).value,"Wake unknown");assert.equal(wake(undefined).tone,"unknown");
+const accepted=wake({nextAt:wakeAt+100000,collect:"accepted",publish:"accepted"});assert.equal(accepted.value,"Requests accepted");assert.equal(accepted.tone,"unknown");assert.ok(accepted.detail.includes("Collection / publication result unknown"));
+const rejected=wake({nextAt:wakeAt+100000,collect:"unconfirmed",publish:"accepted"});assert.equal(rejected.value,"Wake unconfirmed");assert.equal(rejected.tone,"warning");assert.ok(rejected.detail.includes("Collect unconfirmed"));
+assert.equal(wake({nextAt:wakeAt-90001,collect:"accepted",publish:"accepted"}).value,"Wake stale");
+assert.equal(wake({nextAt:wakeAt+9000000,collect:"accepted",publish:"accepted"}).value,"Wake unknown");

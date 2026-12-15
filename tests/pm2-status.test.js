@@ -97,7 +97,17 @@ assert.equal(view.sections.find(s=>s.id==="backup").rows[0].value,"Blocked");
 assert.ok(view.sections.find(s=>s.id==="backup").rows[0].compactDetail.includes("credentials missing"));
 assert.equal(view.sections.find(s=>s.id==="ferma").rows[1].action.reason,"vArc Publisher unavailable");
 assert.equal(view.sections.find(s=>s.id==="data-pipes").rows[0].detail,"Collection / publication result unknown");
-assert.equal(view.sections.find(s=>s.id==="local-backup").rows[0].value,"Complete");
+assert.equal(view.sections.find(s=>s.id==="local-backup").rows[0].value,"Local copy");
 backupState="complete";ticks.at(-1)();answer(jobs.at(-1),allProcesses);assert.equal(productModel().state.label,"Attention");
-publisherReady=true;ticks.at(-1)();answer(jobs.at(-1),allProcesses);assert.equal(productModel().state.label,"No alerts");assert.equal(item.icon.name,"server.rack");
+publisherReady=true;ticks.at(-1)();answer(jobs.at(-1),allProcesses);assert.equal(productModel().state.label,"Status unknown");assert.equal(item.icon.name,"questionmark.circle");
 console.log("PM2 product composition PASS");
+
+const {readWakeReceipt}=require("../modules/pm2-status.js");
+const wakePath="/fixture/.pm2/logs/data-pipes-wake-out.log";
+const sample=JSON.stringify({event:"data-pipes-wake",nextAt:"2026-12-15T00:05:00.000Z",receipts:[{type:"telegram.collect.requested",id:"private-id",status:"accepted"},{type:"knowledge.publish.requested",id:"private-id2",status:"unconfirmed"}],private:"sensitive"})+"\n";
+function wakeRead(raw=sample,filename=wakePath,overrides={}){
+ let opened=0,closed=0,readSize=0;const fs={constants:{O_RDONLY:0,O_NOFOLLOW:1,O_NONBLOCK:2},openSync(){opened++;return 1},fstatSync(){return {size:raw.length,uid:501,isFile:()=>true}},readSync(fd,buf,offset,length,position){readSize=length;buf.text=raw.slice(position,position+length);return length;},closeSync(){closed++},...overrides};
+ const path={join:(...a)=>a.join("/"),dirname:p=>p.slice(0,p.lastIndexOf("/")),basename:p=>p.split("/").pop()};
+ const receipt=readWakeReceipt({fs,path,uid:501,pmhome:"/fixture/.pm2",filename,allocate:()=>({toString(){return this.text}})});return {receipt,opened,closed,readSize};
+}
+assert.deepEqual(wakeRead().receipt,{nextAt:Date.parse("2026-12-15T00:05:00.000Z"),collect:"accepted",publish:"unconfirmed"});assert.equal(wakeRead().closed,1);assert.equal(wakeRead(sample,"/private/other.log").opened,0);assert.equal(wakeRead(sample,"/fixture/.pm2/logs/other.log").opened,0);assert.equal(wakeRead(sample.slice(0,-1)).receipt,null);assert.equal(wakeRead(sample+"bad\n").receipt,null);assert.equal(wakeRead("x".repeat(20000)+"\n"+sample).readSize,16384);assert.equal(wakeRead(sample,wakePath,{fstatSync:()=>({size:sample.length,uid:502,isFile:()=>true})}).receipt,null);assert.equal(wakeRead(sample,wakePath,{openSync(){throw Error("symlink")}}).receipt,null);

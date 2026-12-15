@@ -1,9 +1,36 @@
 const {summarizePM2}=require("./desktop-logic.js");
 const {serviceState}=require("./service-sections.js");
 
+// Read only the existing wake clock's latest complete log record. Never export raw log or IDs.
+function readWakeReceipt({fs,path,uid,pmhome,filename,allocate}){
+    if(typeof filename!=="string"||path.dirname(filename)!==path.join(pmhome,"logs")||!/^data-pipes-wake-out(?:-\d+)?\.log$/.test(path.basename(filename)))return null;
+    let fd;
+    try{
+        const {O_RDONLY,O_NOFOLLOW,O_NONBLOCK}=fs.constants;
+        if(!Number.isInteger(O_NOFOLLOW)||!Number.isInteger(O_NONBLOCK))return null;
+        fd=fs.openSync(filename,O_RDONLY|O_NOFOLLOW|O_NONBLOCK);
+        const stat=fs.fstatSync(fd);
+        if(!stat.isFile()||stat.uid!==uid||!Number.isSafeInteger(stat.size)||stat.size<=0)return null;
+        const length=Math.min(stat.size,16384),position=stat.size-length,buffer=allocate(length);
+        const bytes=fs.readSync(fd,buffer,0,length,position);
+        if(bytes!==length)return null;
+        const raw=buffer.toString("utf8",0,bytes);
+        if(!raw.endsWith("\n"))return null;
+        const lines=raw.trimEnd().split("\n");
+        if(position>0&&lines.length<2)return null;
+        const r=JSON.parse(lines.at(-1));
+        if(r?.event!=="data-pipes-wake"||typeof r.nextAt!=="string"||!Array.isArray(r.receipts)||r.receipts.length!==2)return null;
+        const nextAt=Date.parse(r.nextAt);
+        if(!Number.isSafeInteger(nextAt)||nextAt<0||nextAt>8640000000000000)return null;
+        const status=type=>{const matches=r.receipts.filter(v=>v?.type===type);return matches.length===1&&["accepted","unconfirmed"].includes(matches[0].status)?matches[0].status:null;};
+        const collect=status("telegram.collect.requested"),publish=status("knowledge.publish.requested");
+        return collect&&publish?{nextAt,collect,publish}:null;
+    }catch(_){return null;}finally{if(fd!==undefined)try{fs.closeSync(fd);}catch(_){}}
+}
+
 // Executed in a short-lived Node process, using the installed PM2 transport only.
 // Never import PM2's CLI, Client constructor or daemon startup path.
-function queryPM2(proc,load,delay){
+function queryPM2(proc,load,delay,observeWake=readWakeReceipt){
     let settled=false;
     const finish=(code,rows)=>{
         if(settled)return;settled=true;
@@ -48,7 +75,7 @@ function queryPM2(proc,load,delay){
                     const logPath=x=>typeof x==="string"&&path.isAbsolute(x)&&x.length<=1024?x:null;
                     const projected=rows.map(p=>{
                         if(typeof p?.name!=="string"||typeof p.pm2_env?.status!=="string")throw Error("invalid row");
-                        return {name:p.name.replace(/[\r\n\t]/g," ").slice(0,100),pm2_env:{status:p.pm2_env.status.replace(/[^a-z_-]/gi,"").slice(0,24)||"unknown",restart_time:number(p.pm2_env.restart_time),cronConfigured:typeof p.pm2_env.cron_restart==="string"&&p.pm2_env.cron_restart.length>0&&p.pm2_env.cron_restart!=="0",exit_code:Number.isInteger(p.pm2_env.exit_code)?p.pm2_env.exit_code:null,...(p.name==="local-backup"?{reportLogs:{home:logPath(pmhome),stdout:logPath(p.pm2_env.pm_out_log_path),stderr:logPath(p.pm2_env.pm_err_log_path)}}:{})},monit:{cpu:number(p.monit?.cpu),memory:number(p.monit?.memory)}};
+                        return {name:p.name.replace(/[\r\n\t]/g," ").slice(0,100),pm2_env:{status:p.pm2_env.status.replace(/[^a-z_-]/gi,"").slice(0,24)||"unknown",restart_time:number(p.pm2_env.restart_time),cronConfigured:typeof p.pm2_env.cron_restart==="string"&&p.pm2_env.cron_restart.length>0&&p.pm2_env.cron_restart!=="0",exit_code:Number.isInteger(p.pm2_env.exit_code)?p.pm2_env.exit_code:null,...(p.name==="data-pipes-wake"&&p.pm2_env.status==="online"?{wakeReceipt:observeWake({fs,path,uid:proc.getuid(),pmhome,filename:p.pm2_env.pm_out_log_path,allocate:length=>Buffer.alloc(length)})}:{}),...(p.name==="local-backup"?{reportLogs:{home:logPath(pmhome),stdout:logPath(p.pm2_env.pm_out_log_path),stderr:logPath(p.pm2_env.pm_err_log_path)}}:{})},monit:{cpu:number(p.monit?.cpu),memory:number(p.monit?.memory)}};
                     });
                     finish(0,projected);
                 }catch(_){finish(44);}
@@ -58,7 +85,7 @@ function queryPM2(proc,load,delay){
     }catch(_){finish(43);}
 }
 const shellQuote=s=>"'"+s.replace(/'/g,"'\\''")+"'";
-const command='export PATH="$HOME/.local/bin:$HOME/.bun/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:$PATH"; exec node -e '+shellQuote("("+queryPM2.toString()+")(process,require,setTimeout)");
+const command='export PATH="$HOME/.local/bin:$HOME/.bun/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:$PATH"; exec node -e '+shellQuote("("+queryPM2.toString()+")(process,require,setTimeout,("+readWakeReceipt.toString()+"))");
 
 module.exports=function startPM2(hs, Image=typeof HSImage!=="undefined"?HSImage:null, panel=null, sections=null, allocated=null){
     const item=allocated || hs.menubar.create(false);
@@ -156,3 +183,4 @@ module.exports=function startPM2(hs, Image=typeof HSImage!=="undefined"?HSImage:
     console.log("[PM2] READY");
 };
 module.exports.queryPM2=queryPM2;
+module.exports.readWakeReceipt=readWakeReceipt;
