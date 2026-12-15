@@ -18,9 +18,10 @@
 - Scope READY for bounded source changes; terminal result integration deferred/blocked as above; no real service restarts, credential fixes or new monitoring. Existing native path and renderer preserved.
 
 ## S6–S7
-- [ ] Write and run failing fixtures: ratio invariant across running/batch/idle; run identity changes clear action feedback; local backup claim; wake accepted/unconfirmed/stale/malformed, no raw data exported, unknown terminal result; explicit process liveness.
-- [ ] Implement and run tests: Ferma projector, job-actions, local-backup-status, service-sections, PM2 bounded existing log observation and desktop-logic sanitized DTO. Preserve action authorization and controls. Use named status labels, no speculative metrics.
-- [ ] Update affected tests, README and version, record source evidence and limitations in ledger/memory; verify main readback. Independent S9 and device checks separate.
+- [x] Write and run failing fixtures: ratio invariant across running/batch/idle; run identity changes clear action feedback; local backup claim; wake accepted/unconfirmed/stale/malformed, no raw data exported, unknown terminal result; explicit process liveness.
+- [x] Implement and run isolated fixture tests: Ferma projector, job-actions, local-backup-status, service-sections, PM2 bounded existing log observation and desktop-logic sanitized DTO. Preserve action authorization and controls. Use named status labels, no speculative metrics.
+- [x] Update affected tests, README and version; record source evidence and limitations in ledger/memory.
+- [ ] Native Mac, full Node/SDK suites and independent S9: NOT_RUN. Independent S9 and device checks separate.
 S7: minimum scope, no new data producer or arbitrary log paths; terminal results remain visibly unknown. Existing install mapping preserved; no new module.
 
 ## S5–S7 — reopened scope, actual terminal evidence
