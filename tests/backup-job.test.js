@@ -14,3 +14,5 @@ assert.equal(projectBackup(read(base,null),process,true,base.nextAt+91000).rows[
 console.log("Backup presentation PASS");
 
 const manual=(id,reason)=>({id,reason});assert.equal(projectBackup(read({...base,status:"complete",manualToken:"1234567890abcdef"},null),process,true,now,manual).rows[0].action.reason,null);assert.equal(projectBackup(read({...base,manualToken:"1234567890abcdef"},null),process,true,now,manual).rows[0].action.reason,"Already running");
+
+const blocked=projectBackup(read({...base,status:"blocked",reason:"credentials_missing"},null),process,true,now).rows[0];assert.equal(blocked.tone,"critical");assert.ok(blocked.compactDetail.includes("credentials missing"));

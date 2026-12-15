@@ -9,7 +9,7 @@ function prepareActions(model,enabled,start=0){
         function register(value,prefix){
             if(typeof value?.label!=="string")return {};
             const kind=value.kind==="run"?"run":value.kind==="copy"?"copy":"quit",out={[prefix+"Kind"]:kind,[prefix+"Label"]:value.label};
-            if(!enabled||typeof value.run!=="function")return {...out,[prefix+"Unavailable"]:value.reason||"WebView actions unavailable · use right-click menu"};
+            if(!enabled||typeof value.run!=="function")return {...out,[prefix+"Unavailable"]:value.reason||"WebView actions unavailable · use right-click menu",[prefix+"NeedsAttention"]:value.attention===true||(!enabled&&typeof value.run==="function")};
             const key="a"+(start+actions.size);actions.set(key,value.run);return {...out,[prefix+"Key"]:key};
         }
         return {...view,...register(copyAction,"copyAction"),...register(action,"action")};
@@ -23,14 +23,16 @@ function renderContent(model){
     const metric=m=>'<div class="metric"><div class="label">'+e(m.label)+'</div><div class="number">'+e(m.value)+'</div></div>';
     const row=r=>{
         const width=percent(r.ratio);
+        const detail=[...new Set([r.detail,r.actionUnavailable].filter(Boolean).filter((v,i)=>i===0||!r.detail?.includes(v)))].join(" · ");
+        const visible=r.compactDetail===undefined?detail:[...new Set([r.compactDetail,r.actionNeedsAttention?r.actionUnavailable:null].filter(Boolean).filter((v,i)=>i===0||!r.compactDetail.includes(v)))].join(" · ");
         const copy=r.copyActionLabel?'<button type="button" class="row-action copy-action" '+(r.copyActionUnavailable?'disabled aria-disabled="true"':'data-action="'+e(r.copyActionKey)+'"')+' aria-label="'+e(r.copyActionLabel)+'" title="'+e(r.copyActionUnavailable||r.copyActionLabel)+'">⧉</button>':"";
         return '<div class="row"><div class="line"><span class="name">'+(r.tone?'<i class="dot '+tone(r.tone)+'"></i>':"")+e(r.label)+'</span><span class="value">'+e(r.value)+'</span>'+copy+(r.actionLabel?'<button type="button" class="row-action '+(r.actionKind==="run"?"run-action":"")+'" '+(r.actionUnavailable?'disabled aria-disabled="true"':'data-action="'+e(r.actionKey)+'"')+' aria-label="'+e(r.actionLabel)+'" title="'+e(r.actionUnavailable||r.actionLabel)+'">'+(r.actionKind==="run"?"▶":"×")+'</button>':'')+'</div>'+
             (width===null?"":'<div class="track"><div class="fill '+tone(r.tone||"normal")+'" style="width:'+width+'%"></div></div>')+
-            (r.detail||r.actionUnavailable?'<div class="detail">'+e([...new Set([r.detail,r.actionUnavailable].filter(Boolean).filter((v,i)=>i===0||!r.detail?.includes(v)))].join(" · "))+'</div>':"")+'</div>';
+            (visible?'<div class="detail" title="'+e(detail)+'">'+e(visible)+'</div>':"")+'</div>';
     };
     const section=s=>'<section><div class="section-head"><div class="section-title">'+e(s.title)+'</div>'+(s.headingStatus?'<span class="section-count '+tone(s.headingTone)+'">'+e(s.headingStatus)+'</span>':"")+'</div>'+(s.note?'<div class="note">'+e(s.note)+'</div>':"")+
         (s.rows||[]).map(row).join("")+'</section>';
-    return '<div class="'+(model.layout==="services"?"services-layout":"standard-layout")+'"><header><h1>'+e(model.title)+'</h1>'+state+'</header><div class="summary">'+(model.summary||[]).map(metric).join("")+'</div>'+
+    return '<div class="'+(model.layout==="services"?"services-layout":"standard-layout")+'"><header><h1>'+e(model.title)+'</h1>'+state+'</header>'+(model.summary?.length?'<div class="summary">'+model.summary.map(metric).join("")+'</div>':"")+
         (model.sections||[]).map(section).join("")+'<footer>'+e(model.footer||"Snapshot at open · click again to close")+'</footer></div>';
 }
 function renderPanel(model,bridge=false){

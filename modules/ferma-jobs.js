@@ -27,11 +27,11 @@ function projectJobs(read,processes,fresh,now=Date.now(),action=null,copy=null){
         if(!s)return {...button("Scheduler receipt unavailable"),label,value:"Status unavailable",tone:"unknown",detail:"Supervisor online · no valid receipt"};
         if(s.nextAt!==null&&now>s.nextAt+90000)return {...button("Scheduler receipt stale"),label,value:"Status stale",tone:"warning",detail:"Supervisor online · last recorded "+statusNames[s.status]};
         const c=s.counts;
-        const tone=s.hold||["failed","interrupted"].includes(s.status)?"critical":["paused","deferred","review"].includes(s.status)?"warning":s.status==="waiting"?"unknown":"normal";
+        const tone=s.hold||["failed","interrupted"].includes(s.status)?"critical":["paused","deferred","review"].includes(s.status)?"warning":"normal";
         let value=s.hold?"On hold":s.nextAt===null&&s.status==="waiting"?"Manual":statusNames[s.status],ratio=null;
         const parts=[];
         if(id==="import"){
-            if(c.expected!==null&&c.completed!==null&&c.expected>0&&c.completed<=c.expected){value=f(c.completed)+"/"+f(c.expected)+" repos · "+value;ratio=c.completed/c.expected;}
+            if(c.expected!==null&&c.completed!==null&&c.expected>0&&c.completed<=c.expected){value=f(c.completed)+"/"+f(c.expected)+" · "+value;ratio=c.completed/c.expected;}
             if(c.commits!==null)parts.push(f(c.commits)+" commits");
             if(c.failed!==null&&c.failed>0)parts.push(f(c.failed)+" errors");
         }
@@ -55,7 +55,23 @@ function projectJobs(read,processes,fresh,now=Date.now(),action=null,copy=null){
         if(s.hold)parts.push("Reconcile before resume");
         else if(s.cooldownUntil!==null&&s.cooldownUntil>now)parts.push("Cooldown until "+clock(s.cooldownUntil));
         else parts.push(s.nextAt===null?"Manual only":"Next slot "+clock(s.nextAt));
-        return {...button(!s.manualReady?"Update scheduler":s.status==="running"?"Already running":s.hold?"Reconcile before resume":s.cooldownUntil>now?"Quota cooldown":null),label,value,tone,ratio,detail:parts.join(" · ")};
+        const short=[];
+        if(id==="import"&&c.commits!==null)short.push(f(c.commits)+" commits");
+        if(id==="import"&&c.failed>0)short.push(f(c.failed)+" errors");
+        if(id==="enrich"){
+            if(s.status==="running"&&(c.runVerified??c.verified)!==null)short.push(f(c.runVerified??c.verified)+" verified");
+            if(s.status!=="running"&&c.ready!==null&&c.pending!==null)short.push(f(c.ready)+" ready · "+f(c.pending)+" pending");
+        }
+        if(s.status==="running"&&s.phase)short.push(human(s.phase));
+        else if(s.reason&&(["critical","warning"].includes(tone)||id==="publish"))short.push(human(s.reason));
+        if(s.hold)short.push("Reconcile before resume");
+        else if(s.cooldownUntil!==null&&s.cooldownUntil>now)short.push("Cooldown until "+clock(s.cooldownUntil));
+        else if(s.status!=="running"){
+            if(s.finishedAt!==null)short.push("Last "+clock(s.finishedAt));
+            if(s.nextAt!==null)short.push("Next "+clock(s.nextAt));
+            else short.push("Manual");
+        }
+        return {...button(!s.manualReady?"Update scheduler":s.status==="running"?"Already running":s.hold?"Reconcile before resume":s.cooldownUntil>now?"Quota cooldown":null),label,value,tone,ratio,detail:parts.join(" · "),compactDetail:short.join(" · ")};
     });
     return {title:"Ferma pipelines",note:"Independent jobs · Enrich manual only",rows};
 }

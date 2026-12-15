@@ -25,3 +25,5 @@ const paths=[];const section=createLocalBackupSection({homeDirectory:()=>"/fixtu
 assert.equal(section([process],true).rows[0].value,"Complete");
 assert.deepEqual(paths,["/fixture/.local/state/local-backup/last-run.json","/fixture/.local/state/local-backup/run.lock"]);
 console.log("Local Backup presentation PASS");
+
+assert.ok(project().rows[0].compactDetail.includes("1/1 sources"));assert.ok(!project().rows[0].compactDetail.includes("13.0 s"));

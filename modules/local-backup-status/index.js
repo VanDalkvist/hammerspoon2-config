@@ -37,7 +37,8 @@ function projectLocalBackup({receipt,lock},processes,fresh,now=Date.now()){
  else if(idle){value="Complete";tone="normal";details.push("Idle · cron configured");}
  else{value="Check PM2";tone="warning";}
  if(receipt?.finishedAt!==null&&receipt?.finishedAt!==undefined&&now-receipt.finishedAt>36*3600000&&tone==="normal"&&!active){value="Overdue";tone="warning";}
- return {headingStatus:active?"Running":idle?"Idle":p?.status||"—",headingTone:tone,expectedIdle:idle&&tone==="normal"?["local-backup"]:[],rows:[{label:"Mac → iCloud",value,tone,detail:details.join(" · ")}]};
+ const short=receipt?[receipt.complete+"/"+receipt.total+" sources",...(receipt.finishedAt!==null?["Last "+clock(receipt.finishedAt)]:[])]:[];
+ return {headingStatus:active?"Running":idle?"Idle":p?.status||"—",headingTone:tone,expectedIdle:idle&&tone==="normal"?["local-backup"]:[],rows:[{label:"Mac → iCloud",value,tone,detail:details.join(" · "),compactDetail:short.join(" · ")}]};
 }
 function createLocalBackupSection(fs,now=Date.now){
  return (processes,fresh)=>{

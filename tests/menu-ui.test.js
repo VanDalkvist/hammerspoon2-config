@@ -36,3 +36,6 @@ assert.ok(renderPanel(sample,true).includes('id="action-feedback"'));assert.ok(r
 assert.ok(renderPanel({...sample,sections:[{title:"Jobs",rows:[{label:"Enrich",value:"Running",actionKind:"run",actionLabel:"Run enrich",actionKey:"a1",copyActionKind:"copy",copyActionLabel:"Copy latest enrich log",copyActionKey:"a2"}]}]}).includes('aria-label="Copy latest enrich log"'));
 
 const grouped=renderPanel({...sample,layout:"services",sections:[{title:"Ferma",headingStatus:"3/3",headingTone:"normal",rows:[{label:"Enrich",value:"Running",ratio:.3,actionKind:"run",actionLabel:"Run enrich",actionKey:"a1"}]}]});assert.ok(grouped.includes('class="services-layout"'));assert.ok(grouped.includes('class="section-count normal">3/3'));assert.ok(grouped.includes('aria-label="Run enrich"'));
+
+const compact=renderPanel({title:"Services",layout:"services",summary:[],sections:[{title:"Jobs",rows:[{label:"Import",value:"Complete",detail:"Long diagnostic",compactDetail:"Short status"}]}]});assert.ok(compact.includes('title="Long diagnostic">Short status'));assert.ok(!compact.includes('<div class="summary">'));
+const {createJobActions}=require("../modules/job-actions.js");const ctl=createJobActions({});assert.equal(ctl.action("enrich",null).attention,true);assert.equal(ctl.action("import","Already running").attention,undefined);

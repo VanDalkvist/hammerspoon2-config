@@ -24,3 +24,6 @@ assert.equal(actionCopy.run(),"Copied 2 JSON events");assert.equal(copied,lines)
 assert.equal(createLogCopy({homeDirectory:()=>"/fixture",read:()=>lines.slice(0,-1)},{writeString:()=>assert.fail()},"enrich").run(),"Log incomplete · try again");
 
 map.enrich=state("enrich","waiting",{},{manualToken:"1234567890abcdef"});const later=projectJobs(id=>map[id],all,true,at+86400000,manual).rows[1];assert.equal(later.value,"Manual");assert.ok(later.detail.includes("Manual only"));assert.equal(later.action.reason,null);assert.equal(parseStatus(state("enrich","waiting",{},{nextAt:at+1,intervalMinutes:15}),"enrich"),null);
+
+assert.equal(later.tone,"normal");assert.equal(later.compactDetail,"Manual");
+assert.ok(section.rows[1].compactDetail.includes("13 verified"));

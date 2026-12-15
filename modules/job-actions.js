@@ -8,8 +8,8 @@ function createJobActions(hs,onChange=()=>{},{publisher,createVarcSeed}={}){
   const base={kind:"run",label:"Run "+id};
   if(!names.has(id))return {...base,reason:"Unknown operation"};
   if(pending.has(id))return {...base,reason:"Requesting launch"};
-  if(reason)return {...base,reason};
-  if(id==='enrich'&&(!publisher||typeof createVarcSeed!=='function'))return {...base,reason:'vArc Publisher unavailable'};
+  if(reason)return {...base,reason,...(!["Already running","Quota cooldown"].includes(reason)?{attention:true}:{})};
+  if(id==='enrich'&&(!publisher||typeof createVarcSeed!=='function'))return {...base,reason:'vArc Publisher unavailable',attention:true};
   return {...base,run:()=>launch(id)};
  }
  async function publishEnrich(){
@@ -45,7 +45,7 @@ function createJobActions(hs,onChange=()=>{},{publisher,createVarcSeed}={}){
  function decorate(section,ids){
   return {...section,rows:section.rows.map((row,i)=>{
    const id=ids[i],message=feedback.get(id);
-   return message?{...row,detail:[row.detail,message].filter(Boolean).join(" · ")}:row;
+   return message?{...row,detail:[row.detail,message].filter(Boolean).join(" · "),...(row.compactDetail!==undefined?{compactDetail:[row.compactDetail,message].filter(Boolean).join(" · ")}:{})}:row;
   })};
  }
  return {action,decorate};
