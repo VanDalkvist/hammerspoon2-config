@@ -395,3 +395,6 @@ Owner confirmed live delivery and requested a short visible acknowledgement. Rep
 
 ## varc-ops latest reader (2026-12-15)
 [Plan](../superpowers/plans/2026-12-15-varc-ops-reader.md). 0.17.13 reads the shared owner-configured SQLite latest result in the existing native Node PM2 sample; operation results independent of process availability. Old per-brick JSON read path removed. Exact isolated PM2/Data Pipes fixture checks PASS; native reader test added. Full Node suite and native host/independent S9 open. No owner activation.
+
+
+Native Node 22.16 follow-up: exact readOperationResults source slice (2859 bytes, Git blob fdfba4c73cc9cb0e92e124295aa687d35e1d0433 matches published source) queried real host-integrations SQLite populated with synthetic two-brick history. Selected owner .env via credentials.json, latest per sync and missing-path no-create checks PASS. Combined native store/reader scratch fixture; full installed suite and Mac still NOT_RUN.
