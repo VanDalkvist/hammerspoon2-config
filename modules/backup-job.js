@@ -1,5 +1,5 @@
 // Read-only presentation of independent PM2 backup scheduling and product receipts.
-const statuses={waiting:"Scheduled",running:"Running",complete:"Verified",review:"Needs review",failed:"Failed",blocked:"Blocked",busy:"Busy",interrupted:"Interrupted"};
+const statuses={waiting:"Scheduled",running:"Running",complete:"Up to date",review:"Needs review",failed:"Failed",blocked:"Blocked",busy:"Busy",interrupted:"Interrupted"};
 const n=x=>Number.isSafeInteger(x)&&x>=0?x:null;
 const stamp=x=>typeof x==="string"&&Number.isFinite(Date.parse(x))?Date.parse(x):null;
 const safe=x=>typeof x==="string"&&/^[a-z_]{1,80}$/.test(x)?x.replace(/_/g," "):null;
@@ -45,6 +45,20 @@ function copyReceipt(clipboard,receipt,worker,counts,diagnostic){
   catch(_){return "Backup log unavailable";}
  }};
 }
+function compactLive(worker){
+ if(!worker)return "Awaiting worker details";
+ const progress=worker.progress;
+ const measured=progress&&(progress.stage==="checking"||progress.stage==="verifying")
+  &&n(progress.checked)!==null&&n(progress.total)!==null&&progress.total>0&&progress.checked<=progress.total;
+ if(worker.phase==="preflight")return "Checking GitHub"+(measured&&progress.stage==="checking"?" · "+progress.checked+"/"+progress.total:"");
+ if(worker.phase==="transfer_verify"){
+  if(progress?.stage==="sending")return "Sending refs";
+  if(progress?.stage==="retry_wait")return "Waiting to retry";
+  if(progress?.stage==="verifying")return "Verifying GitLab"+(measured?" · "+progress.checked+"/"+progress.total:"");
+  return "Transfer / verification";
+ }
+ return "Awaiting worker details";
+}
 function projectBackup(read,processes,fresh,now=Date.now(),action=null,clipboard=null){
  let schedule=null,worker=null;
  try{schedule=parse(read("schedule"));worker=parse(read("receipt"));}catch(_){}
@@ -61,7 +75,7 @@ function projectBackup(read,processes,fresh,now=Date.now(),action=null,clipboard
  const diagnostic=outcome?.status==="failed"&&(recovery||sameFailedRun)?readDiagnostic(worker):null;
  const failureDetail=diagnostic?diagnosticStages[diagnostic.stage]+" · "+(diagnostic.httpStatus?"HTTP "+diagnostic.httpStatus:safe(diagnostic.code)):null;
  const details=[];
- for(const [key,label] of [["examined","examined"],["matched","already matched"],["verified","verified"],["pending","pending"]]){
+ for(const [key,label] of [["examined","sources checked"],["matched","already matched"],["verified","confirmed after check"],["pending","pending"]]){
   const value=n(counts?.[key]);if(value!==null)details.push(value+" "+label);
  }
  if(schedule&&schedule.status==="running"&&relevant&&safe(worker.phase))details.push(safe(worker.phase));
@@ -69,22 +83,26 @@ function projectBackup(read,processes,fresh,now=Date.now(),action=null,clipboard
  const value=!fresh?"PM2 unknown":!process?"Not installed":!active?"Offline":!schedule?"Status unavailable":now>schedule.nextAt+90000?"Status stale":statuses[outcome.status];
  const tone=!active||!schedule?"unknown":now>schedule.nextAt+90000?"warning":["failed","interrupted","blocked"].includes(outcome.status)?"critical":["review","busy"].includes(outcome.status)?"warning":"normal";
  const reason=!fresh?"PM2 status unavailable":!active?"Scheduler offline":!schedule?"Scheduler receipt unavailable":now>schedule.nextAt+90000?"Scheduler receipt stale":schedule.status==="running"?"Already running":!(/^[a-f0-9]{16}$/.test(schedule.manualToken||""))?"Update scheduler":null;
- if(schedule){const last=n(outcome.finishedAt);if(last!==null)details.push("Last "+clock(last));details.push("Next "+clock(schedule.nextAt));}
+ const last=n(outcome?.finishedAt);
+ if(schedule){if(last!==null)details.push("Last run "+clock(last));details.push("Next "+clock(schedule.nextAt));}
  const short=[];
  if(active&&schedule&&now<=schedule.nextAt+90000){
   if(schedule.status==="running"){
-   if(n(counts?.pending)!==null)short.push(counts.pending+" pending");
-   if(relevant&&safe(worker.phase))short.push(safe(worker.phase));
+   const live=relevant&&worker.status==="running"&&worker.finishedAt==null&&stamp(worker.startedAt)<=now;
+   short.push(compactLive(live?worker:null));
+  }else if(outcome.status==="review"||outcome.status==="complete"){
+   short.push(last===null?"Last run":"Last run "+clock(last));
+   if(outcome.status==="review")short.push(n(counts?.pending)>0?counts.pending+" pending":"Pending count unavailable");
+   else if(n(counts?.queued)===0)short.push("No transfers needed");
+   else if(n(counts?.verified)>0)short.push(counts.verified+(counts.verified===1?" mirror confirmed":" mirrors confirmed"));
   }else{
    if((failureDetail||safe(outcome.reason))&&tone!=="normal")short.push(failureDetail||safe(outcome.reason));
-   
-   if(n(outcome.finishedAt)!==null&&tone==="normal")short.push("Last "+time(outcome.finishedAt));
    short.push("Next "+time(schedule.nextAt));
   }
  }else short.push(...details);
  const runIdentity=outcome?JSON.stringify([outcome.startedAt??null,outcome.finishedAt??null,outcome.status]):null;
- const metric=active&&outcome?.status==="running"?n(counts?.pending):active&&outcome?.status==="complete"?n(counts?.verified):null;
- const rows=[{jobId:"backup",label:"GitHub → GitLab",value,jobStatus:value,tone,runIdentity,...(metric!==null?{jobMetric:metric.toLocaleString("en-US"),metricSuffix:schedule.status==="running"?"pending":"verified"}:{}),detail:details.join(" · "),compactDetail:short.join(" · "),...(action?{action:action("backup",reason,runIdentity)}:{}),...(clipboard?{copyAction:copyReceipt(clipboard,outcome,recovery||workerMatchesSchedule?worker:null,counts,diagnostic)}:{})}];
+ const metric=active&&outcome?.status==="complete"?n(counts?.examined):null;
+ const rows=[{jobId:"backup",label:"GitHub → GitLab",value,jobStatus:value,tone,runIdentity,...(metric!==null?{jobMetric:metric.toLocaleString("en-US"),metricSuffix:"sources checked"}:{}),detail:details.join(" · "),compactDetail:short.join(" · "),...(action?{action:action("backup",reason,runIdentity)}:{}),...(clipboard?{copyAction:copyReceipt(clipboard,outcome,recovery||workerMatchesSchedule?worker:null,counts,diagnostic)}:{})}];
  return {title:"Backup",note:"Verified refs · daily PM2 schedule",rows};
 }
 function createBackupSection(fs,action=null,clipboard=null){

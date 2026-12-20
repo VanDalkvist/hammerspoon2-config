@@ -7,7 +7,7 @@ const read=(s,w)=>kind=>JSON.stringify(kind==="schedule"?s:w);
 let p=projectBackup(read(base,{startedAt:new Date(now).toISOString(),phase:"transfer_verify",counts:{examined:20,matched:12,pending:8}}),process,true,now);
 assert.equal(p.rows[0].value,"Running");assert.ok(p.rows[0].detail.includes("8 pending"));assert.ok(p.rows[0].detail.includes("transfer verify"));
 p=projectBackup(read({...base,status:"complete",counts:{verified:8,pending:0}},null),process,true,now);
-assert.equal(p.rows[0].value,"Verified");assert.ok(p.rows[0].detail.includes("8 verified"));assert.equal(p.rows.length,1);assert.ok(p.rows[0].detail.includes("Next "));
+assert.equal(p.rows[0].value,"Up to date");assert.ok(p.rows[0].detail.includes("8 confirmed after check"));assert.equal(p.rows.length,1);assert.ok(p.rows[0].detail.includes("Next "));
 assert.equal(projectBackup(read(base,null),[],true,now).rows[0].value,"Not installed");
 assert.equal(projectBackup(read(base,null),process,false,now).rows[0].value,"PM2 unknown");
 assert.equal(projectBackup(read(base,null),process,true,base.nextAt+91000).rows[0].value,"Status stale");
@@ -37,8 +37,8 @@ const discovery={...base,status:"blocked",reason:"discovery_gap",startedAt:now-1
 const verified={runId:"b643709b-d82c-46c8-b9f9-df382dd252ba",status:"complete",reason:"verified",phase:"finished",startedAt:new Date(now-60000).toISOString(),finishedAt:new Date(now-30000).toISOString(),counts:{examined:11,verified:2,pending:0},token:"fixture-secret"};
 function rowFor(pm2,native,processes=process,fresh=true,at=now){return projectBackup(read(pm2,native),processes,fresh,at,manual,pasteboard).rows[0];}
 const recovered=rowFor(discovery,verified);
-assert.equal(recovered.value,"Verified");assert.equal(recovered.tone,"normal");
-assert.match(recovered.compactDetail,/Last .*Next /);assert.equal(recovered.jobMetric,"2");assert.equal(recovered.action.reason,null);
+assert.equal(recovered.value,"Up to date");assert.equal(recovered.tone,"normal");
+assert.match(recovered.compactDetail,/^Last run .+ · 2 mirrors confirmed$/);assert.match(recovered.detail,/Next /);assert.equal(recovered.jobMetric,"11");assert.equal(recovered.metricSuffix,"sources checked");assert.equal(recovered.action.reason,null);
 assert.equal(recovered.copyAction.run(),"Copied backup log");
 assert.deepEqual(copied.at(-1),{job:"varc-backup",status:"complete",source:"local_worker",reason:"verified",phase:"finished",startedAt:verified.startedAt,finishedAt:verified.finishedAt,nextAt:new Date(discovery.nextAt).toISOString(),counts:verified.counts});
 
@@ -75,3 +75,47 @@ const malformed={...manualFailed,diagnostic:{stage:{toString:null},code:"provide
 const badType=rowFor(discovery,malformed);
 assert.equal(badType.value,"Failed");badType.copyAction.run();assert.equal(copied.at(-1).diagnostic,undefined);
 assert.equal(rowFor(discovery,{...malformed,runId:{toString:null}}).value,"Blocked");
+
+
+const staleNeedsReview={...base,status:"review",reason:"pending_repositories",startedAt:now-7200000,finishedAt:now-3600000,counts:{examined:20,matched:18,queued:2,verified:1,pending:1}};
+const activePreflight={status:"running",phase:"preflight",startedAt:new Date(now-300).toISOString(),counts:{pending:1},
+ progress:{stage:"checking",checked:2,total:20}};
+const historical=rowFor(staleNeedsReview,activePreflight);
+assert.equal(historical.value,"Needs review");
+assert.match(historical.compactDetail,/^Last run .+ · 1 pending$/);
+assert.doesNotMatch(historical.compactDetail,/Next|Checking/);
+assert.match(historical.detail,/Next /);
+historical.copyAction.run();assert.equal(copied.at(-1).counts.pending,1);
+assert.equal(rowFor({...staleNeedsReview,finishedAt:undefined,counts:{}},null).compactDetail,"Last run · Pending count unavailable");
+
+const checking=rowFor(base,activePreflight);
+assert.equal(checking.value,"Running");
+assert.equal(checking.compactDetail,"Checking GitHub · 2/20");
+assert.equal(checking.jobMetric,undefined);
+assert.doesNotMatch(checking.compactDetail,/pending|Last run/);
+assert.equal(rowFor(base,{...activePreflight,progress:{stage:"checking",checked:21,total:20}}).compactDetail,"Checking GitHub");
+assert.equal(rowFor(base,{...activePreflight,startedAt:new Date(now+10000).toISOString()}).compactDetail,"Awaiting worker details");
+assert.equal(rowFor(base,{...activePreflight,startedAt:new Date(now-100000).toISOString()}).compactDetail,"Awaiting worker details");
+assert.equal(rowFor(base,{...activePreflight,phase:"transfer_verify",status:"review",finishedAt:new Date(now).toISOString()}).compactDetail,"Awaiting worker details");
+const transferring={...activePreflight,phase:"transfer_verify"};
+assert.equal(rowFor(base,{...transferring,progress:{stage:"sending",queued:2}}).compactDetail,"Sending refs");
+assert.equal(rowFor(base,{...transferring,progress:{stage:"verifying",checked:1,total:2}}).compactDetail,"Verifying GitLab · 1/2");
+assert.equal(rowFor(base,{...transferring,progress:{stage:"retry_wait",queued:1}}).compactDetail,"Waiting to retry");
+assert.equal(rowFor(base,{...transferring,progress:{stage:"fixture_secret"}}).compactDetail,"Transfer / verification");
+console.log("Backup card distinguishes measured live work from the dated last review PASS");
+
+const finished={...base,status:"complete",reason:"verified",startedAt:now-120000,finishedAt:now-1000};
+const noOp=rowFor({...finished,counts:{examined:20,matched:20,queued:0,verified:0,pending:0}},null);
+assert.equal(noOp.value,"Up to date");
+assert.match(noOp.compactDetail,/^Last run .+ · No transfers needed$/);
+assert.equal(noOp.jobMetric,"20");assert.equal(noOp.metricSuffix,"sources checked");
+assert.match(noOp.detail,/Next /);
+const confirmed=rowFor({...finished,counts:{examined:20,matched:19,queued:1,verified:1,pending:0}},null);
+assert.equal(confirmed.value,"Up to date");
+assert.match(confirmed.compactDetail,/^Last run .+ · 1 mirror confirmed$/);
+assert.doesNotMatch(confirmed.compactDetail,/synced|copied|transferred/i);
+assert.equal(confirmed.jobMetric,"20");
+const unknownCounts=rowFor({...finished,counts:{}},null);
+assert.doesNotMatch(unknownCounts.compactDetail,/No transfers needed|confirmed/);
+assert.equal(unknownCounts.jobMetric,undefined);
+console.log("Backup complete view scopes confirmation and only claims a no-op with an empty plan PASS");
