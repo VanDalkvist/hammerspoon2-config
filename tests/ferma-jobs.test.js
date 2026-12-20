@@ -2,13 +2,13 @@ const assert=require("node:assert/strict");
 const {parseJobCatalog,fermaGroup,parseStatus,parseEnrichmentStatus,projectJobs,projectEnrichment,createFermaJobSection,createLogCopy}=require("../modules/ferma-jobs.js");
 
 const catalog={
- import:{command:"import",cadence:"hourly",period:"30d"},
- "import-90d":{command:"import",cadence:"hourly",period:"90d",unattended:true},
- "import-180d":{command:"import",cadence:"hourly",period:"180d",unattended:true},
- enrich:{command:"enrich",cadence:"manual"},
- publish:{command:"snapshot",cadence:"hourly",period:"30d"},
- "publish-90d":{command:"snapshot",cadence:"hourly",period:"90d",unattended:true},
- "publish-180d":{command:"snapshot",cadence:"hourly",period:"180d",unattended:true},
+ import:{command:"import",cadence:"hourly",period:"30d",manualStart:true},
+ "import-90d":{command:"import",cadence:"hourly",period:"90d",manualStart:true},
+ "import-180d":{command:"import",cadence:"hourly",period:"180d",manualStart:true},
+ enrich:{command:"enrich",cadence:"manual",manualStart:true},
+ publish:{command:"snapshot",cadence:"hourly",period:"30d",manualStart:true},
+ "publish-90d":{command:"snapshot",cadence:"hourly",period:"90d",manualStart:true},
+ "publish-180d":{command:"snapshot",cadence:"hourly",period:"180d",manualStart:true},
 };
 const jobs=parseJobCatalog(JSON.stringify(catalog));
 const view=(...args)=>projectJobs(jobs,...args);
@@ -61,7 +61,14 @@ assert.equal(find(independently,"import-90d").jobMetric,"42 / 221");
 assert.equal(find(independently,"import-180d").jobMetric,"7 / 221");
 assert.equal(find(independently,"publish-90d").metricSuffix,"published");
 assert.equal(find(independently,"publish-180d").jobStatus,"Deferred");
-assert.equal(find(independently,"publish-180d").action,undefined);
+assert.equal(find(independently,"publish-180d").action.id,"publish-180d");
+assert.equal(find(independently,"publish-180d").action.reason,"Update scheduler");
+assert.equal(find(independently,"import-90d").action.id,"import-90d");
+map["publish-180d"]=state("publish-180d","waiting",{},{scheduledPeriod:"180d",manualToken:"1234567890abcdef"});
+const ready=view(id=>map[id],all,true,at,manual);
+assert.equal(find(ready,"publish-180d").action.reason,null);
+const denied=parseJobCatalog(JSON.stringify({...catalog,"publish-180d":{...catalog["publish-180d"],manualStart:false}}));
+assert.equal(find(projectJobs(denied,id=>map[id],all,true,at,manual),"publish-180d").action,undefined);
 assert.equal(find(independently,"import-90d").copyAction.id,"import-90d");
 assert.equal(find(view(id=>map[id],all.filter(x=>x.name!=="ferma-import-180d"),true,at),"import-180d").value,"Not installed");
 assert.equal(find(view(id=>map[id],all,false,at),"import-180d").value,"PM2 unknown");

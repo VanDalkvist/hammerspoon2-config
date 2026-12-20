@@ -15,7 +15,10 @@ function startPM2(hs,panel,item){
       const executable=home+"/Projects/varc-self-zero/bin/varc";
       publisher=require("./varc-publisher.js").createPublisher({hs,executable,environment:{HOME:home,PATH:home+"/.local/bin:"+home+"/.bun/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin",VARC_EVENTS:"0"}});
   }catch(_){console.error("[vArc Publisher] setup unavailable; rebuild SDK Seeds");}
-  const controls=require("./job-actions.js").createJobActions(hs,()=>update(),{publisher,createVarcSeed});
+  let fermaJobs=null;
+  const controls=require("./job-actions.js").createJobActions(hs,()=>update(),{
+   publisher,createVarcSeed,resolveFermaJob:id=>fermaJobs?.find(job=>job.id===id)
+  });
   const {createFermaJobSection,fermaGroup}=require("./ferma-jobs.js");
   const ferma=createFermaJobSection(hs.fs,controls.action,hs.pasteboard);
   const backup=require("./backup-job.js").createBackupSection(hs.fs,controls.action);
@@ -29,7 +32,7 @@ function startPM2(hs,panel,item){
   };
   start(hs,undefined,panel,(data,fresh,refresh,sampledAt,operationResults,fermaEnrichment,varcOverview)=>{
     update=refresh;
-    const jobs=ferma.readJobs();
+    const jobs=fermaJobs=ferma.readJobs();
     return [projectRuntime(varcOverview),...projectSections(data,fresh,{
      ...projectors,
      ferma:(members,known)=>controls.decorate(ferma.project(jobs,members,known,fermaEnrichment)),

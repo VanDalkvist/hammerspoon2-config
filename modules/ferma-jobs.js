@@ -15,12 +15,12 @@ function parseJobCatalog(raw){
   const jobs=[];
   let enrichmentSeen=false;
   for(const [id,def] of entries){
-   if(!safeId(id)||!def||!Object.hasOwn(labels,def.command)||!(def.unattended===undefined||typeof def.unattended==="boolean"))return null;
+   if(!safeId(id)||!def||!Object.hasOwn(labels,def.command)||!(def.manualStart===undefined||typeof def.manualStart==="boolean"))return null;
    const manual=def.command==="enrich";
    if(manual&&enrichmentSeen)return null;
    if(manual)enrichmentSeen=true;
    if(manual?(def.cadence!=="manual"||def.period!==undefined):(def.cadence!=="hourly"||typeof def.period!=="string"||!/^[1-9][0-9]{0,3}d$/.test(def.period)))return null;
-   jobs.push({id,command:def.command,manual,period:def.period,unattended:def.unattended===true,label:labels[def.command]+(def.period?" "+def.period:"")});
+   jobs.push({id,command:def.command,manual,period:def.period,manualStart:def.manualStart===true,label:labels[def.command]+(def.period?" "+def.period:"")});
   }
   return jobs;
  }catch(_){return null;}
@@ -41,7 +41,7 @@ function parseStatus(raw,job){
         if(s.version!==1||s.job!==job.id||!Object.hasOwn(statusNames,s.status)||n(s.updatedAt)===null||(job.manual?(s.nextAt!==null||s.intervalMinutes!==null):(n(s.nextAt)===null||n(s.intervalMinutes)===null||s.intervalMinutes===0))||!s.counts||typeof s.counts!=="object")return null;
         // Older monthly receipts omit both fields; a present conflicting value is never monthly evidence.
         if(s.scheduledPeriod!==undefined?s.scheduledPeriod!==job.period:
-          job.period!==undefined&&(job.unattended||job.period!=="30d"))return null;
+          job.period!==undefined&&job.period!=="30d")return null;
         if(s.period!==undefined&&s.period!==job.period)return null;
         return {status:s.status,phase:safe(s.phase),reason:safe(s.reason),intervalMinutes:s.intervalMinutes,
             manualReady:typeof s.manualToken==="string"&&/^[a-f0-9]{16}$/.test(s.manualToken),updatedAt:s.updatedAt,nextAt:s.nextAt,startedAt:n(s.startedAt),finishedAt:n(s.finishedAt),cooldownUntil:n(s.cooldownUntil),hold:s.hold===true,
@@ -76,10 +76,10 @@ function projectJobs(jobs,read,processes,fresh,now=Date.now(),action=null,copy=n
     if(jobs===null)return {headingStatus:"—",headingTone:"unknown",rows:[{label:"Schedule",value:"Job catalog unavailable",tone:"unknown"}]};
     const order={import:0,snapshot:1,enrich:2};
     const rows=[...jobs].sort((a,b)=>order[a.command]-order[b.command]).map(job=>{
-        const {id,command,label,unattended}=job;
-        if(command==="enrich")return {...projectEnrichment(enrichment,unattended?null:action,now,id),jobId:id,label};
+        const {id,command,label,manualStart}=job;
+        if(command==="enrich")return {...projectEnrichment(enrichment,manualStart?action:null,now,id),jobId:id,label};
         const button=reason=>{
-         const run=!unattended&&action?action(id,reason,runIdentity,command):null;
+         const run=manualStart&&action?action(id,reason,runIdentity,command):null;
          return {jobId:id,groupTitle:labels[command],compactPeriod:job.period,
           ...(run?{action:run}:{}),...(copy?{copyAction:copy(id)}:{})};
         };

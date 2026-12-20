@@ -72,7 +72,7 @@ assert.equal(blockedModel().state.label,"Attention");assert.equal(item.icon.name
  // Product composition: receipts, scheduler availability and idle finite jobs in one snapshot.
 const {groups:genericGroups,projectSections}=require("../modules/service-sections.js");
 const {projectJobs,parseJobCatalog,fermaGroup}=require("../modules/ferma-jobs.js");
-const observedJobs=parseJobCatalog(JSON.stringify({import:{command:"import",cadence:"hourly",period:"30d"},enrich:{command:"enrich",cadence:"manual"},publish:{command:"snapshot",cadence:"hourly",period:"30d"}}));
+const observedJobs=parseJobCatalog(JSON.stringify({import:{command:"import",cadence:"hourly",period:"30d",manualStart:true},enrich:{command:"enrich",cadence:"manual",manualStart:true},publish:{command:"snapshot",cadence:"hourly",period:"30d",manualStart:true}}));
 const groups=[fermaGroup(observedJobs),...genericGroups];
 const {projectBackup}=require("../modules/backup-job.js");
 const {projectLocalBackup}=require("../modules/local-backup-status/index.js");
@@ -83,7 +83,7 @@ const job=(id,status,counts,reason=null)=>({version:1,job:id,status,counts,reaso
 const fermaReceipts={import:job("import","complete",{completed:8,expected:8,commits:40}),enrich:job("enrich","waiting",{ready:10,pending:30}),publish:job("publish","complete",{},"snapshot_published")};
 let backupState="blocked",publisherReady=false,productModel;
 const project=(data,fresh,refresh,sampledAt,operationResults,fermaEnrichment)=>{
- const actions=createJobActions({},()=>{},publisherReady?{publisher:{},createVarcSeed:()=>{}}:{});
+ const actions=createJobActions({},()=>{},{resolveFermaJob:id=>observedJobs.find(j=>j.id===id),...(publisherReady?{publisher:{},createVarcSeed:()=>{}}:{})});
  return projectSections(data,fresh,{
   ferma:(p,k)=>projectJobs(observedJobs,id=>JSON.stringify(fermaReceipts[id]),p,k,fixtureAt,actions.action,null,fermaEnrichment),
   "data-pipes":(p,k)=>projectDataPipes(operationResults,p,k,fixtureAt),
