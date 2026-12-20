@@ -20,13 +20,17 @@ console.log("PM2 section membership and extensibility PASS");
 const {serviceState}=require("../modules/service-sections.js");
 const live=[{name:"varc-backup",status:"online"}];
 const blocked=[{rows:[{label:"Backup",value:"Blocked",tone:"critical"}]}];
-assert.equal(serviceState(live,true,true,blocked).state.label,"Attention");
+const attention=serviceState(live,true,true,blocked);
+assert.equal(attention.state.label,"Attention");assert.equal(attention.ready,1);assert.equal(attention.total,1);
 assert.equal(serviceState(live,true,true,[{rows:[{tone:"unknown"}]}]).state.label,"Status unknown");
-assert.equal(serviceState(live,false,true,blocked).state.label,"Stale");
+const stale=serviceState(live,false,true,blocked);
+assert.equal(stale.state.label,"Stale");assert.equal(stale.ready,null);assert.equal(stale.total,null);
 assert.equal(serviceState(live,true,true,[{rows:[{tone:"normal",action:{attention:true}}]}]).state.label,"Attention");
 assert.equal(serviceState(live,true,true,[{rows:[{tone:"normal",action:{reason:"Already running"}}]}]).state.label,"No alerts");
 assert.equal(serviceState([{name:"local-backup",status:"stopped"}],true,true,[{expectedIdle:["local-backup"],rows:[{tone:"normal"}]}]).state.label,"No alerts");
 assert.equal(serviceState(live,true,true,blocked).icon,"exclamationmark.triangle");
+const invalidIdle=serviceState([{name:"local-backup",status:"errored"}],true,true,[{expectedIdle:["local-backup"],rows:[]}]);
+assert.equal(invalidIdle.ready,0);assert.equal(invalidIdle.total,1);assert.equal(invalidIdle.state.label,"Attention");assert.equal(invalidIdle.isIdle({name:"local-backup",status:"errored"}),false);
 
 assert.equal(p[1].rows[0].value,"Online");assert.equal(p[1].rows[0].compactDetail,"");
 

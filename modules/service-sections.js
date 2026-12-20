@@ -35,12 +35,14 @@ function projectSections(processes,fresh,projectors={},definitions=groups){
 }
 // Aggregate only observed job outcomes and supervisor status.
 function serviceState(processes,fresh,known,sections){
- const idle=new Set(sections.flatMap(s=>s.expectedIdle||[]));
+ const expectedIdle=new Set(sections.flatMap(s=>s.expectedIdle||[]));
+ const isIdle=p=>fresh&&p.status==="stopped"&&expectedIdle.has(p.name);
+ const ready=fresh?processes.filter(p=>p.status==="online"||isIdle(p)).length:null;
  const rows=sections.flatMap(s=>s.rows||[]);
- const result=(label,tone,icon)=>({state:{label,tone},icon,idle});
+ const result=(label,tone,icon)=>({state:{label,tone},icon,isIdle,ready,total:fresh?processes.length:null});
  if(!fresh)return result(known?"Stale":"Unavailable","unknown","questionmark.circle");
  if(!processes.length)return result("Empty","unknown","minus.circle");
- if(processes.some(p=>p.status!=="online"&&!idle.has(p.name))||rows.some(r=>r.tone==="critical"||r.tone==="warning"||r.action?.attention===true))
+ if(ready!==processes.length||rows.some(r=>r.tone==="critical"||r.tone==="warning"||r.action?.attention===true))
   return result("Attention","warning","exclamationmark.triangle");
  if(rows.some(r=>r.tone==="unknown"))return result("Status unknown","unknown","questionmark.circle");
  return result("No alerts","normal","server.rack");

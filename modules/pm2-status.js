@@ -137,15 +137,15 @@ module.exports=function startPM2(hs, Image=typeof HSImage!=="undefined"?HSImage:
     }
     function sectionModels(){return typeof sections==="function"?sections(processes||[],fresh,()=>panel?.update?.(item),sampledAt?.getTime()??null,operationResults,fermaEnrichment,varcOverview):[];}
     function render(){
-        const {idle,icon:kind,state}=serviceState(processes||[],fresh,processes!==null,sectionModels());
-        const online=fresh?processes.filter(p=>p.status==="online").length:null;
-        const total=fresh?processes.length:null;
+        const {isIdle,icon:kind,state,ready,total}=serviceState(processes||[],fresh,processes!==null,sectionModels());
+        const badge=fresh?ready+"/"+total:"—";
+        const readiness=fresh?badge+" ready":status;
         const image=symbol(kind);
         if(appliedIcon!==image){item.setIcon(image);appliedIcon=image;}
-        item.title=(image?"":"PM2 ")+(fresh?online+"/"+total:"—");
+        item.title=(image?"":"PM2 ")+badge;
         item.titleColor=null;
-        item.setTooltip("PM2 · "+state.label+" · "+status);
-        const rows=[{title:fresh?"PM2  ·  "+online+"/"+total+" online":"PM2  ·  "+status}];
+        item.setTooltip("PM2 · "+state.label+" · "+readiness);
+        const rows=[{title:"PM2  ·  "+readiness}];
         if(processes!==null){
             if(!fresh)rows.push({title:"Last successful snapshot · stale"});
             if(processes.length===0)rows.push({title:"No registered services"});
@@ -153,7 +153,7 @@ module.exports=function startPM2(hs, Image=typeof HSImage!=="undefined"?HSImage:
             for(const p of ordered){
                 const cpu=p.cpu===null?"—":p.cpu+"%";
                 const ram=p.memory===null?"—":Math.round(p.memory/1048576)+" MB";
-                const state=p.status==="online"?"✓":idle.has(p.name)?"✓ idle":"! "+p.status;
+                const state=p.status==="online"?"✓":isIdle(p)?"✓ idle":"! "+p.status;
                 rows.push({title:state+"  "+p.name+"  ·  "+ram+"  ·  "+cpu+"  ·  ↻ "+(p.restarts??"—")});
             }
         }
@@ -171,17 +171,16 @@ module.exports=function startPM2(hs, Image=typeof HSImage!=="undefined"?HSImage:
     }
     function panelModel(){
         const data=processes||[],known=processes!==null;
-        const online=data.filter(p=>p.status==="online").length;
         const sum=key=>known&&data.every(p=>Number.isFinite(p[key]))?data.reduce((n,p)=>n+p[key],0):null;
         const ram=sum("memory"),cpu=sum("cpu");
         const sorted=[...data].sort((a,b)=>Number(a.status==="online")-Number(b.status==="online")||(b.memory??-1)-(a.memory??-1)||a.name.localeCompare(b.name));
         const max=Math.max(0,...data.map(p=>p.memory??0));
-        const extra=sectionModels(),{state}=serviceState(data,fresh,known,extra);
+        const extra=sectionModels(),{state,isIdle,ready,total}=serviceState(data,fresh,known,extra);
         return {title:"PM2",headerMemory:fresh&&ram!==null?Math.round(ram/1048576)+" MB":"—",state,height:Math.min(720,180+(extra.length?extra.reduce((n,s)=>n+34+(s.rows||[]).length*60,0):Math.min(data.length,8)*45)),
             summary:[],
             layout:"services",sections:typeof sections==="function"?extra.map(s=>({...s,headingStatus:undefined})):[{title:"PM2 processes",note:known?(data.length>8?"Top 8; full list in right-click menu · ":"")+"Bars relative to largest reported footprint":"No snapshot available",
-                rows:sorted.slice(0,8).map(p=>({label:p.name,value:p.memory===null?"—":Math.round(p.memory/1048576)+" MB",ratio:max>0&&p.memory!==null?p.memory/max:null,tone:!fresh?"unknown":p.status==="online"?"normal":"warning",detail:p.status+" · CPU "+(p.cpu===null?"—":p.cpu+"%")+" · Restarts "+(p.restarts??"—")}))}],
-            footer:[fresh?"PM2 "+online+"/"+data.length+" online":"PM2 unknown",fresh&&cpu!==null?cpu.toFixed(1)+"% CPU":null,sampledAt?"Sample "+sampledAt.toLocaleTimeString():"No successful sample","Right-click: processes"].filter(Boolean).join(" · ")};
+                rows:sorted.slice(0,8).map(p=>({label:p.name,value:p.memory===null?"—":Math.round(p.memory/1048576)+" MB",ratio:max>0&&p.memory!==null?p.memory/max:null,tone:!fresh?"unknown":p.status==="online"||isIdle(p)?"normal":"warning",detail:(isIdle(p)?"idle":p.status)+" · CPU "+(p.cpu===null?"—":p.cpu+"%")+" · Restarts "+(p.restarts??"—")}))}],
+            footer:[fresh?"PM2 "+ready+"/"+total+" ready":"PM2 unknown",fresh&&cpu!==null?cpu.toFixed(1)+"% CPU":null,sampledAt?"Sample "+sampledAt.toLocaleTimeString():"No successful sample","Right-click: processes"].filter(Boolean).join(" · ")};
     }
     function refresh(){
         if(active)return;
@@ -195,7 +194,7 @@ module.exports=function startPM2(hs, Image=typeof HSImage!=="undefined"?HSImage:
                 if(code===0){
                     const sample=decodePM2Sample(output);if(sample.processes===null)throw Error("Invalid PM2 response");
                     processes=sample.processes;operationResults=sample.operationResults;fermaEnrichment=sample.fermaEnrichment;varcOverview=sample.varcOverview;fresh=true;sampledAt=new Date();
-                    status="PM2 services · "+processes.filter(p=>p.status==="online").length+"/"+processes.length+" online";
+                    status="PM2 services";
                 }else{
                     try{const sample=decodePM2Sample(output);operationResults=sample.operationResults;fermaEnrichment=sample.fermaEnrichment;varcOverview=sample.varcOverview;}catch(_){fermaEnrichment={inventory:null,run:null};varcOverview={runtime:null,collector:null};}
                     fresh=false;

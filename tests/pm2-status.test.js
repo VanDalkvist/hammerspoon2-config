@@ -1,7 +1,7 @@
 const assert=require("node:assert/strict");
 const start=require("../modules/pm2-status.js");
 const rows=["pm2-logrotate","telegram-mcp","gbrain-serve"].map(name=>({name,pm2_env:{status:"online",restart_time:1,env:{PRIVATE:"fixture"}},monit:{cpu:0,memory:1048576}}));
-const commands=[],ticks=[],timeouts=[],jobs=[],item={setTooltip(){},setIcon(icon){this.icon=icon},setMenu(rows){this.rows=rows}};
+const commands=[],ticks=[],timeouts=[],jobs=[],item={setTooltip(tooltip){this.tooltip=tooltip},setIcon(icon){this.icon=icon},setMenu(rows){this.rows=rows}};
 const hs={menubar:{create:()=>item},timer:{doAfter:(n,fn)=>{assert.equal(n,8);timeouts.push(fn);return {stop(){}}},doEvery:(n,fn)=>{assert.equal(n,30);ticks.push(fn)}},task:{create(bin,args,finish,unused,stream){
     commands.push(args[1]);const job={finish,stream,killed:false};jobs.push(job);
     return {start(){},closeInput(){},kill9(){job.killed=true}};
@@ -12,7 +12,7 @@ function readableRows(){for(const r of item.rows.filter(r=>r.title!=="-"&&r.titl
 let panelModel,updates=0;const panel={bind(target,menu,model){assert.equal(target,item);panelModel=model;return false;},update(target){assert.equal(target,item);updates++;}};
 start(hs,Image,panel,(data,fresh)=>fresh?[{title:"Fixture extension",rows:[]}]:[]);assert.equal(commands.length,1);assert.equal(item.title,"—");assert.equal(item.icon.name,"questionmark.circle");readableRows();assert.equal(item.rows.at(-1).disabled,true);
 answer(jobs[0],rows);assert.equal(item.title,"3/3");assert.equal(item.icon.name,"server.rack");assert.equal(item.icon.template,true);assert.equal(item.titleColor,null);readableRows();assert.equal(item.rows.at(-1).disabled,false);
-assert.equal(updates,1);assert.equal(panelModel().summary.length,0);assert.equal(panelModel().headerMemory,"3 MB");assert.ok(panelModel().footer.includes("PM2 3/3 online · 0.0% CPU"));assert.ok(!panelModel().footer.includes("3 MB"));assert.equal(panelModel().sections[0].title,"Fixture extension");assert.equal(panelModel().sections.length,1);assert.equal(panelModel().layout,"services");
+assert.equal(updates,1);assert.equal(panelModel().summary.length,0);assert.equal(panelModel().headerMemory,"3 MB");assert.ok(panelModel().footer.includes("PM2 3/3 ready · 0.0% CPU"));assert.ok(!panelModel().footer.includes("3 MB"));assert.equal(panelModel().sections[0].title,"Fixture extension");assert.equal(panelModel().sections.length,1);assert.equal(panelModel().layout,"services");
 for(const row of rows)assert.ok(item.rows.some(r=>r.title.includes(row.name)&&r.title.includes("1 MB")&&r.title.includes("0%")&&r.title.includes("↻ 1")&&!r.menu));
 assert.ok(commands[0].includes("getMonitorData"));assert.ok(!commands[0].includes("pm2 jlist"));
 ticks[0]();ticks[0]();assert.equal(jobs.length,2);
@@ -51,15 +51,41 @@ console.log("PM2 live menu checks PASS");
 let run=0,menuFn;const fallbackPanel={bind(target,menu){menuFn=menu;return false;},update(){}};start(hs,Image,fallbackPanel,()=>[{rows:[{action:{kind:"run",label:"Run import",run(){run++;}}},{action:{kind:"run",label:"Run enrich",reason:"Already running"}}]}]);const manualRows=menuFn().filter(r=>r.title.startsWith("▶"));assert.equal(manualRows.length,2);assert.equal(manualRows[1].disabled,true);manualRows[0].fn();assert.equal(run,1);
 
 const idleProcess={name:"local-backup",pm2_env:{status:"stopped",restart_time:0,cronConfigured:true,exit_code:0},monit:{cpu:0,memory:0}};
+const {projectLocalBackup:projectFixtureLocalBackup}=require("../modules/local-backup-status/index.js");
+const at=1700000000000;
+const healthyReceipt={status:"complete",startedAt:at-2000,finishedAt:at-1000,complete:1,total:1};
+let idleObservation={receipt:healthyReceipt,lock:false},appRows=[];
+const thirteenOnline=[...rows,...Array.from({length:10},(_,i)=>({...rows[0],name:"fixture-"+i}))];
 let readyModel;
 const idlePanel={bind(target,menu,model){readyModel=model;return false;},update(){}};
-start(hs,Image,idlePanel,(data,fresh)=>[{rows:[],expectedIdle:fresh&&data.some(p=>p.name==="local-backup"&&p.cronConfigured&&p.exitCode===0)?["local-backup"]:[]}]);
-answer(jobs.at(-1),[...rows,idleProcess]);
-assert.equal(item.title,"3/4");assert.equal(item.icon.name,"server.rack");
-assert.equal(readyModel().state.label,"No alerts");assert.ok(readyModel().footer.includes("PM2 3/4 online"));
+start(hs,Image,idlePanel,(data,fresh)=>[projectFixtureLocalBackup(idleObservation,data,fresh,at),{rows:appRows}]);
+answer(jobs.at(-1),[...thirteenOnline,idleProcess]);
+assert.equal(item.title,"14/14");assert.equal(item.icon.name,"server.rack");
+assert.equal(readyModel().state.label,"No alerts");assert.ok(readyModel().footer.includes("PM2 14/14 ready"));
+assert.match(item.tooltip,/14\/14 ready/);assert.match(item.rows[0].title,/14\/14 ready/);
 assert.ok(item.rows.some(r=>r.title.startsWith("✓ idle  local-backup")));
-ticks.at(-1)();answer(jobs.at(-1),[...rows,{...idleProcess,pm2_env:{...idleProcess.pm2_env,exit_code:1}}]);
-assert.equal(item.icon.name,"exclamationmark.triangle");assert.equal(readyModel().state.label,"Attention");
+appRows=[{tone:"warning",value:"Review"}];
+ticks.at(-1)();answer(jobs.at(-1),[...thirteenOnline,idleProcess]);
+assert.equal(item.title,"14/14");assert.equal(item.icon.name,"exclamationmark.triangle");assert.equal(readyModel().state.label,"Attention");
+appRows=[];
+for(const [observation,worker] of [
+ [{receipt:healthyReceipt,lock:false},{...idleProcess,pm2_env:{...idleProcess.pm2_env,exit_code:1}}],
+ [{receipt:healthyReceipt,lock:false},{...idleProcess,pm2_env:{...idleProcess.pm2_env,status:"errored"}}],
+ [{receipt:{...healthyReceipt,status:"partial"},lock:false},idleProcess],
+ [{receipt:{...healthyReceipt,finishedAt:at-37*3600000},lock:false},idleProcess],
+ [{receipt:healthyReceipt,lock:null},idleProcess],
+ [{receipt:null,lock:false},idleProcess]
+]){
+ idleObservation=observation;ticks.at(-1)();answer(jobs.at(-1),[...thirteenOnline,worker]);
+ assert.equal(item.title,"13/14");assert.match(readyModel().footer,/13\/14 ready/);
+ assert.equal(readyModel().state.label,"Attention");assert.equal(item.icon.name,"exclamationmark.triangle");
+ assert.ok(!item.rows.some(r=>r.title.startsWith("✓ idle  local-backup")));
+}
+idleObservation={receipt:healthyReceipt,lock:false};
+ticks.at(-1)();answer(jobs.at(-1),thirteenOnline);
+assert.equal(item.title,"13/13");assert.equal(readyModel().state.label,"Attention");
+ticks.at(-1)();timeouts.at(-1)();
+assert.equal(item.title,"—");assert.equal(readyModel().state.label,"Stale");assert.ok(!readyModel().footer.includes(" ready"));
 console.log("Finite job idle presentation PASS");
 
 const diagnostic=helper({data:[{name:"local-backup",pm2_env:{status:"stopped",exit_code:0,cron_restart:"0 3 * * *",pm_out_log_path:"/fixture/.pm2/logs/local-backup-out.log",pm_err_log_path:"/fixture/.pm2/logs/local-backup-error.log",env:{SECRET:"private"}},monit:{cpu:0,memory:0}},{...rows[0],pm2_env:{...rows[0].pm2_env,pm_out_log_path:"/private/other.log"}}]});
@@ -96,7 +122,7 @@ const allProcesses=groups.flatMap(g=>g.services.map(([name])=>name==="local-back
 start(hs,Image,productPanel,project);answer(jobs.at(-1),allProcesses);
 let view=productModel();
 assert.equal(view.state.label,"Attention");assert.equal(view.sections.flatMap(s=>s.rows).length,12);
-assert.ok(view.footer.includes("PM2 9/10 online"));
+assert.ok(view.footer.includes("PM2 10/10 ready"));
 assert.equal(view.sections.find(s=>s.id==="backup").rows[0].value,"Blocked");
 assert.ok(view.sections.find(s=>s.id==="backup").rows[0].compactDetail.includes("credentials missing"));
 assert.equal(view.sections.find(s=>s.id==="ferma").rows.find(r=>r.jobId==="enrich").action.reason,"vArc Publisher unavailable");
