@@ -106,7 +106,7 @@ backupState="complete";ticks.at(-1)();answer(jobs.at(-1),allProcesses);assert.eq
 publisherReady=true;ticks.at(-1)();answer(jobs.at(-1),allProcesses);assert.equal(productModel().state.label,"Status unknown");assert.equal(item.icon.name,"questionmark.circle");
 const collection={version:1,job:"telegram-collector",observedAt:fixtureAt-1000,status:"reconciled",written:7,failed:0},publication={version:1,job:"knowledge",observedAt:fixtureAt-1000,status:"reconciled",created:2,failed:0};
 ticks.at(-1)();answer(jobs.at(-1),allProcesses,{collection,publication});assert.equal(productModel().state.label,"No alerts");assert.equal(item.icon.name,"server.rack");
-assert.equal(productModel().sections.find(s=>s.id==="data-pipes").rows[0].metrics[0].value,"7");
+assert.equal(productModel().sections.find(s=>s.id==="data-pipes").rows[0].jobStatus,"7 messages collected");
 ticks.at(-1)();answer(jobs.at(-1),allProcesses.filter(p=>p.name!=="data-pipes-wake"),{collection,publication});assert.equal(productModel().sections.find(s=>s.id==="data-pipes").rows[0].value,"Last OK");assert.equal(productModel().sections.find(s=>s.id==="data-pipes").rows[2].value,"Not registered");
 ticks.at(-1)();answer(jobs.at(-1),[],{collection,publication},42);assert.equal(productModel().state.label,"Stale");assert.equal(productModel().sections.find(s=>s.id==="data-pipes").rows[0].value,"Last OK");
 console.log("PM2 product composition PASS");

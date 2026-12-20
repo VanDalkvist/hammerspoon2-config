@@ -1,9 +1,9 @@
 // Read-only consumer of source-owned event outcome receipts and PM2 wake admission.
 const definitions=Object.freeze({
  "telegram-collector":{label:"Collection",counts:[["written","written"],["failed","failed"]]},
- knowledge:{label:"Publication",counts:[["created","created"],["updated","updated"],["unchanged","unchanged"],["failed","failed"],["oversized","oversized"]],extra:["records"]}
+ knowledge:{label:"Publication",counts:[["created","created"],["updated","updated"],["unchanged","unchanged"],["failed","failed"],["oversized","oversized"]]}
 });
-const statuses=Object.freeze({reconciled:["Last OK","normal"],partial:["Partial","warning"],disabled:["Disabled","normal"],unknown:["Unconfirmed","warning"]});
+const statusLabels=Object.freeze({reconciled:"Last OK",partial:"Partial",disabled:"Disabled",unknown:"Unconfirmed"});
 const stamp=n=>Number.isSafeInteger(n)&&n>=0&&n<=8640000000000000;
 function parseEventReceipt(raw,job){
  const keys=job==="telegram-collector"?["written","failed"]:job==="knowledge"?["records","created","updated","unchanged","failed","oversized"]:null;
@@ -31,51 +31,65 @@ function parseOperationIssues(issues){
 const clock=t=>new Date(t).toLocaleString([],{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"});
 const time=t=>new Date(t).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
 const fmt=n=>n.toLocaleString("en-US");
+const quantity=(n,unit)=>fmt(n)+" "+unit+(n===1?"":"s");
 function resultRow(job,receipt,now,issue){
  const def=definitions[job],label=def.label;
  if(!receipt||receipt.observedAt>now+90000){
   const state=receipt?"Invalid run time":typeof issue==="string"&&Object.hasOwn(issueLabels,issue)?issueLabels[issue]:"Run result unavailable";
-  return {label,value:state,jobStatus:state,tone:"unknown",detail:"No usable terminal result for the latest automatic run",compactDetail:"",metrics:[]};
+  return {label,value:state,jobStatus:state,tone:"unknown",detail:"No usable terminal result for the latest automatic run",compactDetail:""};
  }
- const [value,tone]=statuses[receipt.status];
- const nothing=receipt.status==="reconciled"?(job==="telegram-collector"&&receipt.written===0?"0 messages written":
-   job==="knowledge"&&receipt.created===0&&receipt.updated===0?"No changes published":null):null;
- const counts=def.counts.filter(([k])=>Object.hasOwn(receipt,k)&&(receipt[k]>0||k==="written"||k==="created")).map(([k,unit])=>receipt[k]+" "+unit);
- const parts=[...counts,clock(receipt.observedAt)];
- const old=now-receipt.observedAt>900000;
- const short=[...(old?[value]:[]),...parts];
- const codes=receipt.failureCodes||[];
- return {label,value:old?"Stale result":value,tone:old?"warning":tone,
-  detail:[...short,...codes,"Last automatic run"].join(" · "),
-  jobStatus:old?"Older result":receipt.status==="reconciled"?(nothing||"Done"):receipt.status==="unknown"?"Run unconfirmed":value,
-  metrics:job==="telegram-collector"?(receipt.written===undefined?[]:[{label:"Messages · last sync",value:fmt(receipt.written)}]):[
-   ...(receipt.records===undefined?[]:[{label:"Records · last sync",value:fmt(receipt.records)}]),
-   ...(receipt.created===undefined||receipt.updated===undefined?[]:[{label:"Created / updated",value:fmt(receipt.created)+" / "+fmt(receipt.updated)}])
-  ],
-  compactDetail:[(receipt.failed||0)>0?fmt(receipt.failed)+" failed":null,"Last "+time(receipt.observedAt)].filter(Boolean).join(" · ")};
+ const {status,observedAt,failed}=receipt;
+ const old=now-observedAt>900000;
+ const collection=job==="telegram-collector";
+ let jobStatus=status==="disabled"?"Disabled":status==="unknown"?"Run result unconfirmed":collection?"Collection complete":"Publication complete";
+ let reason=null;
+ if(status==="partial"||status==="reconciled"){
+  if(collection){
+   if(receipt.written!==undefined)jobStatus=quantity(receipt.written,"message")+" collected";
+   else if(status==="partial")jobStatus="Incomplete collection";
+   if(status==="partial")reason=failed>0?quantity(failed,"source")+" failed":failed===0?"Page limit reached":"Incomplete pass";
+  }else{
+   const changes=[receipt.created>0?fmt(receipt.created)+" created":null,receipt.updated>0?fmt(receipt.updated)+" updated":null].filter(Boolean).join(" · ");
+   if(changes)jobStatus=changes;
+   else if(status==="partial")jobStatus="Incomplete publication";
+   else if(receipt.created===0&&receipt.updated===0)jobStatus="No changes published";
+   if(status==="partial")reason=failed>0?quantity(failed,"record")+" failed":changes?"Incomplete publication":null;
+  }
+ }
+ const when=(old?"Older result ":status==="unknown"?"Last attempt ":"Last ")+time(observedAt);
+ const counts=def.counts.filter(([key])=>receipt[key]>0).map(([key,unit])=>fmt(receipt[key])+" "+unit);
+ const tone=old||status==="unknown"||status==="partial"&&(!collection||failed!==0)?"warning":"normal";
+ return {label,value:old?"Stale result":statusLabels[status],jobStatus,tone,
+  detail:[clock(observedAt),...counts,...(receipt.failureCodes||[])].join(" · "),
+  compactDetail:[when,reason].filter(Boolean).join(" · ")};
 }
 function wakeRow(process,fresh,now){
  const label="Schedule";
  if(!fresh)return {label,value:"PM2 status unavailable",tone:"unknown"};
  if(!process)return {label,value:"Not registered",tone:"warning"};
- if(process.status!=="online")return {label,value:"Offline",tone:"warning",detail:"Process "+process.status};
+ if(process.status!=="online")return {label,value:"Offline",tone:"warning",detail:"Process "+process.status,compactDetail:"Check the PM2 wake process"};
  const receipt=process.wakeReceipt;
  if(!receipt||!stamp(receipt.nextAt)||receipt.nextAt>now+390000)return {label,value:"Schedule result unavailable",tone:"unknown",detail:"Latest scheduled request unavailable",compactDetail:""};
- const detail=[["Collect",receipt.collect],["Publish",receipt.publish]].sort((a,b)=>Number(a[1]==="accepted")-Number(b[1]==="accepted")).map(([label,status])=>label+" "+status).join(" · ");
- if(now>receipt.nextAt+90000)return {label,value:"Next tick overdue",tone:"warning",detail,compactDetail:detail};
- const next=new Date(receipt.nextAt).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});
- const unconfirmed=receipt.collect!=="accepted"||receipt.publish!=="accepted";
- return {label,value:unconfirmed?"Wake unconfirmed":"Requests accepted",jobStatus:unconfirmed?"Request unconfirmed":"Scheduled",tone:unconfirmed?"warning":"normal",detail:detail+" · Next "+next,compactDetail:(unconfirmed?detail+" · ":"")+"Next "+next};
+ const detail="Collection "+receipt.collect+" · Publication "+receipt.publish;
+ if(now>receipt.nextAt+90000)return {label,value:"Next tick overdue",tone:"warning",detail,compactDetail:"Check the PM2 wake process"};
+ const next="Next "+new Date(receipt.nextAt).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});
+ const missing=[receipt.collect!=="accepted"?"Collection":null,receipt.publish!=="accepted"?"Publication":null].filter(Boolean);
+ const warning=missing.length===2?"Both requests unconfirmed":missing.length===1?missing[0]+" request unconfirmed":null;
+ return {label,value:warning?"Wake unconfirmed":"Requests accepted",jobStatus:next,tone:warning?"warning":"normal",
+  detail:detail+" · "+next,compactDetail:warning?warning+" · Check Runtime if it repeats":""};
+}
+function historyNote(c){
+ if(!c)return undefined;
+ const remaining=c.initializing+c.newSources;
+ const pending=remaining>0?"History not ready · "+quantity(remaining,"source"):null;
+ const blocked=c.blocked>0?"History status unreadable · "+quantity(c.blocked,"source"):null;
+ return [pending,blocked].filter(Boolean).join(" · ")||undefined;
 }
 function projectDataPipes({collection,publication,issues},processes,fresh,now,overview=null){
- const collect=resultRow("telegram-collector",collection,now,issues?.collection),publish=resultRow("knowledge",publication,now,issues?.publication),c=overview?.collector;
- if(c){
-  collect.metrics=[{label:"Sources",value:fmt(c.sources)},{label:"History ready",value:fmt(c.checkpointed)+" / "+fmt(c.sources)},...collect.metrics];
-  collect.groups=c.groups.map(g=>({label:g.label,value:fmt(g.sources),unit:"sources"}));
-  if(c.blocked>0)collect.tone="warning";
-  collect.compactDetail=[c.initializing>0?fmt(c.initializing)+" initializing":null,c.newSources>0?fmt(c.newSources)+" awaiting first checkpoint":null,c.blocked>0?fmt(c.blocked)+" blocked":null,collect.compactDetail].filter(Boolean).join(" · ");
- }
- return {rows:[collect,publish,wakeRow(processes.find(p=>p.name==="data-pipes-wake"),fresh,now)]};
+ const collect=resultRow("telegram-collector",collection,now,issues?.collection),publish=resultRow("knowledge",publication,now,issues?.publication);
+ const c=overview?.collector;
+ if(c?.blocked>0)collect.tone="warning";
+ return {headingStatus:"",note:historyNote(c),rows:[collect,publish,wakeRow(processes.find(p=>p.name==="data-pipes-wake"),fresh,now)]};
 }
 
 // Native CLI adapter runs in existing short-lived Node sample. Only bounded projections leave it.
@@ -83,10 +97,9 @@ function parseVarcOverview(raw){
  const count=v=>Number.isSafeInteger(v)&&v>=0;
  const r=raw?.runtime,c=raw?.collector;
  const runtime=r&&["stopped","running-unverified","recovering-unverified","starting-or-stopping","unknown"].includes(r.state)&&["open","closed","unknown"].includes(r.composePort)?{state:r.state,composePort:r.composePort,profileMatches:[true,false,null].includes(r.profileMatches)?r.profileMatches:null}:null;
- const validLabel=v=>typeof v==="string"&&v.length>0&&v.length<=80&&!/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/.test(v);
  let collector=null;
- if(c&&[c.sources,c.checkpointed,c.initializing,c.newSources,c.blocked].every(count)&&c.checkpointed+c.initializing+c.newSources+c.blocked===c.sources&&Array.isArray(c.groups)&&c.groups.length<=1000&&c.groups.every(g=>validLabel(g.label)&&count(g.sources)&&g.sources<=c.sources)){
-  collector={sources:c.sources,checkpointed:c.checkpointed,initializing:c.initializing,newSources:c.newSources,blocked:c.blocked,groups:c.groups.map(g=>({label:g.label,sources:g.sources}))};
+ if(c&&[c.sources,c.checkpointed,c.initializing,c.newSources,c.blocked].every(count)&&c.checkpointed+c.initializing+c.newSources+c.blocked===c.sources){
+  collector={sources:c.sources,checkpointed:c.checkpointed,initializing:c.initializing,newSources:c.newSources,blocked:c.blocked};
  }
  return {runtime,collector};
 }
@@ -95,17 +108,7 @@ function readVarcOverview({load,home,env},parse){
  const read=args=>{try{return JSON.parse(execFileSync("varc",args,{encoding:"utf8",timeout:1500,maxBuffer:262144,env:{...env,HOME:home,VARC_EVENTS:"0"},stdio:["ignore","pipe","pipe"]}));}catch(_){return null;}};
  const runtime=read(["status","--json"]);
  const status=read(["telegram-collector","status"]);
- let collector=null;
- if(status&&Array.isArray(status.sourceSettings)&&status.sourceSettings.length<=1000){
-  const groups=new Map();
-  for(const s of status.sourceSettings){
-   if(s?.active!==true)continue;
-   const labels=Array.isArray(s.folders)&&s.folders.length?s.folders:[s.alias==="self"?"Self":"Other sources"];
-   for(const label of new Set(labels))if(typeof label==="string")groups.set(label,(groups.get(label)||0)+1);
-  }
-  collector={sources:status.sources,checkpointed:status.checkpointed,initializing:status.initializing,newSources:status.newSources,blocked:status.blocked,groups:[...groups].map(([label,sources])=>({label,sources}))};
- }
- return parse({runtime,collector});
+ return parse({runtime,collector:status});
 }
 function projectRuntime(overview){
  const r=overview?.runtime;

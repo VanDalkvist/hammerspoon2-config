@@ -7,8 +7,8 @@ const wake={name:"data-pipes-wake",status:"online",wakeReceipt:{nextAt:at+100000
 const raw=x=>JSON.stringify(x);
 const section=(collection=collect,publication=publish,process=wake,fresh=true)=>projectDataPipes({collection,publication},[process],fresh,at);
 let rows=section().rows;
-assert.equal(rows.length,3);assert.equal(rows[0].label,"Collection");assert.equal(rows[0].value,"Last OK");assert.equal(rows[0].tone,"normal");assert.equal(rows[0].metrics[0].value,"7");
-assert.equal(rows[1].value,"Partial");assert.equal(rows[1].tone,"warning");assert.equal(rows[1].metrics.length,0);assert.ok(rows[1].detail.includes("R2_PUT_OUTCOME_UNKNOWN"));
+assert.equal(rows.length,3);assert.equal(rows[0].label,"Collection");assert.equal(rows[0].value,"Last OK");assert.equal(rows[0].tone,"normal");assert.equal(rows[0].jobStatus,"7 messages collected");
+assert.equal(rows[1].value,"Partial");assert.equal(rows[1].tone,"warning");assert.equal(rows[1].jobStatus,"2 created");assert.ok(rows[1].detail.includes("R2_PUT_OUTCOME_UNKNOWN"));
 assert.equal(rows[2].value,"Requests accepted");assert.equal(rows[2].tone,"normal");
 assert.equal(section(null,null).rows[0].value,"Run result unavailable");
 assert.equal(section({...collect,observedAt:at-900001}).rows[0].value,"Stale result");
@@ -35,26 +35,74 @@ const calls=[];
 const overview=readVarcOverview({home:"/fixture",env:{},load:()=>({execFileSync:(bin,args,options)=>{calls.push(args);assert.equal(bin,"varc");assert.equal(options.timeout,1500);return JSON.stringify(args[0]==="status"?{state:"running-unverified",composePort:"open",profileMatches:true}:{sources:3,checkpointed:2,initializing:1,newSources:0,blocked:0,sourceSettings:[{alias:"self",active:true,chatId:123},{active:true,folders:["Games"],chatId:456},{active:true,folders:["Games"],chatId:789},{active:false,folders:["Games"]}]});}})},parseVarcOverview);
 assert.deepEqual(calls,[["status","--json"],["telegram-collector","status"]]);
 assert.equal(projectRuntime(overview).rows[0].value,"Running");
-assert.equal(overview.collector.groups[1].sources,2);assert.ok(!JSON.stringify(overview).includes("chatId"));
+assert.deepEqual(overview.collector,{sources:3,checkpointed:2,initializing:1,newSources:0,blocked:0});assert.doesNotMatch(JSON.stringify(overview),/chatId|Games|self/);
 const grouped=projectDataPipes({collection:collect,publication:publish},[wake],true,at,overview);
-assert.deepEqual(grouped.rows[0].metrics.slice(0,2),[{label:"Sources",value:"3"},{label:"History ready",value:"2 / 3"}]);
-assert.equal(grouped.rows[0].groups[1].label,"Games");
+assert.equal(grouped.note,"History not ready · 1 source");
 assert.equal(parseVarcOverview({collector:{sources:1,checkpointed:2}}).collector,null);
 
 const {renderPanel}=require("../modules/menu-ui.js");
 const mixed={...wake,wakeReceipt:{...wake.wakeReceipt,collect:"accepted",publish:"unconfirmed"}};
-for(const [state,detail] of [["initializing","1 initializing"],["newSources","1 awaiting first checkpoint"],["blocked","1 blocked"]]){
+for(const [state,detail] of [["initializing","History not ready · 1 source"],["newSources","History not ready · 1 source"],["blocked","History status unreadable · 1 source"]]){
  const collector={sources:26,checkpointed:25,initializing:0,newSources:0,blocked:0,[state]:1,groups:[{label:"Self",sources:1},{label:"GoTo GameDev",sources:25}]};
- const {rows}=projectDataPipes({collection:null,publication:null,issues:{collection:"no_receipt",publication:"store_unavailable"}},[mixed],true,at,{collector});
- assert.equal(rows[0].jobStatus,"No recorded run");assert.equal(rows[0].compactDetail,detail);
- assert.deepEqual(rows[0].metrics,[{label:"Sources",value:"26"},{label:"History ready",value:"25 / 26"}]);
- assert.equal(rows[1].jobStatus,"Run history unavailable");assert.deepEqual(rows[1].metrics,[]);
- assert.equal(rows[2].jobStatus,"Request unconfirmed");assert.match(rows[2].compactDetail,/^Publish unconfirmed · Collect accepted · Next /);
- const html=renderPanel({title:"Services",layout:"services",sections:[{title:"Data Pipes",rows}]});
- assert.match(html,/Run history unavailable/);assert.match(html,/Publish unconfirmed · Collect accepted · Next /);
+ const {rows,note}=projectDataPipes({collection:null,publication:null,issues:{collection:"no_receipt",publication:"store_unavailable"}},[mixed],true,at,{collector});
+ assert.equal(rows[0].jobStatus,"No recorded run");assert.equal(note,detail);
+ assert.equal(rows[1].jobStatus,"Run history unavailable");assert.equal(rows[1].compactDetail,"");
+ assert.match(rows[2].jobStatus,/^Next /);assert.match(rows[2].compactDetail,/^Publication request unconfirmed · Check Runtime if it repeats$/);
+ const html=renderPanel({title:"Services",layout:"services",sections:[{title:"Data Pipes",note,rows}]});
+ assert.match(html,/Run history unavailable/);assert.match(html,/Publication request unconfirmed · Check Runtime if it repeats/);
  assert.doesNotMatch(html,/Records · last sync|Messages · last sync|>Check</);
 }
-assert.equal(section({...collect,written:0}).rows[0].jobStatus,"0 messages written");
+assert.equal(section({...collect,written:0}).rows[0].jobStatus,"0 messages collected");
 assert.equal(section(collect,{...publish,status:"reconciled",records:0,created:0,updated:0,failed:0}).rows[1].jobStatus,"No changes published");
 const {parseOperationIssues}=require("../modules/data-pipes-status/index.js");
 assert.deepEqual(parseOperationIssues({collection:"reader_missing",publication:"/private/raw",other:"no_receipt"}),{collection:"reader_missing"});
+
+{
+const assert=require("node:assert/strict");
+const {projectDataPipes}=require("../modules/data-pipes-status/index.js");
+const {renderPanel}=require("../modules/menu-ui.js");
+const at=1700000000000;
+const wake={name:"data-pipes-wake",status:"online",wakeReceipt:{nextAt:at+60000,collect:"accepted",publish:"accepted"}};
+const collect={job:"telegram-collector",observedAt:at-1000,status:"partial",written:31,failed:0};
+const publish={job:"knowledge",observedAt:at-2000,status:"reconciled",records:3484,created:0,updated:0,failed:0};
+const collector={sources:26,checkpointed:25,initializing:1,newSources:0,blocked:0,groups:[{label:"Fixture folder",sources:26}]};
+function rows(c=collect,p=publish,w=wake,history=collector){
+ return projectDataPipes({collection:c,publication:p},w?[w]:[],true,at,{collector:history}).rows;
+}
+function html(r,note){return renderPanel({title:"Services",layout:"services",sections:[{title:"Data Pipes",note,rows:r}]});}
+const section=projectDataPipes({collection:collect,publication:publish},[wake],true,at,{collector});
+const result=rows();
+assert.deepEqual(result.map(r=>r.label),["Collection","Publication","Schedule"]);
+assert.equal(section.note,"History not ready · 1 source");
+assert.equal(section.headingStatus,"");
+assert.equal(result[0].jobStatus,"31 messages collected");
+assert.match(result[0].compactDetail,/^Last .* · Page limit reached$/);
+assert.equal(result[1].jobStatus,"No changes published");
+assert.match(result[2].jobStatus,/^Next /);
+const {projectSections}=require("../modules/service-sections.js");
+const scoped=projectSections([wake],true,{"data-pipes":()=>section}).find(s=>s.id==="data-pipes");
+assert.equal(scoped.note,section.note);assert.equal(scoped.headingStatus,"");
+const visible=html(scoped.rows,scoped.note);
+assert.doesNotMatch(visible,/25 \/ 26|(?:3,484|3484)|0 \/ 0|Fixture folder|initializing|job-stat"><dt>Sources/);
+assert.match(visible,/History not ready · 1 source/);
+assert.match(visible,/31 messages collected/);
+assert.equal(projectDataPipes({collection:collect,publication:publish},[wake],true,at,{collector:{...collector,checkpointed:26,initializing:0}}).note,undefined);
+const failed=rows({...collect,failed:1});
+assert.match(failed[0].compactDetail,/1 source failed/);
+assert.doesNotMatch(failed[0].compactDetail,/Page limit reached/);
+assert.match(rows({...collect,failed:undefined})[0].compactDetail,/Incomplete pass/);
+assert.equal(rows({...collect,observedAt:at-900001})[0].jobStatus,"31 messages collected");
+assert.match(rows({...collect,observedAt:at-900001})[0].compactDetail,/^Older result /);
+assert.equal(rows({...collect,status:"unknown"})[0].jobStatus,"Run result unconfirmed");
+assert.equal(rows(collect,{...publish,created:2,updated:1})[1].jobStatus,"2 created · 1 updated");
+assert.equal(rows(collect,{...publish,status:"partial"})[1].jobStatus,"Incomplete publication");
+assert.equal(rows(null,null)[0].jobStatus,"Run result unavailable");
+const mixed=rows(collect,publish,{...wake,wakeReceipt:{...wake.wakeReceipt,collect:"unconfirmed"}});
+assert.match(mixed[2].jobStatus,/^Next /);
+assert.match(mixed[2].compactDetail,/^Collection request unconfirmed · Check Runtime if it repeats$/);
+const neither=rows(collect,publish,{...wake,wakeReceipt:{...wake.wakeReceipt,collect:"unconfirmed",publish:"unconfirmed"}});
+assert.match(neither[2].compactDetail,/^Both requests unconfirmed/);
+assert.equal(rows(collect,publish,null)[2].value,"Not registered");
+console.log("Outcome-first Data Pipes fixtures PASS");
+
+}

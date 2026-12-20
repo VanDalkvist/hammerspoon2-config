@@ -27,7 +27,7 @@ function projectSections(processes,fresh,projectors={},definitions=groups){
   const own=projectors[g.id];
   const projected=typeof own==="function"?own(members,fresh):null;
   const rows=projected?projected.rows:g.services.map(([name,label])=>serviceRow(name,label,members,fresh));
-  return {id:g.id,title:g.title,headingStatus:projected?.headingStatus??(fresh?online+"/"+names.length:"—"),headingTone:projected?.headingTone??(!fresh?"unknown":online===names.length?"normal":"warning"),...(projected?.expectedIdle?{expectedIdle:projected.expectedIdle}:{}),rows};
+  return {id:g.id,title:g.title,headingStatus:projected?.headingStatus??(fresh?online+"/"+names.length:"—"),headingTone:projected?.headingTone??(!fresh?"unknown":online===names.length?"normal":"warning"),...(projected?.expectedIdle?{expectedIdle:projected.expectedIdle}:{}),...(projected?.note?{note:projected.note}:{}),rows};
  });
  const unassigned=processes.filter(p=>!used.has(p.name));
  if(unassigned.length)sections.push({id:"other",title:"Other",headingStatus:String(unassigned.length),headingTone:"warning",rows:unassigned.map(p=>serviceRow(p.name,p.name,unassigned,fresh))});
