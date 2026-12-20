@@ -19,8 +19,8 @@ function parseJobCatalog(raw){
    const manual=def.command==="enrich";
    if(manual&&enrichmentSeen)return null;
    if(manual)enrichmentSeen=true;
-   if(manual?(def.cadence!=="manual"||def.period!==undefined):(def.cadence!=="hourly"||typeof def.period!=="string"||!/^[1-9][0-9]{0,3}d$/.test(def.period)))return null;
-   jobs.push({id,command:def.command,manual,period:def.period,manualStart:def.manualStart===true,label:labels[def.command]+(def.period?" "+def.period:"")});
+   if(manual?(!["manual","twice_daily"].includes(def.cadence)||def.period!==undefined):(def.cadence!=="hourly"||typeof def.period!=="string"||!/^[1-9][0-9]{0,3}d$/.test(def.period)))return null;
+   jobs.push({id,command:def.command,manual,cadence:def.cadence,period:def.period,manualStart:def.manualStart===true,label:labels[def.command]+(def.period?" "+def.period:"")});
   }
   return jobs;
  }catch(_){return null;}
@@ -77,7 +77,15 @@ function projectJobs(jobs,read,processes,fresh,now=Date.now(),action=null,copy=n
     const order={import:0,snapshot:1,enrich:2};
     const rows=[...jobs].sort((a,b)=>order[a.command]-order[b.command]).map(job=>{
         const {id,command,label,manualStart}=job;
-        if(command==="enrich")return {...projectEnrichment(enrichment,manualStart?action:null,now,id),jobId:id,label};
+        if(command==="enrich"){
+          const row={...projectEnrichment(enrichment,manualStart?action:null,now,id),jobId:id,label};
+          if(job.cadence!=="twice_daily"||!fresh||!processes.some(p=>p.name==="ferma-"+id&&p.status==="online"))return row;
+          let schedule=null;
+          try{schedule=parseStatus(read(id),{...job,manual:false});}catch(_){}
+          if(!schedule||schedule.intervalMinutes!==720||schedule.nextAt<=now||!Number.isFinite(new Date(schedule.nextAt).getTime()))return row;
+          return {...row,detail:row.detail+" · Next slot "+dateClock(schedule.nextAt),
+            compactDetail:[row.compactDetail,"Next "+clock(schedule.nextAt)].filter(Boolean).join(" · ")};
+        }
         const button=reason=>{
          const run=manualStart&&action?action(id,reason,runIdentity,command):null;
          return {jobId:id,groupTitle:labels[command],compactPeriod:job.period,

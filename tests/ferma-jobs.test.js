@@ -94,3 +94,27 @@ assert.equal(noPath.run,undefined);
 // A future configured period cannot adopt an old unscoped receipt under a reused id.
 const retargeted=parseJobCatalog(JSON.stringify({import:{command:"import",cadence:"hourly",period:"90d"}}));
 assert.equal(find(projectJobs(retargeted,()=>state("import","running",{commits:12}),all,true,at,manual),"import").value,"Status unavailable");
+
+{
+ const scheduledCatalog={...catalog,enrich:{...catalog.enrich,cadence:"twice_daily"}};
+ const scheduled=parseJobCatalog(JSON.stringify(scheduledCatalog));
+ assert.equal(scheduled.find(j=>j.command==="enrich").label,"Enrichment");
+ assert.equal(parseJobCatalog(JSON.stringify({...scheduledCatalog,enrich:{...scheduledCatalog.enrich,period:"30d"}})),null);
+ const receipt=state("enrich","waiting",{},{intervalMinutes:720});
+ const show=(jobReceipt=receipt,procs=all,fresh=true)=>projectJobs(scheduled,id=>id==="enrich"?jobReceipt:null,procs,fresh,at,manual,null,{inventory,run});
+ const displayed=show(), enrichment=find(displayed,"enrich");
+ assert.equal(displayed.rows.length,all.length);
+ assert.equal(enrichment.jobStatus,"Running");
+ assert.equal(enrichment.action.reason,"Already running");
+ assert.match(enrichment.compactDetail,/^161 \/ 500 verified · Next /);
+ assert.equal(enrichment.compactPeriod,undefined);
+ assert.ok(enrichment.detail.includes("Next slot"));
+ const {renderPanel}=require("../modules/menu-ui.js");
+ const html=renderPanel({title:"Services",layout:"services",sections:[{title:"Ferma",rows:displayed.rows}]});
+ assert.match(html,/161 \/ 500 verified · Next /);
+ for(const bad of [null,state("enrich","waiting"),state("other","waiting",{},{intervalMinutes:720}),state("enrich","waiting",{},{intervalMinutes:720,nextAt:at-1}),state("enrich","waiting",{},{intervalMinutes:720,period:"30d"})]){
+  assert.equal(find(show(bad),"enrich").compactDetail,"161 / 500 verified");
+ }
+ assert.equal(find(show(receipt,all,false),"enrich").compactDetail,"161 / 500 verified");
+ assert.equal(find(show(receipt,all.filter(p=>p.name!=="ferma-enrich")),"enrich").compactDetail,"161 / 500 verified");
+}
