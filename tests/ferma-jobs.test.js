@@ -118,3 +118,14 @@ assert.equal(find(projectJobs(retargeted,()=>state("import","running",{commits:1
  assert.equal(find(show(receipt,all,false),"enrich").compactDetail,"161 / 500 verified");
  assert.equal(find(show(receipt,all.filter(p=>p.name!=="ferma-enrich")),"enrich").compactDetail,"161 / 500 verified");
 }
+
+{
+ const legacy=jobs.find(j=>j.command==="enrich");
+ const noSchedule=state("enrich","waiting",{},{nextAt:null,intervalMinutes:null});
+ assert.equal(parseStatus(noSchedule,legacy),null,"the receipt parser accepts timed rows only");
+ const section=projectJobs([legacy],()=>assert.fail("old Enrich manifest never reads a scheduler receipt"),all,true,at,manual,null,{inventory,run});
+ const row=find(section,"enrich");
+ assert.equal(row.jobStatus,"Running");
+ assert.equal(row.action.reason,"Already running");
+ assert.equal(row.compactDetail,"161 / 500 verified");
+}

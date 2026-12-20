@@ -16,11 +16,11 @@ function parseJobCatalog(raw){
   let enrichmentSeen=false;
   for(const [id,def] of entries){
    if(!safeId(id)||!def||!Object.hasOwn(labels,def.command)||!(def.manualStart===undefined||typeof def.manualStart==="boolean"))return null;
-   const manual=def.command==="enrich";
-   if(manual&&enrichmentSeen)return null;
-   if(manual)enrichmentSeen=true;
-   if(manual?(!["manual","twice_daily"].includes(def.cadence)||def.period!==undefined):(def.cadence!=="hourly"||typeof def.period!=="string"||!/^[1-9][0-9]{0,3}d$/.test(def.period)))return null;
-   jobs.push({id,command:def.command,manual,cadence:def.cadence,period:def.period,manualStart:def.manualStart===true,label:labels[def.command]+(def.period?" "+def.period:"")});
+   const enrich=def.command==="enrich";
+   if(enrich&&enrichmentSeen)return null;
+   if(enrich)enrichmentSeen=true;
+   if(enrich?(!["manual","twice_daily"].includes(def.cadence)||def.period!==undefined):(def.cadence!=="hourly"||typeof def.period!=="string"||!/^[1-9][0-9]{0,3}d$/.test(def.period)))return null;
+   jobs.push({id,command:def.command,cadence:def.cadence,period:def.period,manualStart:def.manualStart===true,label:labels[def.command]+(def.period?" "+def.period:"")});
   }
   return jobs;
  }catch(_){return null;}
@@ -38,7 +38,7 @@ function parseStatus(raw,job){
     if(typeof raw!=="string"||raw.length>16384)return null;
     try{
         const s=JSON.parse(raw);
-        if(s.version!==1||s.job!==job.id||!Object.hasOwn(statusNames,s.status)||n(s.updatedAt)===null||(job.manual?(s.nextAt!==null||s.intervalMinutes!==null):(n(s.nextAt)===null||n(s.intervalMinutes)===null||s.intervalMinutes===0))||!s.counts||typeof s.counts!=="object")return null;
+        if(s.version!==1||s.job!==job.id||!Object.hasOwn(statusNames,s.status)||n(s.updatedAt)===null||(n(s.nextAt)===null||n(s.intervalMinutes)===null||s.intervalMinutes===0)||!s.counts||typeof s.counts!=="object")return null;
         // Older monthly receipts omit both fields; a present conflicting value is never monthly evidence.
         if(s.scheduledPeriod!==undefined?s.scheduledPeriod!==job.period:
           job.period!==undefined&&job.period!=="30d")return null;
@@ -81,7 +81,7 @@ function projectJobs(jobs,read,processes,fresh,now=Date.now(),action=null,copy=n
           const row={...projectEnrichment(enrichment,manualStart?action:null,now,id),jobId:id,label};
           if(job.cadence!=="twice_daily"||!fresh||!processes.some(p=>p.name==="ferma-"+id&&p.status==="online"))return row;
           let schedule=null;
-          try{schedule=parseStatus(read(id),{...job,manual:false});}catch(_){}
+          try{schedule=parseStatus(read(id),job);}catch(_){}
           if(!schedule||schedule.intervalMinutes!==720||schedule.nextAt<=now||!Number.isFinite(new Date(schedule.nextAt).getTime()))return row;
           return {...row,detail:row.detail+" · Next slot "+dateClock(schedule.nextAt),
             compactDetail:[row.compactDetail,"Next "+clock(schedule.nextAt)].filter(Boolean).join(" · ")};
@@ -97,10 +97,10 @@ function projectJobs(jobs,read,processes,fresh,now=Date.now(),action=null,copy=n
         if(!fresh)return {...button("PM2 status unavailable"),label,value:"PM2 unknown",jobStatus:"Unknown",compactDetail:"",tone:"unknown",detail:s?"Last recorded: "+statusNames[s.status]:"No verified supervisor observation"};
         if(!process||process.status!=="online")return {...button("Scheduler offline"),label,value:process?"Offline":"Not installed",jobStatus:process?"Offline":"Not installed",compactDetail:"",tone:process?"warning":"unknown",detail:s?"Last recorded: "+statusNames[s.status]:"No active scheduler"};
         if(!s)return {...button("Scheduler receipt unavailable"),label,value:"Status unavailable",jobStatus:"Unknown",compactDetail:"",tone:"unknown",detail:"Supervisor online · no valid receipt"};
-        if(s.nextAt!==null&&now>s.nextAt+90000)return {...button("Scheduler receipt stale"),label,value:"Status stale",jobStatus:"Stale",compactDetail:"",tone:"warning",detail:"Supervisor online · last recorded "+statusNames[s.status]};
+        if(now>s.nextAt+90000)return {...button("Scheduler receipt stale"),label,value:"Status stale",jobStatus:"Stale",compactDetail:"",tone:"warning",detail:"Supervisor online · last recorded "+statusNames[s.status]};
         const c=s.counts;
         const tone=s.hold||["failed","interrupted"].includes(s.status)?"critical":["paused","deferred","review"].includes(s.status)||c.failed>0?"warning":"normal";
-        let value=s.hold?"On hold":s.nextAt===null&&s.status==="waiting"?"Manual idle":s.status==="paused"&&s.cooldownUntil>now?"Cooldown":statusNames[s.status],ratio=null;
+        let value=s.hold?"On hold":s.status==="paused"&&s.cooldownUntil>now?"Cooldown":statusNames[s.status],ratio=null;
         const jobStatus=value;
         let jobMetric=null;
         const parts=[];
@@ -114,7 +114,7 @@ function projectJobs(jobs,read,processes,fresh,now=Date.now(),action=null,copy=n
         if(s.finishedAt!==null)parts.push("Last "+dateClock(s.finishedAt));
         if(s.hold)parts.push("Reconcile before resume");
         else if(s.cooldownUntil!==null&&s.cooldownUntil>now)parts.push("Cooldown until "+clock(s.cooldownUntil));
-        else parts.push(s.nextAt===null?"Manual only":"Next slot "+dateClock(s.nextAt));
+        else parts.push("Next slot "+dateClock(s.nextAt));
         const short=[];
         if(command==="import"&&c.commits!==null)short.push(c.commits.toLocaleString("en-US")+" commits");
         if(command==="import"&&c.failed>0)short.push(f(c.failed)+" errors");
@@ -127,7 +127,7 @@ function projectJobs(jobs,read,processes,fresh,now=Date.now(),action=null,copy=n
                 if(command==="import")short.push("Last "+clock(s.finishedAt));
                 else if(s.status!=="complete")short.push((s.status==="idle"?"Checked ":"Last attempt ")+clock(s.finishedAt));
             }
-            if(s.nextAt!==null)short.push("Next "+clock(s.nextAt));
+            short.push("Next "+clock(s.nextAt));
         }
         return {...button(!s.manualReady?"Update scheduler":s.status==="running"?"Already running":s.hold?"Reconcile before resume":s.cooldownUntil>now?"Quota cooldown":null),label,value,jobStatus,...(jobMetric?{jobMetric,metricSuffix:"repos"}:command==="snapshot"&&s.status==="complete"&&s.finishedAt!==null?{jobMetric:clock(s.finishedAt),metricSuffix:"published"}:{}),tone,ratio,runIdentity,detail:parts.join(" · "),compactDetail:short.join(" · ")};
     });
