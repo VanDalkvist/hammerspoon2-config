@@ -33,8 +33,17 @@ function readWakeReceipt({fs,path,uid,pmhome,filename,allocate}){
 // Owner workspace composition: use the native Ferma public API.
 function readFermaEnrichment({load,home}){
  try{
-  const path=load("node:path"),{createRequire}=load("node:module");
-  const product=createRequire(path.join(home,"Projects","ferma","package.json"))("ferma/audit");
+  const path=load("node:path"),{createRequire}=load("node:module"),{realpathSync,readFileSync}=load("node:fs");
+  const base=path.join(home,".local","share","ferma");
+  const releases=realpathSync(path.join(base,"releases")),prefix=realpathSync(path.join(base,"active"));
+  const revision=path.relative(releases,prefix);
+  if(!/^[a-f0-9]{40}$/.test(revision)||prefix!==path.join(releases,revision))return null;
+  const root=path.join(prefix,"node_modules","ferma"),manifest=path.join(root,"package.json");
+  if(realpathSync(root)!==root||realpathSync(manifest)!==manifest||JSON.parse(readFileSync(manifest,"utf8")).name!=="ferma")return null;
+  const managed=createRequire(manifest),entry=realpathSync(managed.resolve("ferma/audit"));
+  const relative=path.relative(root,entry);
+  if(!relative||path.isAbsolute(relative)||relative===".."||relative.startsWith(".."+path.sep))return null;
+  const product=managed(entry);
   return product.createEnrichmentStatus()();
  }catch(_){return null;}
 }

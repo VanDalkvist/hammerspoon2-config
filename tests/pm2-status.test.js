@@ -126,3 +126,24 @@ const enrichInventory={total:11454,remaining:8135,partial:false};
 const enrichRun={status:"running",startedAt:fixtureAt-1000,updatedAt:fixtureAt,verified:161,budget:500};
 ticks.at(-1)();answer(jobs.at(-1),allProcesses,{collection,publication},0,{inventory:enrichInventory,run:enrichRun});
 const enrichRow=productModel().sections.find(s=>s.id==="ferma").rows.find(r=>r.jobId==="enrich");assert.equal(enrichRow.value,"8,135 / 11,454 left");assert.equal(enrichRow.jobStatus,"Running");assert.equal(enrichRow.compactDetail,"161 / 500 verified");assert.equal(enrichRow.action.reason,"Already running");
+
+{
+ const path=require("node:path"), home="/fixture",base=path.join(home,".local","share","ferma"),releases=path.join(base,"releases");
+ const prefix=path.join(releases,"a".repeat(40)),root=path.join(prefix,"node_modules","ferma"),manifest=path.join(root,"package.json");
+ const entry=path.join(root,"package-runtime","modules","audit","index.mjs");
+ const fixture={inventory:{total:42,remaining:12,partial:false},run:null};
+ let manifestSeen,loaded,mode="valid";
+ const load=id=>id==="node:path"?path:id==="node:fs"?{
+  realpathSync(input){if(input===path.join(base,"active")){if(mode==="missing")throw Error("ENOENT");return mode==="unsafe"?path.join(home,"Projects","ferma"):prefix;}return input;},
+  readFileSync(input){assert.equal(input,manifest);return '{"name":"ferma"}';}
+ }:id==="node:module"?{createRequire(input){
+  manifestSeen=input;assert.equal(input,manifest);
+  const req=resolved=>{loaded=resolved;return {createEnrichmentStatus:()=>()=>fixture};};
+  req.resolve=specifier=>{assert.equal(specifier,"ferma/audit");return mode==="outside"?path.join(home,"Projects","ferma","audit.js"):entry;};return req;
+ }}:assert.fail("Unexpected module: "+id);
+ assert.equal(start.readFermaEnrichment({load,home}),fixture);assert.equal(manifestSeen,manifest);assert.equal(loaded,entry);
+ for(const invalid of ["missing","unsafe","outside"]){
+  mode=invalid;manifestSeen=loaded=undefined;assert.equal(start.readFermaEnrichment({load,home}),null);assert.equal(loaded,undefined);
+  if(invalid!=="outside")assert.equal(manifestSeen,undefined);
+ }
+}
