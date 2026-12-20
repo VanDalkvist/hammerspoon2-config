@@ -1,7 +1,7 @@
 // Read-only consumer of source-owned event outcome receipts and PM2 wake admission.
 const definitions=Object.freeze({
- "telegram-collector":{label:"Collection",counts:[["written","written"],["failed","failed"]]},
- knowledge:{label:"Publication",counts:[["created","created"],["updated","updated"],["unchanged","unchanged"],["failed","failed"],["oversized","oversized"]]}
+ "telegram-collector":{label:"On this Mac",counts:[["written","written"],["failed","failed"]]},
+ knowledge:{label:"Remote · R2",counts:[["created","uploaded"],["updated","updated"],["oversized","oversized"]]}
 });
 const statusLabels=Object.freeze({reconciled:"Last OK",partial:"Partial",disabled:"Disabled",unknown:"Unconfirmed"});
 const stamp=n=>Number.isSafeInteger(n)&&n>=0&&n<=8640000000000000;
@@ -34,34 +34,36 @@ const fmt=n=>n.toLocaleString("en-US");
 const quantity=(n,unit)=>fmt(n)+" "+unit+(n===1?"":"s");
 function resultRow(job,receipt,now,issue){
  const def=definitions[job],label=def.label;
+ const collection=job==="telegram-collector",remoteTotalNote=collection?"":"Remote total not checked";
+ const scope=collection?"Knowledge keeps messages as JSON on this Mac; SQLite keeps progress and receipts":"Only configured routes can upload; the remote inventory is not checked by a sync";
  if(!receipt||receipt.observedAt>now+90000){
   const state=receipt?"Invalid run time":typeof issue==="string"&&Object.hasOwn(issueLabels,issue)?issueLabels[issue]:"Run result unavailable";
-  return {label,value:state,jobStatus:state,tone:"unknown",detail:"No usable terminal result for the latest automatic run",compactDetail:""};
+  return {label,value:state,jobStatus:state,tone:"unknown",detail:"No usable terminal result for the latest automatic run · "+scope,compactDetail:remoteTotalNote};
  }
  const {status,observedAt,failed}=receipt;
  const old=now-observedAt>900000;
- const collection=job==="telegram-collector";
  let jobStatus=status==="disabled"?"Disabled":status==="unknown"?"Run result unconfirmed":collection?"Collection complete":"Publication complete";
  let reason=null;
  if(status==="partial"||status==="reconciled"){
   if(collection){
-   if(receipt.written!==undefined)jobStatus=quantity(receipt.written,"message")+" collected";
+   if(receipt.written!==undefined)jobStatus=quantity(receipt.written,"message")+" saved";
    else if(status==="partial")jobStatus="Incomplete collection";
    if(status==="partial")reason=failed>0?quantity(failed,"source")+" failed":failed===0?"Page limit reached":"Incomplete pass";
   }else{
-   const changes=[receipt.created>0?fmt(receipt.created)+" created":null,receipt.updated>0?fmt(receipt.updated)+" updated":null].filter(Boolean).join(" · ");
+   const changes=[receipt.created>0?fmt(receipt.created)+" uploaded":null,receipt.updated>0?fmt(receipt.updated)+" updated":null].filter(Boolean).join(" · ");
    if(changes)jobStatus=changes;
    else if(status==="partial")jobStatus="Incomplete publication";
-   else if(receipt.created===0&&receipt.updated===0)jobStatus="No changes published";
-   if(status==="partial")reason=failed>0?quantity(failed,"record")+" failed":changes?"Incomplete publication":null;
+   else if(receipt.created===0&&receipt.updated===0)jobStatus="No new uploads";
+   if(status==="partial")reason=failed>0?quantity(failed,"route")+" failed":changes?"Incomplete publication":null;
   }
  }
- const when=(old?"Older result ":status==="unknown"?"Last attempt ":"Last ")+time(observedAt);
+ const when=(old?"Older result ":status==="unknown"?"Last attempt ":collection?"Last collection ":"Last sync ")+time(observedAt);
  const counts=def.counts.filter(([key])=>receipt[key]>0).map(([key,unit])=>fmt(receipt[key])+" "+unit);
  const tone=old||status==="unknown"||status==="partial"&&(!collection||failed!==0)?"warning":"normal";
  return {label,value:old?"Stale result":statusLabels[status],jobStatus,tone,
-  detail:[clock(observedAt),...counts,...(receipt.failureCodes||[])].join(" · "),
-  compactDetail:[when,reason].filter(Boolean).join(" · ")};
+  detail:[clock(observedAt),...counts,...(receipt.failureCodes||[]),
+   !collection&&receipt.records!==undefined?quantity(receipt.records,"local record")+" checked across routes":null,scope].filter(Boolean).join(" · "),
+  compactDetail:[when,reason,remoteTotalNote].filter(Boolean).join(" · ")};
 }
 function wakeRow(process,fresh,now){
  const label="Schedule";

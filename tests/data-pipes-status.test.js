@@ -7,8 +7,8 @@ const wake={name:"data-pipes-wake",status:"online",wakeReceipt:{nextAt:at+100000
 const raw=x=>JSON.stringify(x);
 const section=(collection=collect,publication=publish,process=wake,fresh=true)=>projectDataPipes({collection,publication},[process],fresh,at);
 let rows=section().rows;
-assert.equal(rows.length,3);assert.equal(rows[0].label,"Collection");assert.equal(rows[0].value,"Last OK");assert.equal(rows[0].tone,"normal");assert.equal(rows[0].jobStatus,"7 messages collected");
-assert.equal(rows[1].value,"Partial");assert.equal(rows[1].tone,"warning");assert.equal(rows[1].jobStatus,"2 created");assert.ok(rows[1].detail.includes("R2_PUT_OUTCOME_UNKNOWN"));
+assert.equal(rows.length,3);assert.equal(rows[0].label,"On this Mac");assert.equal(rows[0].value,"Last OK");assert.equal(rows[0].tone,"normal");assert.equal(rows[0].jobStatus,"7 messages saved");
+assert.equal(rows[1].value,"Partial");assert.equal(rows[1].tone,"warning");assert.equal(rows[1].jobStatus,"2 uploaded");assert.ok(rows[1].detail.includes("R2_PUT_OUTCOME_UNKNOWN"));
 assert.equal(rows[2].value,"Requests accepted");assert.equal(rows[2].tone,"normal");
 assert.equal(section(null,null).rows[0].value,"Run result unavailable");
 assert.equal(section({...collect,observedAt:at-900001}).rows[0].value,"Stale result");
@@ -46,14 +46,14 @@ for(const [state,detail] of [["initializing","History not ready · 1 source"],["
  const collector={sources:26,checkpointed:25,initializing:0,newSources:0,blocked:0,[state]:1,groups:[{label:"Self",sources:1},{label:"GoTo GameDev",sources:25}]};
  const {rows,note}=projectDataPipes({collection:null,publication:null,issues:{collection:"no_receipt",publication:"store_unavailable"}},[mixed],true,at,{collector});
  assert.equal(rows[0].jobStatus,"No recorded run");assert.equal(note,detail);
- assert.equal(rows[1].jobStatus,"Run history unavailable");assert.equal(rows[1].compactDetail,"");
+ assert.equal(rows[1].jobStatus,"Run history unavailable");assert.equal(rows[1].compactDetail,"Remote total not checked");
  assert.match(rows[2].jobStatus,/^Next /);assert.match(rows[2].compactDetail,/^Publication request unconfirmed · Check Runtime if it repeats$/);
  const html=renderPanel({title:"Services",layout:"services",sections:[{title:"Data Pipes",note,rows}]});
  assert.match(html,/Run history unavailable/);assert.match(html,/Publication request unconfirmed · Check Runtime if it repeats/);
  assert.doesNotMatch(html,/Records · last sync|Messages · last sync|>Check</);
 }
-assert.equal(section({...collect,written:0}).rows[0].jobStatus,"0 messages collected");
-assert.equal(section(collect,{...publish,status:"reconciled",records:0,created:0,updated:0,failed:0}).rows[1].jobStatus,"No changes published");
+assert.equal(section({...collect,written:0}).rows[0].jobStatus,"0 messages saved");
+assert.equal(section(collect,{...publish,status:"reconciled",records:0,created:0,updated:0,failed:0}).rows[1].jobStatus,"No new uploads");
 const {parseOperationIssues}=require("../modules/data-pipes-status/index.js");
 assert.deepEqual(parseOperationIssues({collection:"reader_missing",publication:"/private/raw",other:"no_receipt"}),{collection:"reader_missing"});
 
@@ -72,29 +72,29 @@ function rows(c=collect,p=publish,w=wake,history=collector){
 function html(r,note){return renderPanel({title:"Services",layout:"services",sections:[{title:"Data Pipes",note,rows:r}]});}
 const section=projectDataPipes({collection:collect,publication:publish},[wake],true,at,{collector});
 const result=rows();
-assert.deepEqual(result.map(r=>r.label),["Collection","Publication","Schedule"]);
+assert.deepEqual(result.map(r=>r.label),["On this Mac","Remote · R2","Schedule"]);
 assert.equal(section.note,"History not ready · 1 source");
 assert.equal(section.headingStatus,"");
-assert.equal(result[0].jobStatus,"31 messages collected");
-assert.match(result[0].compactDetail,/^Last .* · Page limit reached$/);
-assert.equal(result[1].jobStatus,"No changes published");
+assert.equal(result[0].jobStatus,"31 messages saved");
+assert.match(result[0].compactDetail,/^Last collection .* · Page limit reached$/);
+assert.equal(result[1].jobStatus,"No new uploads");
 assert.match(result[2].jobStatus,/^Next /);
 const {projectSections}=require("../modules/service-sections.js");
 const scoped=projectSections([wake],true,{"data-pipes":()=>section}).find(s=>s.id==="data-pipes");
 assert.equal(scoped.note,section.note);assert.equal(scoped.headingStatus,"");
 const visible=html(scoped.rows,scoped.note);
-assert.doesNotMatch(visible,/25 \/ 26|(?:3,484|3484)|0 \/ 0|Fixture folder|initializing|job-stat"><dt>Sources/);
+assert.doesNotMatch(visible,/25 \/ 26|0 \/ 0|Fixture folder|initializing|job-stat"><dt>Sources/);
 assert.match(visible,/History not ready · 1 source/);
-assert.match(visible,/31 messages collected/);
+assert.match(visible,/31 messages saved/);
 assert.equal(projectDataPipes({collection:collect,publication:publish},[wake],true,at,{collector:{...collector,checkpointed:26,initializing:0}}).note,undefined);
 const failed=rows({...collect,failed:1});
 assert.match(failed[0].compactDetail,/1 source failed/);
 assert.doesNotMatch(failed[0].compactDetail,/Page limit reached/);
 assert.match(rows({...collect,failed:undefined})[0].compactDetail,/Incomplete pass/);
-assert.equal(rows({...collect,observedAt:at-900001})[0].jobStatus,"31 messages collected");
+assert.equal(rows({...collect,observedAt:at-900001})[0].jobStatus,"31 messages saved");
 assert.match(rows({...collect,observedAt:at-900001})[0].compactDetail,/^Older result /);
 assert.equal(rows({...collect,status:"unknown"})[0].jobStatus,"Run result unconfirmed");
-assert.equal(rows(collect,{...publish,created:2,updated:1})[1].jobStatus,"2 created · 1 updated");
+assert.equal(rows(collect,{...publish,created:2,updated:1})[1].jobStatus,"2 uploaded · 1 updated");
 assert.equal(rows(collect,{...publish,status:"partial"})[1].jobStatus,"Incomplete publication");
 assert.equal(rows(null,null)[0].jobStatus,"Run result unavailable");
 const mixed=rows(collect,publish,{...wake,wakeReceipt:{...wake.wakeReceipt,collect:"unconfirmed"}});
@@ -105,4 +105,35 @@ assert.match(neither[2].compactDetail,/^Both requests unconfirmed/);
 assert.equal(rows(collect,publish,null)[2].value,"Not registered");
 console.log("Outcome-first Data Pipes fixtures PASS");
 
+}
+
+{
+ const sampleLocal={job:"telegram-collector",status:"partial",observedAt:at-1000,written:31,failed:0};
+ const sampleR2={job:"knowledge",status:"reconciled",observedAt:at-2000,records:3484,created:0,updated:0,unchanged:3484,failed:0,routes:[{source:"private-route"}]};
+ const project=(remote=sampleR2)=>projectDataPipes({collection:sampleLocal,publication:remote},[wake],true,at);
+ const [local,remote]=project().rows;
+ assert.equal(local.label,"On this Mac");
+ assert.equal(local.jobStatus,"31 messages saved");
+ assert.match(local.detail,/Knowledge keeps messages as JSON/);
+ assert.equal(remote.label,"Remote · R2");
+ assert.equal(remote.jobStatus,"No new uploads");
+ assert.match(remote.compactDetail,/^Last sync .* · Remote total not checked$/);
+ assert.match(remote.detail,/3,484 local records checked/);
+ assert.match(remote.detail,/Only configured routes/);
+ assert.doesNotMatch(JSON.stringify(project()),/private-route/);
+ assert.equal(project({...sampleR2,created:2,updated:0}).rows[1].jobStatus,"2 uploaded");
+ const partial=project({...sampleR2,status:"partial",failed:1,created:2}).rows[1];
+ assert.equal(partial.jobStatus,"2 uploaded");
+ assert.match(partial.compactDetail,/1 route failed/);
+ assert.doesNotMatch(partial.compactDetail,/record failed/);
+ assert.equal(project({...sampleR2,status:"partial",failed:1}).rows[1].jobStatus,"Incomplete publication");
+ assert.equal(project({...sampleR2,status:"unknown"}).rows[1].jobStatus,"Run result unconfirmed");
+ assert.equal(project(null).rows[1].jobStatus,"Run result unavailable");
+ assert.match(project(null).rows[1].compactDetail,/Remote total not checked/);
+ const visible=renderPanel({title:"Services",layout:"services",sections:[{title:"Data Pipes",rows:project().rows}]});
+ assert.match(visible,/<span class="name">On this Mac<\/span>/);
+ assert.match(visible,/<span class="name">Remote · R2<\/span>/);
+ assert.match(visible,/<div class="detail" title="[^"]+">Last sync [^<]+ · Remote total not checked<\/div>/);
+ assert.doesNotMatch(visible,/>[^<]*(?:3,484|private-route)[^<]*</);
+ console.log("Explicit local and R2 status fixtures PASS");
 }
