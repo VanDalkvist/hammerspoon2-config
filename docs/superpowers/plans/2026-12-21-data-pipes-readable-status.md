@@ -38,3 +38,15 @@ Apply by fast-forwarding `hammerspoon2-config`, rebuilding the existing local `b
 - Independent source diff review found no blocker. macOS/Hammerspoon rendering and customer reload remain NOT_VERIFIED; no live collection, publication, PM2, or Runtime operation was run. Existing linked, built Hammerspoon needs only fast-forward and Reload Config.
 
 **Learning.** A constant history-ready count is a checkpoint state, never evidence of movement. If moving status is needed later, the Collector contract must supply it; do not infer movement or a source name from folder membership, last aggregate message count, or scheduler acknowledgements.
+
+
+## Local corpus vs remote publication — follow-up
+
+**Owner question:** What exists on this Mac, and what was sent to the remote store? The renamed operation rows did not make their storage destination obvious. Base Hammerspoon `1385e278e181accf22b675e9086de0e639875ffe`. Contracts: Knowledge `360b9d30b30e784cb1b05e6c1c511b8e7bddbbe4` `src/publication.mjs`, `modules/{file-storage,publication,publication-journal,publisher}/index.mjs`; Meat `f32d53df76204720b88a33c64668e5b6909ae826` Knowledge composition/config; Collector `e858716588b5a5da0e94a3aed07fb3cce80b54ca` composition, checkpoints and message writer.
+
+- Local message content belongs to the Knowledge JSON corpus. SQLite stores collection cursors, append-only historical publication confirmations, and separate operation summaries, not the corpus. A Collection write count is for the last pass, not unique new messages or corpus inventory.
+- Knowledge's read-only status selects local candidates by enabled route and reads the local corpus; it does not inspect R2. Normal sync uses local publication journal lookups and conditional R2 PUT only. A successful PUT confirms creation; existing journal entries and PUT conflicts both count as unchanged. `records` counts visited matching local records per run (possibly partial), `failed` counts routes. Neither unchanged, scanned count nor zero uploads is evidence of current remote inventory or search indexing.
+- Keep the existing transport. Show explicit Local Knowledge and Remote R2 rows with per-run outcomes/times. Use the existing tooltip to explain where content is stored, publication routing, and the optional exact visited local record count. Tell the owner when the remote total was not checked. Do not query/map private source IDs, keys, buckets, paths, or raw messages from the panel; no new native calls, data/route changes or remote starts. Keep automatic request acknowledgements separate.
+
+- [ ] RED/GREEN exact receipt shapes: local write count plus zero R2 uploads and nonzero visited local count; confirmed positive R2 uploads; partial route failure and unknown/empty results.
+- [ ] Check the actual panel flow at 320/380 CSS px, light/dark, and preserve the existing history and schedule semantics. Share only synthetic evidence. Linked checkout: Git fast-forward + Reload Config, no new build if the reader works. Native Mac verification separate.
