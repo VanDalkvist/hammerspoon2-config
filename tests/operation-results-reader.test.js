@@ -13,7 +13,7 @@ test("native read-only SQLite result query uses selected owner env and returns b
  const databasePath=path.join(home,"varc-ops.sqlite"),envFile=path.join(home,".env"),ownerHome=path.join(home,"owner");
  fs.mkdirSync(ownerHome);fs.writeFileSync(envFile,"VARC_OPS_DB_PATH=~/varc-ops.sqlite\nSECRET=private\n",{mode:0o600});fs.writeFileSync(path.join(ownerHome,"credentials.json"),JSON.stringify({schemaVersion:1,envFile}));
  const args={home,env:{VANYA_ARC_HOME:ownerHome}};
- assert.deepEqual(readOperationResults(args,parseEventReceipt),{collection:null,publication:null});assert.equal(fs.existsSync(databasePath),false);
+ assert.deepEqual(readOperationResults(args,parseEventReceipt),{collection:null,publication:null,issues:{collection:"no_receipt",publication:"no_receipt"}});assert.equal(fs.existsSync(databasePath),false);
  const store=createOperationResultStore({databasePath,home});
  const write=(brick,operation,observedAt,status,counts)=>store.append({brick,operation,observedAt,status,counts});
  write("telegram-collector","sync",100,"reconciled",{written:7});
@@ -31,7 +31,11 @@ test("native read-only SQLite result query uses selected owner env and returns b
  assert.ok(buildCommand(packed).includes("getMonitorData"));
  assert.ok(buildCommand(undefined).includes("getMonitorData"));
  assert.deepEqual(decodePM2Sample(JSON.stringify({processes:null,operationResults:expected})),{processes:null,operationResults:expected,fermaEnrichment:{inventory:null,run:null},varcOverview:{runtime:null,collector:null}});
- assert.equal(db.prepare("SELECT count(*) AS n FROM operation_results").get().n,4);
- assert.deepEqual(readOperationResults({...args,env:{VARC_OPS_DB_PATH:path.join(home,"missing.sqlite")}},parseEventReceipt),{collection:null,publication:null});
+ assert.deepEqual(decodePM2Sample(JSON.stringify({processes:null,operationResults:{collection:null,publication:null,issues:{collection:"reader_missing",publication:"private raw error"}}})).operationResults,{collection:null,publication:null,issues:{collection:"reader_missing"}});
+ assert.deepEqual(readOperationResults({...args,env:{VARC_OPS_DB_PATH:"not-a-path"}},parseEventReceipt).issues,{collection:"store_unavailable",publication:"store_unavailable"});
+ write("telegram-collector","sync",103,"not_supported",{});
+ assert.deepEqual(readOperationResults(args,parseEventReceipt),{collection:null,publication:expected.publication,issues:{collection:"invalid_receipt"}});
+ assert.equal(db.prepare("SELECT count(*) AS n FROM operation_results").get().n,5);
+ assert.deepEqual(readOperationResults({...args,env:{VARC_OPS_DB_PATH:path.join(home,"missing.sqlite")}},parseEventReceipt),{collection:null,publication:null,issues:{collection:"no_receipt",publication:"no_receipt"}});
  assert.equal(fs.existsSync(path.join(home,"missing.sqlite")),false);db.close();
 });

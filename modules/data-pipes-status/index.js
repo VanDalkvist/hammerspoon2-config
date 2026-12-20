@@ -21,13 +21,25 @@ function parseEventReceipt(raw,job){
   return result;
  }catch(_){return null;}
 }
+const issueLabels=Object.freeze({
+ reader_missing:"Run reader not built",reader_unavailable:"Run reader unavailable",
+ store_unavailable:"Run history unavailable",no_receipt:"No recorded run",invalid_receipt:"Invalid run result"
+});
+function parseOperationIssues(issues){
+ return Object.fromEntries(["collection","publication"].filter(key=>typeof issues?.[key]==="string"&&Object.hasOwn(issueLabels,issues[key])).map(key=>[key,issues[key]]));
+}
 const clock=t=>new Date(t).toLocaleString([],{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"});
 const time=t=>new Date(t).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
 const fmt=n=>n.toLocaleString("en-US");
-function resultRow(job,receipt,now){
+function resultRow(job,receipt,now,issue){
  const def=definitions[job],label=def.label;
- if(!receipt||receipt.observedAt>now+90000)return {label,value:"Unknown",jobStatus:"No data",tone:"unknown",detail:"Latest automatic sync result unavailable",compactDetail:"",metrics:[{label:job==="telegram-collector"?"Messages · last sync":"Records · last sync",value:"—"}]};
+ if(!receipt||receipt.observedAt>now+90000){
+  const state=receipt?"Invalid run time":typeof issue==="string"&&Object.hasOwn(issueLabels,issue)?issueLabels[issue]:"Run result unavailable";
+  return {label,value:state,jobStatus:state,tone:"unknown",detail:"No usable terminal result for the latest automatic run",compactDetail:"",metrics:[]};
+ }
  const [value,tone]=statuses[receipt.status];
+ const nothing=receipt.status==="reconciled"?(job==="telegram-collector"&&receipt.written===0?"0 messages written":
+   job==="knowledge"&&receipt.created===0&&receipt.updated===0?"No changes published":null):null;
  const counts=def.counts.filter(([k])=>Object.hasOwn(receipt,k)&&(receipt[k]>0||k==="written"||k==="created")).map(([k,unit])=>receipt[k]+" "+unit);
  const parts=[...counts,clock(receipt.observedAt)];
  const old=now-receipt.observedAt>900000;
@@ -35,29 +47,33 @@ function resultRow(job,receipt,now){
  const codes=receipt.failureCodes||[];
  return {label,value:old?"Stale result":value,tone:old?"warning":tone,
   detail:[...short,...codes,"Last automatic run"].join(" · "),
-  jobStatus:old?"Overdue":receipt.status==="reconciled"?"Done":receipt.status==="unknown"?"Unknown":value,
-  metrics:job==="telegram-collector"?[{label:"Messages · last sync",value:receipt.written===undefined?"—":fmt(receipt.written)}]:[{label:"Records · last sync",value:receipt.records===undefined?"—":fmt(receipt.records)},{label:"Created / updated",value:receipt.created===undefined||receipt.updated===undefined?"—":fmt(receipt.created)+" / "+fmt(receipt.updated)}],
+  jobStatus:old?"Older result":receipt.status==="reconciled"?(nothing||"Done"):receipt.status==="unknown"?"Run unconfirmed":value,
+  metrics:job==="telegram-collector"?(receipt.written===undefined?[]:[{label:"Messages · last sync",value:fmt(receipt.written)}]):[
+   ...(receipt.records===undefined?[]:[{label:"Records · last sync",value:fmt(receipt.records)}]),
+   ...(receipt.created===undefined||receipt.updated===undefined?[]:[{label:"Created / updated",value:fmt(receipt.created)+" / "+fmt(receipt.updated)}])
+  ],
   compactDetail:[(receipt.failed||0)>0?fmt(receipt.failed)+" failed":null,"Last "+time(receipt.observedAt)].filter(Boolean).join(" · ")};
 }
 function wakeRow(process,fresh,now){
  const label="Schedule";
- if(!fresh)return {label,value:"Unknown",tone:"unknown"};
+ if(!fresh)return {label,value:"PM2 status unavailable",tone:"unknown"};
  if(!process)return {label,value:"Not registered",tone:"warning"};
  if(process.status!=="online")return {label,value:"Offline",tone:"warning",detail:"Process "+process.status};
  const receipt=process.wakeReceipt;
- if(!receipt||!stamp(receipt.nextAt)||receipt.nextAt>now+390000)return {label,value:"Wake unknown",tone:"unknown",detail:"Latest scheduled request unavailable",compactDetail:""};
- const detail="Collect "+receipt.collect+" · Publish "+receipt.publish;
- if(now>receipt.nextAt+90000)return {label,value:"Wake stale",tone:"warning",detail};
+ if(!receipt||!stamp(receipt.nextAt)||receipt.nextAt>now+390000)return {label,value:"Schedule result unavailable",tone:"unknown",detail:"Latest scheduled request unavailable",compactDetail:""};
+ const detail=[["Collect",receipt.collect],["Publish",receipt.publish]].sort((a,b)=>Number(a[1]==="accepted")-Number(b[1]==="accepted")).map(([label,status])=>label+" "+status).join(" · ");
+ if(now>receipt.nextAt+90000)return {label,value:"Next tick overdue",tone:"warning",detail,compactDetail:detail};
  const next=new Date(receipt.nextAt).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});
  const unconfirmed=receipt.collect!=="accepted"||receipt.publish!=="accepted";
- return {label,value:unconfirmed?"Wake unconfirmed":"Requests accepted",jobStatus:unconfirmed?"Check":"Scheduled",tone:unconfirmed?"warning":"normal",detail:detail+" · Next "+next,compactDetail:"Next "+next};
+ return {label,value:unconfirmed?"Wake unconfirmed":"Requests accepted",jobStatus:unconfirmed?"Request unconfirmed":"Scheduled",tone:unconfirmed?"warning":"normal",detail:detail+" · Next "+next,compactDetail:(unconfirmed?detail+" · ":"")+"Next "+next};
 }
-function projectDataPipes({collection,publication},processes,fresh,now,overview=null){
- const collect=resultRow("telegram-collector",collection,now),publish=resultRow("knowledge",publication,now),c=overview?.collector;
+function projectDataPipes({collection,publication,issues},processes,fresh,now,overview=null){
+ const collect=resultRow("telegram-collector",collection,now,issues?.collection),publish=resultRow("knowledge",publication,now,issues?.publication),c=overview?.collector;
  if(c){
   collect.metrics=[{label:"Sources",value:fmt(c.sources)},{label:"History ready",value:fmt(c.checkpointed)+" / "+fmt(c.sources)},...collect.metrics];
   collect.groups=c.groups.map(g=>({label:g.label,value:fmt(g.sources),unit:"sources"}));
-  if(c.blocked>0){collect.tone="warning";collect.compactDetail=[fmt(c.blocked)+" blocked",collect.compactDetail].filter(Boolean).join(" · ");}
+  if(c.blocked>0)collect.tone="warning";
+  collect.compactDetail=[c.initializing>0?fmt(c.initializing)+" initializing":null,c.newSources>0?fmt(c.newSources)+" awaiting first checkpoint":null,c.blocked>0?fmt(c.blocked)+" blocked":null,collect.compactDetail].filter(Boolean).join(" · ");
  }
  return {rows:[collect,publish,wakeRow(processes.find(p=>p.name==="data-pipes-wake"),fresh,now)]};
 }
@@ -97,4 +113,4 @@ function projectRuntime(overview){
  return {id:"varc",title:"vArc",rows:[{label:"Runtime",value:state,jobStatus:state,tone:state==="Running"?"normal":state==="Unknown"?"unknown":"warning",compactDetail:"",detail:r?"Runtime "+r.state+" · Compose "+r.composePort:"Runtime status unavailable"}]};
 }
 
-module.exports={parseEventReceipt,projectDataPipes,parseVarcOverview,readVarcOverview,projectRuntime};
+module.exports={parseOperationIssues,parseEventReceipt,projectDataPipes,parseVarcOverview,readVarcOverview,projectRuntime};

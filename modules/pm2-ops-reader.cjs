@@ -4,7 +4,7 @@ const {resolveCredentialFile,readCredential,resolveEnvFilePath}=require("@vanya/
 const {createOperationResultStore}=require("@vanya/host-integrations/operation-results");
 
 function readOperationResults({home,env},parseReceipt){
- const unknown={collection:null,publication:null};
+ const unknown={collection:null,publication:null,issues:{collection:"store_unavailable",publication:"store_unavailable"}};
  try{
   let databasePath=env.VARC_OPS_DB_PATH;
   if(!Object.hasOwn(env,"VARC_OPS_DB_PATH")){
@@ -13,10 +13,18 @@ function readOperationResults({home,env},parseReceipt){
    databasePath=readCredential({file:canonicalPath,key:"VARC_OPS_DB_PATH"});
   }
   const store=createOperationResultStore({databasePath,home});
-  const latest=brick=>{
-   try{return parseReceipt(JSON.stringify(store.latest(brick,"sync")),brick);}catch(_){return null;}
+  const issues={};
+  const latest=(key,brick)=>{
+   try{
+    const raw=store.latest(brick,"sync");
+    if(raw===null){issues[key]="no_receipt";return null;}
+    const valid=parseReceipt(JSON.stringify(raw),brick);
+    if(!valid)issues[key]="invalid_receipt";
+    return valid;
+   }catch(_){issues[key]="store_unavailable";return null;}
   };
-  return {collection:latest("telegram-collector"),publication:latest("knowledge")};
+  const collection=latest("collection","telegram-collector"),publication=latest("publication","knowledge");
+  return {collection,publication,...(Object.keys(issues).length?{issues}:{})};
  }catch(_){return unknown;}
 }
 module.exports={readOperationResults};

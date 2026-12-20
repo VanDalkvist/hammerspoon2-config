@@ -100,7 +100,7 @@ assert.ok(view.footer.includes("PM2 9/10 online"));
 assert.equal(view.sections.find(s=>s.id==="backup").rows[0].value,"Blocked");
 assert.ok(view.sections.find(s=>s.id==="backup").rows[0].compactDetail.includes("credentials missing"));
 assert.equal(view.sections.find(s=>s.id==="ferma").rows.find(r=>r.jobId==="enrich").action.reason,"vArc Publisher unavailable");
-assert.equal(view.sections.find(s=>s.id==="data-pipes").rows[0].value,"Unknown");assert.equal(view.sections.find(s=>s.id==="data-pipes").rows[2].value,"Requests accepted");
+assert.equal(view.sections.find(s=>s.id==="data-pipes").rows[0].value,"Run result unavailable");assert.equal(view.sections.find(s=>s.id==="data-pipes").rows[2].value,"Requests accepted");
 assert.equal(view.sections.find(s=>s.id==="local-backup").rows[0].value,"Local copy");
 backupState="complete";ticks.at(-1)();answer(jobs.at(-1),allProcesses);assert.equal(productModel().state.label,"Attention");
 publisherReady=true;ticks.at(-1)();answer(jobs.at(-1),allProcesses);assert.equal(productModel().state.label,"Status unknown");assert.equal(item.icon.name,"questionmark.circle");

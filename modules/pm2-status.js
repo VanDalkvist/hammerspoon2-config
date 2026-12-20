@@ -1,6 +1,6 @@
 const {summarizePM2}=require("./desktop-logic.js");
 const {serviceState}=require("./service-sections.js");
-const {parseEventReceipt,parseVarcOverview,readVarcOverview}=require("./data-pipes-status/index.js");
+const {parseOperationIssues,parseEventReceipt,parseVarcOverview,readVarcOverview}=require("./data-pipes-status/index.js");
 const {parseEnrichmentStatus}=require("./ferma-jobs.js");
 
 // Read only the existing wake clock's latest complete log record. Never export raw log or IDs.
@@ -108,16 +108,16 @@ function queryPM2(proc,load,delay,observeWake=readWakeReceipt,observeOps=()=>({c
 const shellQuote=s=>"'"+s.replace(/'/g,"'\\''")+"'";
 function buildCommand(opsSource){
     // Module loading is confined to the existing native Node process.
-    const setup="let observeOps=()=>({collection:null,publication:null});"+
+    const setup="const unavailable=reason=>()=>({collection:null,publication:null,issues:{collection:reason,publication:reason}});let observeOps=unavailable(\"reader_missing\");"+
       (typeof opsSource==="string"&&opsSource.length>0?
-       "try{const m={exports:{}};(function(module,exports,require){"+opsSource+"\n})(m,m.exports,require);observeOps=m.exports.readOperationResults;}catch(_){};":"");
+       "try{const m={exports:{}};(function(module,exports,require){"+opsSource+"\n})(m,m.exports,require);if(typeof m.exports.readOperationResults!==\"function\")throw Error();observeOps=m.exports.readOperationResults;}catch(_){observeOps=unavailable(\"reader_unavailable\");};":"");
     return 'export PATH="$HOME/.local/bin:$HOME/.bun/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:$PATH"; exec node -e '+shellQuote(setup+"("+queryPM2.toString()+")(process,require,setTimeout,("+readWakeReceipt.toString()+"),observeOps,("+parseEventReceipt.toString()+"),("+readFermaEnrichment.toString()+"),("+parseEnrichmentStatus.toString()+"),("+readVarcOverview.toString()+"),("+parseVarcOverview.toString()+"))");
 }
 
 function decodePM2Sample(raw){
  const value=JSON.parse(raw);
  if(!value||typeof value!=="object"||Array.isArray(value)||!(value.processes===null||Array.isArray(value.processes))||!value.operationResults||typeof value.operationResults!=="object")throw Error("Invalid PM2 sample");
- return {processes:value.processes===null?null:summarizePM2(JSON.stringify(value.processes)),operationResults:{collection:parseEventReceipt(JSON.stringify(value.operationResults.collection),"telegram-collector"),publication:parseEventReceipt(JSON.stringify(value.operationResults.publication),"knowledge")},fermaEnrichment:parseEnrichmentStatus(value.fermaEnrichment),varcOverview:parseVarcOverview(value.varcOverview)};
+ return {processes:value.processes===null?null:summarizePM2(JSON.stringify(value.processes)),operationResults:{collection:parseEventReceipt(JSON.stringify(value.operationResults.collection),"telegram-collector"),publication:parseEventReceipt(JSON.stringify(value.operationResults.publication),"knowledge"),...(value.operationResults.issues?{issues:parseOperationIssues(value.operationResults.issues)}:{})},fermaEnrichment:parseEnrichmentStatus(value.fermaEnrichment),varcOverview:parseVarcOverview(value.varcOverview)};
 }
 
 module.exports=function startPM2(hs, Image=typeof HSImage!=="undefined"?HSImage:null, panel=null, sections=null, allocated=null){
