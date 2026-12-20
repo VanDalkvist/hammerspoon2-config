@@ -6,7 +6,26 @@ const safe=x=>typeof x==="string"&&/^[a-z_]{1,80}$/.test(x)?x.replace(/_/g," "):
 function parse(raw){if(typeof raw!=="string"||raw.length>16384)return null;try{const value=JSON.parse(raw);return value&&typeof value==="object"&&!Array.isArray(value)?value:null;}catch(_){return null;}}
 const clock=x=>new Date(x).toLocaleString([],{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"});
 const time=x=>new Date(x).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
-function projectBackup(read,processes,fresh,now=Date.now(),action=null){
+const receiptReasons=new Set(["verified","pending_repositories","provider_or_state_failure","discovery_gap","seed_required","credentials_missing","lock_present","invalid_config","transport_unavailable","node_24_required","worker_outcome_unconfirmed","state_unavailable","process_interrupted","previous_run_interrupted","varc_exit","invalid_varc_receipt","spawn_failed"]);
+const receiptPhases=new Set(["preflight","transfer_verify","finished"]);
+function copyReceipt(clipboard,schedule,worker,counts){
+ const base={kind:"copy",label:"Copy latest GitHub → GitLab backup log"};
+ if(typeof clipboard?.writeString!=="function"||!schedule)return {...base,reason:"Backup log unavailable"};
+ const log={job:"varc-backup",status:schedule.status};
+ if(receiptReasons.has(schedule.reason))log.reason=schedule.reason;
+ if(receiptPhases.has(worker?.phase))log.phase=worker.phase;
+ for(const key of ["startedAt","finishedAt","nextAt"]){
+  const value=n(schedule[key]);
+  if(value!==null&&value<=8640000000000000)log[key]=new Date(value).toISOString();
+ }
+ log.counts=Object.fromEntries(["examined","matched","empty","queued","verified","pending"]
+  .filter(key=>n(counts?.[key])!==null).map(key=>[key,counts[key]]));
+ return {...base,run:()=>{
+  try{return clipboard.writeString(JSON.stringify(log,null,2))===false?"Backup log unavailable":"Copied backup log";}
+  catch(_){return "Backup log unavailable";}
+ }};
+}
+function projectBackup(read,processes,fresh,now=Date.now(),action=null,clipboard=null){
  let schedule=null,worker=null;
  try{schedule=parse(read("schedule"));worker=parse(read("receipt"));}catch(_){}
  if(schedule?.version!==1||schedule.job!=="varc-backup"||!Object.hasOwn(statuses,schedule.status)||n(schedule.nextAt)===null||n(schedule.updatedAt)===null)schedule=null;
@@ -38,15 +57,15 @@ function projectBackup(read,processes,fresh,now=Date.now(),action=null){
  }else short.push(...details);
  const runIdentity=schedule?JSON.stringify([schedule.startedAt??null,schedule.finishedAt??null,schedule.status]):null;
  const metric=active&&schedule?.status==="running"?n(counts?.pending):active&&schedule?.status==="complete"?n(counts?.verified):null;
- const rows=[{jobId:"backup",label:"GitHub → GitLab",value,jobStatus:value,tone,runIdentity,...(metric!==null?{jobMetric:metric.toLocaleString("en-US"),metricSuffix:schedule.status==="running"?"pending":"verified"}:{}),detail:details.join(" · "),compactDetail:short.join(" · "),...(action?{action:action("backup",reason,runIdentity)}:{})}];
+ const rows=[{jobId:"backup",label:"GitHub → GitLab",value,jobStatus:value,tone,runIdentity,...(metric!==null?{jobMetric:metric.toLocaleString("en-US"),metricSuffix:schedule.status==="running"?"pending":"verified"}:{}),detail:details.join(" · "),compactDetail:short.join(" · "),...(action?{action:action("backup",reason,runIdentity)}:{}),...(clipboard?{copyAction:copyReceipt(clipboard,schedule,relevant?worker:null,counts)}:{})}];
  return {title:"Backup",note:"Verified refs · daily PM2 schedule",rows};
 }
-function createBackupSection(fs,action=null){
+function createBackupSection(fs,action=null,clipboard=null){
  return (processes,fresh)=>projectBackup(kind=>{
   if(typeof fs?.read!=="function"||typeof fs?.homeDirectory!=="function")return null;
   const home=fs.homeDirectory();
   const file=kind==="schedule"?"/.local/state/harness-settings/backup-job/status.json":"/.local/state/gickup-guard/.gickup-guard/receipt.json";
   return fs.read(home+file,0,16385);
- },processes,fresh,Date.now(),action);
+ },processes,fresh,Date.now(),action,clipboard);
 }
 module.exports={projectBackup,createBackupSection};
