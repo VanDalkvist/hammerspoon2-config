@@ -171,3 +171,19 @@ console.log("Outcome-first Data Pipes fixtures PASS");
  assert.equal(receipt.remoteTotal,3484);
  assert.equal(receipt.remoteCheckedAt,at-1000);
 }
+
+{
+ const now=1700000000000;
+ const parse=Function("return ("+parseEventReceipt.toString()+")")();
+ const receipt={version:1,job:"knowledge",status:"reconciled",observedAt:now-1000,created:0,updated:0,failed:0,remoteTotal:7,remoteCheckedAt:now-4000,remoteFreshUntil:now-2000,failureCodes:["R2_INVENTORY_ACCESS_DENIED","R2_INVENTORY_FUTURE","R2_PUT_OUTCOME_UNKNOWN"]};
+ const pub=parse(JSON.stringify(receipt),"knowledge");
+ assert.deepEqual(pub.failureCodes,["R2_INVENTORY_ACCESS_DENIED"]);
+ const row=projectDataPipes({publication:pub},[],false,now).rows[1];
+ assert.equal(row.jobStatus,"7 records in R2");
+ assert.match(row.compactDetail,/Stale R2 check/);
+ assert.match(row.compactDetail,/No new uploads/);
+ assert.match(row.compactDetail,/R2 inventory: permission denied/);
+ assert.doesNotMatch(row.detail,/FUTURE|R2_PUT_OUTCOME_UNKNOWN/);
+ const partial=parse(JSON.stringify({...receipt,status:"partial",failed:1}),"knowledge");
+ assert.deepEqual(partial.failureCodes,["R2_INVENTORY_ACCESS_DENIED","R2_PUT_OUTCOME_UNKNOWN"]);
+}
