@@ -58,3 +58,20 @@ assert.equal(rowFor(discovery,verified,[{name:"varc-backup",status:"stopped"}]).
 assert.equal(rowFor(discovery,verified,process,true,discovery.nextAt+91000).value,"Status stale");
 assert.equal(rowFor({...discovery,status:"failed"},verified).value,"Failed");
 console.log("Newer verified local backup overrides only a prior discovery-gap receipt PASS");
+
+const manualFailed={...verified,status:"failed",reason:"provider_or_state_failure",counts:{pending:0},diagnostic:{stage:"gitlab_group",code:"provider_http",httpStatus:404,url:"fixture-secret"}};
+const actualFailure=rowFor(discovery,manualFailed);
+assert.equal(actualFailure.value,"Failed");assert.equal(actualFailure.tone,"critical");assert.match(actualFailure.compactDetail,/GitLab group · HTTP 404/);
+assert.equal(actualFailure.copyAction.run(),"Copied backup log");
+assert.deepEqual(copied.at(-1),{job:"varc-backup",status:"failed",source:"local_worker",reason:"provider_or_state_failure",phase:"finished",diagnostic:{stage:"gitlab_group",code:"provider_http",httpStatus:404},startedAt:manualFailed.startedAt,finishedAt:manualFailed.finishedAt,nextAt:new Date(discovery.nextAt).toISOString(),counts:{pending:0}});
+const partial=rowFor(discovery,{...manualFailed,status:"review",reason:"pending_repositories"});
+assert.equal(partial.value,"Needs review");assert.equal(partial.tone,"warning");
+const badDiag=rowFor(discovery,{...manualFailed,diagnostic:{stage:"fixture-secret",code:"provider_http",httpStatus:403}});
+badDiag.copyAction.run();assert.equal(copied.at(-1).diagnostic,undefined);
+assert.equal(rowFor({...discovery,finishedAt:now-5000},manualFailed).value,"Blocked");
+console.log("Newer failed local receipt drives red state and sanitized copy PASS");
+
+const malformed={...manualFailed,diagnostic:{stage:{toString:null},code:"provider_http",httpStatus:403}};
+const badType=rowFor(discovery,malformed);
+assert.equal(badType.value,"Failed");badType.copyAction.run();assert.equal(copied.at(-1).diagnostic,undefined);
+assert.equal(rowFor(discovery,{...malformed,runId:{toString:null}}).value,"Blocked");

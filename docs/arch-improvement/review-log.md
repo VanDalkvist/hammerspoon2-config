@@ -461,3 +461,10 @@ Enrichment compact metrics (2026-12-15): source 4cce86b, Hammerspoon 0.17.15. Re
 - **Cause:** after a terminal manual reconcile, PM2 retains its previous discovery-gap receipt until the next regular run. The independent backup worker has the newer verification. File layout and writer contract confirmed in the backup scheduler and worker sources.
 - **Decision / patch:** Keep PM2 health and schedule authoritative. Only when the retained receipt is `blocked/discovery_gap`, replace its displayed run outcome with strictly newer, finished, verified local worker result (examined > 0, pending = 0), while PM2 is online and the schedule fresh. Unknown/stale/offline/running or failed scheduler conditions remain intact. Clipboard and displayed result share the same selection; no manual token, arbitrary fields or raw output. No extra reads; normal ▶ remains incremental.
 - **Evidence:** `86fdb2e` projection, `7664441` fixtures, exact GitHub contents read back and run in Node. Backup presentation/copy and menu tests PASS; fixtures prove valid override and no green for old/no/future/incomplete/failed/reviewed worker or stale/offline PM2. Native Mac verification and formal S9 NOT_RUN. Actual reconcile was not run by the assistant.
+
+
+## BACKUP-FAILURE-DIAGNOSTIC-01 · Newer failed local run
+
+- Same Backup row, existing worker/scheduler receipts and no new reads, commands or schedule changes. The scheduler remains authoritative for availability, active runs and the next tick.
+- A strictly newer failed/manual review worker receipt can replace a preceding discovery-gap outcome, with matching clipboard selection. Failed stays red, pending review stays amber; an unverified/missing/running result cannot turn the row green. A corroborated same-run worker may supply sanitized diagnostics for a failed scheduled receipt. Only fixed stage/code vocabulary and bounded numeric HTTP are accepted. Paths, tokens, repo identities, raw errors not copied.
+- Synthetic Node presentation fixture checks newer red status, label, same-result Copy and redaction, plus rejects an older or forged diagnostic. Native UI / automatic tick still NOT_VERIFIED.
