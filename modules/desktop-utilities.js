@@ -21,7 +21,7 @@ function startPM2(hs,panel,item){
   });
   const {createFermaJobSection,fermaGroup}=require("./ferma-jobs.js");
   const ferma=createFermaJobSection(hs.fs,controls.action,hs.pasteboard);
-  const backup=require("./backup-job.js").createBackupSection(hs.fs,controls.action);
+  const backup=require("./backup-job.js").createBackupSection(hs.fs,controls.action,hs.pasteboard);
   const localBackup=require("./local-backup-status/index.js").createLocalBackupSection(hs.fs);
   const {projectDataPipes,projectRuntime}=require("./data-pipes-status/index.js");
   const reportControls=require("./local-backup-report/index.js").createBackupReportAction(hs,()=>update());
