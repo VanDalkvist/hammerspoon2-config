@@ -15,3 +15,16 @@
 **Cloud Node 24:** screenshot-shape classifier RED on the old projection. Data Pipes projection and existing shell/model + generated HTML tests PASS. Native command payload without/with an invalid bundle reports different safe reasons. Temporary SQLite fixture using the pinned Host Integrations reader/writer: no file/no receipt, existing records, invalid per-operation record, inaccessible config path and no writes on reading; PASS. Full bundle esbuild/test suite, live native Mac reload, actual wake dispatch/automatic results NOT_RUN. Producers/config/PM2 were not changed. No source aliases, device logs or sensitive paths captured.
 
 Apply by fast-forwarding `hammerspoon2-config`, rebuilding the existing local `build:pm2` artifact, and Reload Config. There is no need to restart PM2, start vArc or trigger ingestion/Publication merely to confirm the new labels.
+
+
+## Outcome-first card — follow-up
+
+**Scope and evidence.** Base Hammerspoon `5c34ca17ea28e08f1ecc12aeadfbb72939f3feef`. The existing card promotes source/group ratios and record counts over three owner questions: Did collection run? Did anything publish? When is the next wake? A constant readiness ratio does not tell whether the historical pagination cursor advanced. The native Collector status has aggregate readiness but not per-source unfinished state or cursor progression. Do not copy a source from a one-off operator diagnostic into the card, infer per-source identity from membership, or read the checkpoint database from Hammerspoon. The scheduler acknowledgement is not an operation result.
+
+**Decision.** Reuse the Services rows and established typography, no renderer/CSS variant or new dependencies. Only show a top history row when known unfinished/blocked; label stored state, not activity. Show Collection and Publication outcomes with their own receipt times and the smallest useful numbers. A Collection partial receipt with a known zero failed count means a page limit was reached; a missing count cannot prove the reason. Keep zero Publication changes distinct from missing data or a partial result. Schedule leads with the next time, adding a separate acknowledgement warning and a read-only next step when needed. Leave source policies, PM2, vArc, producer receipts and local settings untouched.
+
+- [ ] Add failing scenario tests at the public panel HTML and model boundary (normal receipts, unfinished history with advancing and no movement both unknown to the UI, one/both unconfirmed, missing/stale results).
+- [ ] Simplify the existing projection and remove unused source grouping from this consumer only. Preserve source/receipt validation, existing host sample and the unaffected panel.
+- [ ] Check the relevant tests plus actual narrow renderer at 320/380 CSS px, light/dark, no overflow and no large metrics. Record results with synthetic data only. Native macOS reload remains an owner check.
+
+**Recovery and privacy.** Source-only change; linked panel already using the reader needs only Git fast-forward and Reload Config. Source aliases, positions, receipt logs and personal source IDs remain outside this public project. Roll back by reverting only the panel commit; no schema, scheduler or credential changes.
