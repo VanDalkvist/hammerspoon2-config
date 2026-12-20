@@ -137,3 +137,37 @@ console.log("Outcome-first Data Pipes fixtures PASS");
  assert.doesNotMatch(visible,/>[^<]*(?:3,484|private-route)[^<]*</);
  console.log("Explicit local and R2 status fixtures PASS");
 }
+
+{
+ const now=1700000000000;
+ const receipt={version:1,job:"knowledge",status:"reconciled",observedAt:now-1000,records:3484,created:3,updated:1,localTotal:0,confirmedTotal:8,remoteTotal:0,remoteCheckedAt:now-2000,remoteFreshUntil:now+1000};
+ const view=v=>projectDataPipes({publication:parseEventReceipt(JSON.stringify(v),"knowledge")},[],false,now).rows;
+ let [local,r2]=view(receipt);
+ assert.equal(local.jobStatus,"0 local records");
+ assert.equal(r2.jobStatus,"0 records in R2");
+ assert.match(r2.compactDetail,/R2 checked .*3 uploaded · 1 updated/);
+ assert.doesNotMatch(r2.compactDetail,/not checked/);
+ [,r2]=view({...receipt,remoteFreshUntil:now});
+ assert.match(r2.compactDetail,/Stale R2 check/);
+ assert.equal(r2.tone,"warning");
+ [,r2]=view({...receipt,remoteFreshUntil:undefined});
+ assert.equal(r2.jobStatus,"8 previously confirmed");
+ assert.match(r2.compactDetail,/Remote total not checked/);
+ [,r2]=view({...receipt,remoteCheckedAt:now,remoteFreshUntil:now+1000});
+ assert.equal(r2.jobStatus,"8 previously confirmed");
+ [,r2]=view({...receipt,confirmedTotal:undefined,remoteFreshUntil:undefined});
+ assert.doesNotMatch(r2.jobStatus,/3,484|R2/);
+}
+
+
+{
+ const {runInNewContext}=require("node:vm");
+ const isolated=runInNewContext("("+parseEventReceipt.toString()+")");
+ const at=1700000000000;
+ const receipt=isolated(JSON.stringify({version:1,job:"knowledge",status:"reconciled",observedAt:at,
+  localTotal:4216,confirmedTotal:3490,remoteTotal:3484,remoteCheckedAt:at-1000,remoteFreshUntil:at+21000000}),"knowledge");
+ assert.equal(receipt.localTotal,4216);
+ assert.equal(receipt.confirmedTotal,3490);
+ assert.equal(receipt.remoteTotal,3484);
+ assert.equal(receipt.remoteCheckedAt,at-1000);
+}

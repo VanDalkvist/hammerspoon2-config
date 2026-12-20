@@ -5,7 +5,11 @@ const definitions=Object.freeze({
 });
 const statusLabels=Object.freeze({reconciled:"Last OK",partial:"Partial",disabled:"Disabled",unknown:"Unconfirmed"});
 const stamp=n=>Number.isSafeInteger(n)&&n>=0&&n<=8640000000000000;
+const count=n=>Number.isSafeInteger(n)&&n>=0;
 function parseEventReceipt(raw,job){
+ // This function is serialized into the existing native Node sample; no closure dependencies.
+ const count=n=>Number.isSafeInteger(n)&&n>=0;
+ const stamp=n=>count(n)&&n<=8640000000000000;
  const keys=job==="telegram-collector"?["written","failed"]:job==="knowledge"?["records","created","updated","unchanged","failed","oversized"]:null;
  if(typeof raw!=="string"||raw.length>4096||!keys)return null;
  try{
@@ -14,6 +18,10 @@ function parseEventReceipt(raw,job){
   const result={version:1,job,observedAt:v.observedAt,status:v.status};
   for(const key of keys){
    if(Object.hasOwn(v,key)){if(!Number.isSafeInteger(v[key])||v[key]<0)return null;result[key]=v[key];}
+  }
+  if(job==="knowledge"){
+   for(const key of ["localTotal","confirmedTotal"])if(count(v[key]))result[key]=v[key];
+   if(count(v.remoteTotal)&&stamp(v.remoteCheckedAt)&&stamp(v.remoteFreshUntil)&&v.remoteFreshUntil>v.remoteCheckedAt&&v.remoteCheckedAt<=v.observedAt)for(const key of ["remoteTotal","remoteCheckedAt","remoteFreshUntil"])result[key]=v[key];
   }
   if(v.status==="reconciled"&&result.failed>0)return null;
   if(job==="knowledge"&&v.status==="partial"&&Array.isArray(v.failureCodes))
@@ -35,7 +43,7 @@ const quantity=(n,unit)=>fmt(n)+" "+unit+(n===1?"":"s");
 function resultRow(job,receipt,now,issue){
  const def=definitions[job],label=def.label;
  const collection=job==="telegram-collector",remoteTotalNote=collection?"":"Remote total not checked";
- const scope=collection?"Knowledge keeps messages as JSON on this Mac; SQLite keeps progress and receipts":"Only configured routes can upload; the remote inventory is not checked by a sync";
+ const scope=collection?"Knowledge keeps messages as JSON on this Mac; SQLite keeps progress and receipts":"Only configured routes can upload";
  if(!receipt||receipt.observedAt>now+90000){
   const state=receipt?"Invalid run time":typeof issue==="string"&&Object.hasOwn(issueLabels,issue)?issueLabels[issue]:"Run result unavailable";
   return {label,value:state,jobStatus:state,tone:"unknown",detail:"No usable terminal result for the latest automatic run · "+scope,compactDetail:remoteTotalNote};
@@ -60,7 +68,7 @@ function resultRow(job,receipt,now,issue){
  const when=(old?"Older result ":status==="unknown"?"Last attempt ":collection?"Last collection ":"Last sync ")+time(observedAt);
  const counts=def.counts.filter(([key])=>receipt[key]>0).map(([key,unit])=>fmt(receipt[key])+" "+unit);
  const tone=old||status==="unknown"||status==="partial"&&(!collection||failed!==0)?"warning":"normal";
- return {label,value:old?"Stale result":statusLabels[status],jobStatus,tone,
+ return {label,value:old?"Stale result":statusLabels[status],jobStatus,tone,reason,
   detail:[clock(observedAt),...counts,...(receipt.failureCodes||[]),
    !collection&&receipt.records!==undefined?quantity(receipt.records,"local record")+" checked across routes":null,scope].filter(Boolean).join(" · "),
   compactDetail:[when,reason,remoteTotalNote].filter(Boolean).join(" · ")};
@@ -89,6 +97,27 @@ function historyNote(c){
 }
 function projectDataPipes({collection,publication,issues},processes,fresh,now,overview=null){
  const collect=resultRow("telegram-collector",collection,now,issues?.collection),publish=resultRow("knowledge",publication,now,issues?.publication);
+ const totals=publication&&stamp(publication.observedAt)&&publication.observedAt<=now+90000?publication:null;
+ const promote=(row,title,note)=>{
+  row.compactDetail=[note,row.jobStatus,row.compactDetail].filter(Boolean).join(" · ");
+  row.jobStatus=title;
+ };
+ if(count(totals?.localTotal)){
+  const measured="Local count "+clock(totals.observedAt);
+  collect.detail=[collect.detail,measured].filter(Boolean).join(" · ");
+  promote(collect,quantity(totals.localTotal,"local record"),now-totals.observedAt>900000?measured:null);
+ }
+ if(count(totals?.remoteTotal)&&stamp(totals.remoteCheckedAt)&&stamp(totals.remoteFreshUntil)&&totals.remoteFreshUntil>totals.remoteCheckedAt&&totals.remoteCheckedAt<=now){
+  const stale=now>=totals.remoteFreshUntil;
+  publish.detail=[publish.detail,"Count verified from R2 object metadata; document bodies and search indexing are not checked",
+   count(totals.confirmedTotal)?quantity(totals.confirmedTotal,"prior journal confirmation"):null].filter(Boolean).join(" · ");
+  publish.compactDetail=[(stale?"Stale R2 check ":"R2 checked ")+clock(totals.remoteCheckedAt),
+   "Last sync: "+publish.jobStatus,publish.reason].filter(Boolean).join(" · ");
+  publish.jobStatus=quantity(totals.remoteTotal,"record")+" in R2";
+  if(stale)publish.tone="warning";
+ }else if(count(totals?.confirmedTotal)){
+  promote(publish,fmt(totals.confirmedTotal)+" previously confirmed",null);
+ }
  const c=overview?.collector;
  if(c?.blocked>0)collect.tone="warning";
  return {headingStatus:"",note:historyNote(c),rows:[collect,publish,wakeRow(processes.find(p=>p.name==="data-pipes-wake"),fresh,now)]};
