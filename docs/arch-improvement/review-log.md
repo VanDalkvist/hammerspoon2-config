@@ -453,3 +453,11 @@ Enrichment compact metrics (2026-12-15): source 4cce86b, Hammerspoon 0.17.15. Re
 
 ### Native operator follow-up
 - Owner pasted the structured receipt from the new copy control on the native Mac panel. Native clipboard path VERIFIED by owner; the observed receipt reported `blocked` / `discovery_gap` / `finished` and `pending: 0`. This is a preflight stop before repository discovery, not a successful empty run. No repository transfer, credential validation, recovery, baseline or lock state was verified. Read `varc backup status` for baseline and lock before any separate recovery.
+
+
+## BACKUP-RECOVERY-PROJECTION-01 · Verified result after manual recovery
+
+- **Scope / workflow:** same Backup panel row and existing scheduler/worker receipts. Arch Loop `VanDalkvist/arch-loop@7442afa2cb6089484e17038d51ab322115fa855e`. No scheduler, Actions, credential, clipboard transport or backup worker change.
+- **Cause:** after a terminal manual reconcile, PM2 retains its previous discovery-gap receipt until the next regular run. The independent backup worker has the newer verification. File layout and writer contract confirmed in the backup scheduler and worker sources.
+- **Decision / patch:** Keep PM2 health and schedule authoritative. Only when the retained receipt is `blocked/discovery_gap`, replace its displayed run outcome with strictly newer, finished, verified local worker result (examined > 0, pending = 0), while PM2 is online and the schedule fresh. Unknown/stale/offline/running or failed scheduler conditions remain intact. Clipboard and displayed result share the same selection; no manual token, arbitrary fields or raw output. No extra reads; normal ▶ remains incremental.
+- **Evidence:** `86fdb2e` projection, `7664441` fixtures, exact GitHub contents read back and run in Node. Backup presentation/copy and menu tests PASS; fixtures prove valid override and no green for old/no/future/incomplete/failed/reviewed worker or stale/offline PM2. Native Mac verification and formal S9 NOT_RUN. Actual reconcile was not run by the assistant.
