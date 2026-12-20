@@ -1,12 +1,13 @@
 // Native task adapter; Enrich publishes a VarcSeed through vArc. Other jobs retain scheduler admission.
-const names=new Set(["import","enrich","publish","backup"]);
+const operations=Object.freeze({import:"import",enrich:"enrich",publish:"snapshot",backup:"backup"});
+const allowed=id=>Object.hasOwn(operations,id);
 const labels={accepted:"Run accepted",busy:"Already running",hold:"Reconcile before resume",cooldown:"Quota cooldown",stopping:"Scheduler stopping",failed:"Launch failed",unavailable:"Run unconfirmed · inspect status before retry"};
 const reasons={scheduler_update_required:"Update scheduler before launch",receipt_missing:"Scheduler receipt missing",invalid_receipt:"Invalid scheduler receipt",unsafe_receipt:"Unsafe scheduler receipt",socket_or_ack_unavailable:"Scheduler socket or acknowledgement unavailable · inspect status",preflight_failed:"Launch preflight failed"};
 function createJobActions(hs,onChange=()=>{},{publisher,createVarcSeed}={}){
  const pending=new Map(),feedback=new Map();
- function action(id,reason,runIdentity){
+ function action(id,reason,runIdentity,command=operations[id]){
   const base={kind:"run",label:id==="enrich"?"Start Enrich":"Run "+id};
-  if(!names.has(id))return {...base,reason:"Unknown operation"};
+  if(!allowed(id)||operations[id]!==command)return null;
   if(pending.has(id))return {...base,reason:"Requesting launch"};
   if(reason)return {...base,reason,...(!["Already running","Quota cooldown"].includes(reason)?{attention:true}:{})};
   if(id==='enrich'&&(!publisher||typeof createVarcSeed!=='function'))return {...base,reason:'vArc Publisher unavailable',attention:true};
@@ -20,7 +21,7 @@ function createJobActions(hs,onChange=()=>{},{publisher,createVarcSeed}={}){
   finally{pending.delete('enrich');onChange();}
  }
  function launch(id,runIdentity){
-  if(!names.has(id)||pending.has(id))return "Action unavailable";
+  if(!allowed(id)||pending.has(id))return "Action unavailable";
   if(id==='enrich'){
    if(!publisher||typeof createVarcSeed!=='function')return 'Action unavailable';
    pending.set(id,true);feedback.delete(id);void publishEnrich(runIdentity);onChange();return 'Requesting launch';
@@ -42,10 +43,10 @@ function createJobActions(hs,onChange=()=>{},{publisher,createVarcSeed}={}){
    task.start();task.closeInput();onChange();return "Requesting launch";
   }catch(_){finish(1);return "Action unavailable";}
  }
- function decorate(section,ids){
-  return {...section,rows:section.rows.map((row,i)=>{
+ function decorate(section){
+  return {...section,rows:section.rows.map(row=>{
    if(row.tone==='normal'&&row.action?.attention===true)row={...row,tone:'warning'};
-   const id=ids[i],receipt=feedback.get(id);
+   const id=row.jobId,receipt=feedback.get(id);
    if(!receipt)return row;
    if(receipt.runIdentity!==row.runIdentity){feedback.delete(id);return row;}
    const message=receipt.message;

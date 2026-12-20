@@ -1,7 +1,6 @@
 // PM2 presentation groups. Pure projection; no task, filesystem or PM2 calls.
 // Extend this list with another service group or inject a dedicated projector.
 const groups=[
- {id:"ferma",title:"Ferma",services:[["ferma-import","Import"],["ferma-enrich","Enrichment"],["ferma-publish","Publish"]]},
  {id:"telegram",title:"Telegram",services:[["telegram-mcp","Telegram MCP"],["telegram-headless","Headless"]]},
  {id:"data-pipes",title:"Data Pipes",services:[["data-pipes-wake","Wake clock"]]},
  {id:"brain",title:"Brain",services:[["gbrain-serve","GBrain"]]},

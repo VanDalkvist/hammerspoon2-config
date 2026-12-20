@@ -70,8 +70,10 @@ start(hs,Image,blockedPanel,()=>[{title:"Backup",headingStatus:"1/1",rows:[{labe
 assert.equal(blockedModel().state.label,"Attention");assert.equal(item.icon.name,"exclamationmark.triangle");assert.equal(blockedModel().sections[0].headingStatus,undefined);
 
  // Product composition: receipts, scheduler availability and idle finite jobs in one snapshot.
-const {groups,projectSections}=require("../modules/service-sections.js");
-const {projectJobs}=require("../modules/ferma-jobs.js");
+const {groups:genericGroups,projectSections}=require("../modules/service-sections.js");
+const {projectJobs,parseJobCatalog,fermaGroup}=require("../modules/ferma-jobs.js");
+const observedJobs=parseJobCatalog(JSON.stringify({import:{command:"import",cadence:"hourly",period:"30d"},enrich:{command:"enrich",cadence:"manual"},publish:{command:"snapshot",cadence:"hourly",period:"30d"}}));
+const groups=[fermaGroup(observedJobs),...genericGroups];
 const {projectBackup}=require("../modules/backup-job.js");
 const {projectLocalBackup}=require("../modules/local-backup-status/index.js");
 const {createJobActions}=require("../modules/job-actions.js");
@@ -83,11 +85,11 @@ let backupState="blocked",publisherReady=false,productModel;
 const project=(data,fresh,refresh,sampledAt,operationResults,fermaEnrichment)=>{
  const actions=createJobActions({},()=>{},publisherReady?{publisher:{},createVarcSeed:()=>{}}:{});
  return projectSections(data,fresh,{
-  ferma:(p,k)=>projectJobs(id=>JSON.stringify(fermaReceipts[id]),p,k,fixtureAt,actions.action,null,fermaEnrichment),
+  ferma:(p,k)=>projectJobs(observedJobs,id=>JSON.stringify(fermaReceipts[id]),p,k,fixtureAt,actions.action,null,fermaEnrichment),
   "data-pipes":(p,k)=>projectDataPipes(operationResults,p,k,fixtureAt),
   backup:(p,k)=>projectBackup(kind=>kind==="schedule"?JSON.stringify({...job("varc-backup",backupState,{verified:8},backupState==="blocked"?"credentials_missing":null),startedAt:fixtureAt-2000}):null,p,k,fixtureAt,actions.action),
   "local-backup":(p,k)=>projectLocalBackup({receipt:{status:"complete",startedAt:fixtureAt-10000,finishedAt:fixtureAt-1000,complete:1,total:1},lock:false},p,k,fixtureAt)
- });
+ },groups);
 };
 const productPanel={bind(target,menu,model){productModel=model;return false;},update(){}};
 const allProcesses=groups.flatMap(g=>g.services.map(([name])=>name==="local-backup"?idleProcess:{name,pm2_env:{status:"online",restart_time:0,...(name==="data-pipes-wake"?{wakeReceipt:{nextAt:fixtureAt+100000,collect:"accepted",publish:"accepted"}}:{})},monit:{cpu:0,memory:1048576}}));

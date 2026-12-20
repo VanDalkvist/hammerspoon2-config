@@ -16,17 +16,27 @@ function startPM2(hs,panel,item){
       publisher=require("./varc-publisher.js").createPublisher({hs,executable,environment:{HOME:home,PATH:home+"/.local/bin:"+home+"/.bun/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin",VARC_EVENTS:"0"}});
   }catch(_){console.error("[vArc Publisher] setup unavailable; rebuild SDK Seeds");}
   const controls=require("./job-actions.js").createJobActions(hs,()=>update(),{publisher,createVarcSeed});
-  const project=require("./ferma-jobs.js").createFermaJobSection(hs.fs,controls.action,hs.pasteboard);
+  const {createFermaJobSection,fermaGroup}=require("./ferma-jobs.js");
+  const ferma=createFermaJobSection(hs.fs,controls.action,hs.pasteboard);
   const backup=require("./backup-job.js").createBackupSection(hs.fs,controls.action);
   const localBackup=require("./local-backup-status/index.js").createLocalBackupSection(hs.fs);
   const {projectDataPipes,projectRuntime}=require("./data-pipes-status/index.js");
   const reportControls=require("./local-backup-report/index.js").createBackupReportAction(hs,()=>update());
-  const {projectSections}=require("./service-sections.js");
+  const {groups,projectSections}=require("./service-sections.js");
   const projectors={
-      backup:(data,fresh)=>controls.decorate(backup(data,fresh),["backup"]),
+      backup:(data,fresh)=>controls.decorate(backup(data,fresh)),
       "local-backup":localBackup
   };
-  start(hs,undefined,panel,(data,fresh,refresh,sampledAt,operationResults,fermaEnrichment,varcOverview)=>{update=refresh;return [projectRuntime(varcOverview),...projectSections(data,fresh,{...projectors,ferma:(members,known)=>controls.decorate(project(members,known,fermaEnrichment),["import","enrich","publish"]),"data-pipes":(members,known)=>projectDataPipes(operationResults,members,known,Date.now(),varcOverview),"local-backup":(members,known)=>reportControls.decorate(localBackup(members,known),members,known,sampledAt)})];},item);
+  start(hs,undefined,panel,(data,fresh,refresh,sampledAt,operationResults,fermaEnrichment,varcOverview)=>{
+    update=refresh;
+    const jobs=ferma.readJobs();
+    return [projectRuntime(varcOverview),...projectSections(data,fresh,{
+     ...projectors,
+     ferma:(members,known)=>controls.decorate(ferma.project(jobs,members,known,fermaEnrichment)),
+     "data-pipes":(members,known)=>projectDataPipes(operationResults,members,known,Date.now(),varcOverview),
+     "local-backup":(members,known)=>reportControls.decorate(localBackup(members,known),members,known,sampledAt)
+    },[fermaGroup(jobs),...groups])];
+  },item);
 }
 function start(hs){
   const config=hs.fs.homeDirectory()+"/.config/Hammerspoon2/";

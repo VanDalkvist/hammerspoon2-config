@@ -38,7 +38,7 @@ function projectBackup(read,processes,fresh,now=Date.now(),action=null){
  }else short.push(...details);
  const runIdentity=schedule?JSON.stringify([schedule.startedAt??null,schedule.finishedAt??null,schedule.status]):null;
  const metric=active&&schedule?.status==="running"?n(counts?.pending):active&&schedule?.status==="complete"?n(counts?.verified):null;
- const rows=[{label:"GitHub → GitLab",value,jobStatus:value,tone,runIdentity,...(metric!==null?{jobMetric:metric.toLocaleString("en-US"),metricSuffix:schedule.status==="running"?"pending":"verified"}:{}),detail:details.join(" · "),compactDetail:short.join(" · "),...(action?{action:action("backup",reason,runIdentity)}:{})}];
+ const rows=[{jobId:"backup",label:"GitHub → GitLab",value,jobStatus:value,tone,runIdentity,...(metric!==null?{jobMetric:metric.toLocaleString("en-US"),metricSuffix:schedule.status==="running"?"pending":"verified"}:{}),detail:details.join(" · "),compactDetail:short.join(" · "),...(action?{action:action("backup",reason,runIdentity)}:{})}];
  return {title:"Backup",note:"Verified refs · daily PM2 schedule",rows};
 }
 function createBackupSection(fs,action=null){

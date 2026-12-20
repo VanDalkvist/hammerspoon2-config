@@ -1,34 +1,85 @@
 const assert=require("node:assert/strict");
-const {parseStatus,parseEnrichmentStatus,projectJobs,projectEnrichment,createFermaJobSection,createLogCopy}=require("../modules/ferma-jobs.js");
+const {parseJobCatalog,fermaGroup,parseStatus,parseEnrichmentStatus,projectJobs,projectEnrichment,createFermaJobSection,createLogCopy}=require("../modules/ferma-jobs.js");
+
+const catalog={
+ import:{command:"import",cadence:"hourly",period:"30d"},
+ "import-90d":{command:"import",cadence:"hourly",period:"90d",unattended:true},
+ "import-180d":{command:"import",cadence:"hourly",period:"180d",unattended:true},
+ enrich:{command:"enrich",cadence:"manual"},
+ publish:{command:"snapshot",cadence:"hourly",period:"30d"},
+ "publish-90d":{command:"snapshot",cadence:"hourly",period:"90d",unattended:true},
+ "publish-180d":{command:"snapshot",cadence:"hourly",period:"180d",unattended:true},
+};
+const jobs=parseJobCatalog(JSON.stringify(catalog));
+const view=(...args)=>projectJobs(jobs,...args);
+const find=(section,id)=>section.rows.find(row=>row.jobId===id);
+
 const at=1700000000000;
 const state=(job,status,counts={},rest={})=>JSON.stringify({version:1,job,status,counts,updatedAt:at,nextAt:at+60000,intervalMinutes:15,...rest});
-const all=["import","enrich","publish"].map(id=>({name:"ferma-"+id,status:"online"}));
+const all=jobs.map(({id})=>({name:"ferma-"+id,status:"online"}));
 const map={import:state("import","running",{completed:150,expected:200,commits:250}),publish:state("publish","running",{},{phase:"r2_publish"})};
 const inventory={total:11454,remaining:8135,partial:false};
 const run={status:"running",startedAt:at-1000,updatedAt:at,verified:161,budget:500};
 const manual=(id,reason)=>({id,reason});
-const section=projectJobs(id=>map[id],all,true,at,manual,null,{inventory,run});
-assert.equal(section.rows[0].ratio,.75);assert.ok(section.rows[0].value.includes("150/200"));assert.ok(section.rows[2].detail.includes("r2 publish"));
-const active=section.rows[1];assert.equal(active.value,"8,135 / 11,454 left");assert.equal(active.ratio,3319/11454);assert.equal(active.jobStatus,"Running");assert.equal(active.jobMetric,"8,135 / 11,454");assert.equal(active.compactDetail,"161 / 500 verified");assert.equal(active.action.reason,"Already running");assert.ok(active.runIdentity);assert.equal(active.copyAction,undefined);
-const idle=projectJobs(()=>null,[],false,at,manual,null,{inventory,run:{...run,status:"progress"}}).rows[1];assert.equal(idle.value,active.value);assert.equal(idle.jobStatus,"Ready");assert.equal(idle.compactDetail,"");assert.equal(idle.action.reason,null);
+const section=view(id=>map[id],all,true,at,manual,null,{inventory,run});
+assert.equal(find(section,"import").ratio,.75);assert.ok(find(section,"import").value.includes("150/200"));assert.ok(find(section,"publish").detail.includes("r2 publish"));
+const active=find(section,"enrich");assert.equal(active.value,"8,135 / 11,454 left");assert.equal(active.ratio,3319/11454);assert.equal(active.jobStatus,"Running");assert.equal(active.jobMetric,"8,135 / 11,454");assert.equal(active.compactDetail,"161 / 500 verified");assert.equal(active.action.reason,"Already running");assert.ok(active.runIdentity);assert.equal(active.copyAction,undefined);
+const idle=find(view(()=>null,[],false,at,manual,null,{inventory,run:{...run,status:"progress"}}),"enrich");assert.equal(idle.value,active.value);assert.equal(idle.jobStatus,"Ready");assert.equal(idle.compactDetail,"");assert.equal(idle.action.reason,null);
 assert.equal(projectEnrichment({inventory,run:{...run,status:"paused"}},manual,at).jobStatus,"Paused");
 assert.equal(projectEnrichment({inventory:{...inventory,partial:true}},manual,at).tone,"warning");
 assert.equal(projectEnrichment({inventory:{total:0,remaining:0,partial:false}},manual,at).ratio,1);
 assert.equal(projectEnrichment(null,manual,at).value,"— / — left");
 assert.equal(parseEnrichmentStatus({inventory:{total:1,remaining:2,partial:false},run:{...run,verified:501}}).inventory,null);
 assert.equal(parseEnrichmentStatus({run:{...run,verified:501}}).run,null);
-assert.equal(projectJobs(id=>map[id],all,false,at).rows[0].value,"PM2 unknown");
-assert.equal(projectJobs(id=>map[id],[],true,at).rows[0].value,"Not installed");
-assert.equal(projectJobs(id=>map[id],all,true,at+200000).rows[0].value,"Status stale");
-assert.equal(parseStatus("broken","import"),null);
-assert.equal(parseStatus(state("import","running",{commits:-1},{phase:"<script>"}),"import").phase,null);
-const read=[];createFermaJobSection({homeDirectory:()=>"/fixture",read:p=>{read.push(p);return null}})(all,true);assert.equal(read.length,2);
+assert.equal(view(id=>map[id],all,false,at).rows[0].value,"PM2 unknown");
+assert.equal(view(id=>map[id],[],true,at).rows[0].value,"Not installed");
+assert.equal(view(id=>map[id],all,true,at+200000).rows[0].value,"Status stale");
+assert.equal(parseStatus("broken",jobs[0]),null);
+assert.equal(parseStatus(state("import","running",{commits:-1},{phase:"<script>"}),jobs[0]).phase,null);
+const read=[];const panel=createFermaJobSection({homeDirectory:()=>"/fixture",read:p=>{read.push(p);return p.endsWith("/processes.json")?JSON.stringify(catalog):null}});
+const current=panel.readJobs();panel.project(current,all,true);
+assert.equal(read.length,7);assert.equal(read.filter(p=>p.endsWith("/import-90d.json")).length,1);
 map.import=state("import","waiting",{},{manualToken:"1234567890abcdef"});
-assert.equal(projectJobs(id=>map[id],all,true,at,manual).rows[0].action.reason,null);
-assert.equal(projectJobs(id=>map[id],all,false,at,manual).rows[0].action.reason,"PM2 status unavailable");
-map.publish=state("publish","failed",{},{hold:true,reason:"missing_or_mismatched_receipt"});assert.equal(projectJobs(id=>map[id],all,true,at).rows[2].value,"On hold");
+assert.equal(view(id=>map[id],all,true,at,manual).rows[0].action.reason,null);
+assert.equal(view(id=>map[id],all,false,at,manual).rows[0].action.reason,"PM2 status unavailable");
+map.publish=state("publish","failed",{},{hold:true,reason:"missing_or_mismatched_receipt"});assert.equal(find(view(id=>map[id],all,true,at),"publish").value,"On hold");
 let copied=null;const lines=[{version:1,job:"import",event:"job_started",at},{version:1,job:"import",event:"job_finished",at:at+1,exitCode:2}].map(JSON.stringify).join("\n")+"\n";
 const actionCopy=createLogCopy({homeDirectory:()=>"/fixture",read:p=>{assert(p.endsWith("import.last.jsonl"));return lines;}},{writeString:s=>{copied=s;return true;}},"import");
 assert.equal(actionCopy.run(),"Copied 2 JSON events");assert.equal(copied,lines);
 assert.equal(createLogCopy({homeDirectory:()=>"/fixture",read:()=>lines.slice(0,-1)},{writeString:()=>assert.fail()},"import").run(),"Log incomplete · try again");
 console.log("Ferma compact enrichment + scheduler rows PASS");
+
+assert.equal(fermaGroup(jobs).services.length,7);
+assert.equal(fermaGroup(jobs).services.some(([name])=>name==="ferma-publish-180d"),true);
+map["import-90d"]=state("import-90d","running",{completed:42,expected:221,commits:410},{scheduledPeriod:"90d",period:"90d"});
+map["import-180d"]=state("import-180d","running",{completed:7,expected:221,commits:38},{scheduledPeriod:"180d",period:"180d"});
+map["publish-90d"]=state("publish-90d","complete",{},{scheduledPeriod:"90d",period:"90d",finishedAt:at-120000});
+map["publish-180d"]=state("publish-180d","deferred",{},{scheduledPeriod:"180d",period:"180d",reason:"activity_source_incomplete"});
+const independently=view(id=>map[id],all,true,at,manual,id=>({id,kind:"copy"}));
+assert.deepEqual(independently.rows.map(r=>r.label),["Import 30d","Import 90d","Import 180d","Enrichment","Publish 30d","Publish 90d","Publish 180d"]);
+assert.equal(find(independently,"import-90d").jobMetric,"42 / 221");
+assert.equal(find(independently,"import-180d").jobMetric,"7 / 221");
+assert.equal(find(independently,"publish-90d").metricSuffix,"published");
+assert.equal(find(independently,"publish-180d").jobStatus,"Deferred");
+assert.equal(find(independently,"publish-180d").action,undefined);
+assert.equal(find(independently,"import-90d").copyAction.id,"import-90d");
+assert.equal(find(view(id=>map[id],all.filter(x=>x.name!=="ferma-import-180d"),true,at),"import-180d").value,"Not installed");
+assert.equal(find(view(id=>map[id],all,false,at),"import-180d").value,"PM2 unknown");
+assert.equal(find(view(id=>map[id],all,true,at+200000),"import-180d").value,"Status stale");
+const wrong=state("import-90d","running",{},{scheduledPeriod:"90d",period:"30d"});
+assert.equal(parseStatus(wrong,jobs.find(j=>j.id==="import-90d")),null);
+assert.equal(parseStatus(state("import-90d","running"),jobs.find(j=>j.id==="import-90d")),null);
+assert.equal(parseJobCatalog(JSON.stringify({"../escape":catalog.import})),null);
+const future=parseJobCatalog(JSON.stringify({...catalog,"import-special":{...catalog["import-90d"],period:"45d"}}));
+assert.equal(fermaGroup(future).services.some(([name])=>name==="ferma-import-special"),true);
+assert.equal(find(projectJobs(future,()=>null,[],true,at,manual),"import-special").value,"Not installed");
+assert.equal(projectJobs(null,()=>assert.fail("no catalog, no I/O"),[],true,at).rows[0].value,"Job catalog unavailable");
+
+assert.equal(parseStatus(state("import","complete",{commits:12},{period:"90d"}),jobs[0]),null);
+assert.equal(parseStatus(state("import","complete",{commits:12}),jobs[0]).counts.commits,12);
+const noPath=createLogCopy({homeDirectory:()=>"/fixture",read:()=>assert.fail("invalid log path")},{writeString:()=>assert.fail()},"../other");
+assert.equal(noPath.run,undefined);
+
+// A future configured period cannot adopt an old unscoped receipt under a reused id.
+const retargeted=parseJobCatalog(JSON.stringify({import:{command:"import",cadence:"hourly",period:"90d"}}));
+assert.equal(find(projectJobs(retargeted,()=>state("import","running",{commits:12}),all,true,at,manual),"import").value,"Status unavailable");
