@@ -99,7 +99,7 @@ assert.equal(view.state.label,"Attention");assert.equal(view.sections.flatMap(s=
 assert.ok(view.footer.includes("PM2 9/10 online"));
 assert.equal(view.sections.find(s=>s.id==="backup").rows[0].value,"Blocked");
 assert.ok(view.sections.find(s=>s.id==="backup").rows[0].compactDetail.includes("credentials missing"));
-assert.equal(view.sections.find(s=>s.id==="ferma").rows[1].action.reason,"vArc Publisher unavailable");
+assert.equal(view.sections.find(s=>s.id==="ferma").rows.find(r=>r.jobId==="enrich").action.reason,"vArc Publisher unavailable");
 assert.equal(view.sections.find(s=>s.id==="data-pipes").rows[0].value,"Unknown");assert.equal(view.sections.find(s=>s.id==="data-pipes").rows[2].value,"Requests accepted");
 assert.equal(view.sections.find(s=>s.id==="local-backup").rows[0].value,"Local copy");
 backupState="complete";ticks.at(-1)();answer(jobs.at(-1),allProcesses);assert.equal(productModel().state.label,"Attention");
@@ -125,4 +125,4 @@ assert.deepEqual(wakeRead().receipt,{nextAt:Date.parse("2026-12-15T00:05:00.000Z
 const enrichInventory={total:11454,remaining:8135,partial:false};
 const enrichRun={status:"running",startedAt:fixtureAt-1000,updatedAt:fixtureAt,verified:161,budget:500};
 ticks.at(-1)();answer(jobs.at(-1),allProcesses,{collection,publication},0,{inventory:enrichInventory,run:enrichRun});
-const enrichRow=productModel().sections.find(s=>s.id==="ferma").rows[1];assert.equal(enrichRow.value,"8,135 / 11,454 left");assert.equal(enrichRow.jobStatus,"Running");assert.equal(enrichRow.compactDetail,"161 / 500 verified");assert.equal(enrichRow.action.reason,"Already running");
+const enrichRow=productModel().sections.find(s=>s.id==="ferma").rows.find(r=>r.jobId==="enrich");assert.equal(enrichRow.value,"8,135 / 11,454 left");assert.equal(enrichRow.jobStatus,"Running");assert.equal(enrichRow.compactDetail,"161 / 500 verified");assert.equal(enrichRow.action.reason,"Already running");

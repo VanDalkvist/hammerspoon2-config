@@ -74,12 +74,14 @@ function projectEnrichment(observation,action,now,id="enrich"){
 }
 function projectJobs(jobs,read,processes,fresh,now=Date.now(),action=null,copy=null,enrichment=null){
     if(jobs===null)return {headingStatus:"—",headingTone:"unknown",rows:[{label:"Schedule",value:"Job catalog unavailable",tone:"unknown"}]};
-    const rows=jobs.map(job=>{
+    const order={import:0,snapshot:1,enrich:2};
+    const rows=[...jobs].sort((a,b)=>order[a.command]-order[b.command]).map(job=>{
         const {id,command,label,unattended}=job;
         if(command==="enrich")return {...projectEnrichment(enrichment,unattended?null:action,now,id),jobId:id,label};
         const button=reason=>{
          const run=!unattended&&action?action(id,reason,runIdentity,command):null;
-         return {jobId:id,...(run?{action:run}:{}),...(copy?{copyAction:copy(id)}:{})};
+         return {jobId:id,groupTitle:labels[command],compactPeriod:job.period,
+          ...(run?{action:run}:{}),...(copy?{copyAction:copy(id)}:{})};
         };
         const process=processes.find(p=>p.name==="ferma-"+id);
         let s=null;try{s=parseStatus(read(id),job);}catch(_){}
@@ -112,8 +114,11 @@ function projectJobs(jobs,read,processes,fresh,now=Date.now(),action=null,copy=n
         else if(s.reason&&["critical","warning"].includes(tone))short.push(human(s.reason));
         if(s.hold)short.push("Reconcile");
         else if(s.cooldownUntil!==null&&s.cooldownUntil>now)short.push("Until "+clock(s.cooldownUntil));
-        else if(s.status!=="running"){
-            if(s.finishedAt!==null&&command!=="snapshot")short.push("Last "+clock(s.finishedAt));
+        else {
+            if(s.finishedAt!==null&&s.status!=="running"){
+                if(command==="import")short.push("Last "+clock(s.finishedAt));
+                else if(s.status!=="complete")short.push((s.status==="idle"?"Checked ":"Last attempt ")+clock(s.finishedAt));
+            }
             if(s.nextAt!==null)short.push("Next "+clock(s.nextAt));
         }
         return {...button(!s.manualReady?"Update scheduler":s.status==="running"?"Already running":s.hold?"Reconcile before resume":s.cooldownUntil>now?"Quota cooldown":null),label,value,jobStatus,...(jobMetric?{jobMetric,metricSuffix:"repos"}:command==="snapshot"&&s.status==="complete"&&s.finishedAt!==null?{jobMetric:clock(s.finishedAt),metricSuffix:"published"}:{}),tone,ratio,runIdentity,detail:parts.join(" · "),compactDetail:short.join(" · ")};

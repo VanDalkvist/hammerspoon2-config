@@ -22,3 +22,5 @@ R1 `a0cb1a7`: code review P2 found an old unscoped result under a reused ID coul
 ## Compact Ferma follow-up (owner request)
 
 S4/UI: seven full-size rows are mechanically correct, but duplicate the verbose job treatment and push the contents below the fold. S5: one Ferma card, small Import and Publish group headings, 30d/90d/180d compact rows; each row retains its native metric/progress, last/next and existing log/control paths. One rich Enrichment row stays. Period labels, group membership and processes continue to come from the shared catalog; no extra names or scheduler/credential/deploy changes. Render at ~380 CSS px, measure overflow and visible row density if a real browser can run; semantic HTML check is not a substitute. Keep visuals in existing Services surface. Rollout remains two checkout pulls and Hammerspoon reload only.
+
+Compact RED expected two group headings, got zero. GREEN independent Import/Publish groups with 3 rows each, 1 preserved Enrichment row, menu renderer, PM2 observation fixture, exact import metrics and group layout/log ARIA assertions. Browser acceptance separate.

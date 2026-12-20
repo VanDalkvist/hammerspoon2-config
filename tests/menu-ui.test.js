@@ -52,3 +52,17 @@ assert.ok(readable.includes('class="job-number">900 / 10,000</span>'));assert.ok
 
 const dashboard=renderPanel({title:"Services",layout:"services",sections:[{title:"Data Pipes",rows:[{label:"Collection",jobStatus:"Done",tone:"normal",metrics:[{label:"Sources",value:"3"},{label:"History ready",value:"2 / 3"}],groups:[{label:"Games",value:"2",unit:"sources"}],compactDetail:"Last 17:00"}]}]});assert.ok(dashboard.includes('<dl class="job-metrics">'));assert.ok(dashboard.includes('<dt>Games</dt><dd>2'));assert.ok(dashboard.includes('--paper:#1c1c1c;--card:#292929'));assert.ok(dashboard.includes('border-radius:6px;background:var(--card)'));
 const ramHeader=renderPanel({title:"PM2",headerMemory:"239 MB",layout:"services",sections:[]});assert.ok(ramHeader.includes('class="memory-number">239 MB</span>'));assert.ok(ramHeader.includes('class="memory-label">PM2 RAM</span>'));assert.ok(!ramHeader.includes('<h1>Services</h1>'));assert.ok(ramHeader.includes('margin:0 0 8px;padding:8px 10px 9px;border:0'));assert.ok(ramHeader.includes('.services-layout .row+.row{border-top:1px solid var(--line)}'));assert.ok(renderPanel({title:"PM2",headerMemory:"—",layout:"services",sections:[]}).includes('class="memory-number">—</span>'));
+
+const compactComp=renderPanel({...sample,layout:"services",sections:[{title:"Ferma",rows:[
+ {label:"Import 30d",groupTitle:"Import",compactPeriod:"30d",jobStatus:"Running",jobMetric:"88 / 221",metricSuffix:"repos",compactDetail:"4,377 commits",ratio:88/221,copyActionLabel:"Copy latest import log",copyActionKey:"a20"},
+ {label:"Import 90d",groupTitle:"Import",compactPeriod:"90d",jobStatus:"Scheduled",compactDetail:"Next 16:20"},
+ {label:"Publish 90d",groupTitle:"Publish",compactPeriod:"90d",jobStatus:"Complete",jobMetric:"16:35",metricSuffix:"published",compactDetail:"Next 17:35",copyActionLabel:"Copy latest publish-90d log",copyActionKey:"a21"},
+ {label:"Enrichment",jobStatus:"Review",jobMetric:"170 / 14,064",metricSuffix:"left",ratio:.98}
+]}]});
+assert.equal((compactComp.match(/class="job-group"/g)||[]).length,2);
+assert.equal((compactComp.match(/class="row job-row job-compact"/g)||[]).length,3);
+assert.ok(compactComp.includes('aria-label="Import 30d"'));
+assert.ok(compactComp.includes('aria-label="Import 30d progress"'));
+assert.ok(compactComp.includes('aria-label="Copy latest publish-90d log"'));
+assert.ok(compactComp.includes('>Next 17:35</div>'));
+assert.equal((compactComp.match(/class="row job-row"/g)||[]).length,1,"Enrichment retains its standard rich row");

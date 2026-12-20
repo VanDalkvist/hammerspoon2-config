@@ -56,7 +56,7 @@ map["import-180d"]=state("import-180d","running",{completed:7,expected:221,commi
 map["publish-90d"]=state("publish-90d","complete",{},{scheduledPeriod:"90d",period:"90d",finishedAt:at-120000});
 map["publish-180d"]=state("publish-180d","deferred",{},{scheduledPeriod:"180d",period:"180d",reason:"activity_source_incomplete"});
 const independently=view(id=>map[id],all,true,at,manual,id=>({id,kind:"copy"}));
-assert.deepEqual(independently.rows.map(r=>r.label),["Import 30d","Import 90d","Import 180d","Enrichment","Publish 30d","Publish 90d","Publish 180d"]);
+assert.deepEqual(independently.rows.map(r=>r.label),["Import 30d","Import 90d","Import 180d","Publish 30d","Publish 90d","Publish 180d","Enrichment"]);
 assert.equal(find(independently,"import-90d").jobMetric,"42 / 221");
 assert.equal(find(independently,"import-180d").jobMetric,"7 / 221");
 assert.equal(find(independently,"publish-90d").metricSuffix,"published");
