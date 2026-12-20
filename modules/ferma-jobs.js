@@ -67,7 +67,7 @@ function projectEnrichment(observation,action,now,id="enrich"){
  const value=i?format(i.remaining)+" / "+format(i.total)+" left":"— / — left";
  const progress=active?"Running · "+format(r.verified)+" / "+format(r.budget):state;
  const compactDetail=[active?format(r.verified)+" / "+format(r.budget)+" verified":null,i?.partial?"Partial source":null,!i?"Inventory unknown":null].filter(Boolean).join(" · ");
- const detail=[i?format(i.total-i.remaining)+" verified · latest observed corpus":"Inventory unavailable",progress,r?"Last observation "+dateClock(r.updatedAt):null,i?.partial?"Some sources incomplete":null].filter(Boolean).join(" · ");
+ const detail=[i?format(i.total-i.remaining)+" processed · latest observed corpus":"Inventory unavailable",progress,r?"Last observation "+dateClock(r.updatedAt):null,i?.partial?"Some sources incomplete":null].filter(Boolean).join(" · ");
  const runIdentity=r?JSON.stringify([r.startedAt,r.status]):null;
  const button=action?action(id,active?"Already running":null,runIdentity,"enrich"):null;
  return {label:"Enrichment",value,jobStatus:state,jobMetric:i?format(i.remaining)+" / "+format(i.total):"— / —",metricSuffix:"left",ratio:i?(i.total?(i.total-i.remaining)/i.total:1):null,tone,detail,compactDetail,runIdentity,...(button?{action:button}:{})};

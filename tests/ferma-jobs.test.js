@@ -28,6 +28,10 @@ const idle=find(view(()=>null,[],false,at,manual,null,{inventory,run:{...run,sta
 assert.equal(projectEnrichment({inventory,run:{...run,status:"paused"}},manual,at).jobStatus,"Paused");
 assert.equal(projectEnrichment({inventory:{...inventory,partial:true}},manual,at).tone,"warning");
 assert.equal(projectEnrichment({inventory:{total:0,remaining:0,partial:false}},manual,at).ratio,1);
+const closedWithSkips=projectEnrichment({inventory:{total:14033,remaining:0,partial:false},run:{...run,status:"complete",verified:0}},manual,at);
+assert.equal(closedWithSkips.value,"0 / 14,033 left");
+assert.match(closedWithSkips.detail,/^14,033 processed · latest observed corpus/);
+assert.equal(closedWithSkips.ratio,1);
 assert.equal(projectEnrichment(null,manual,at).value,"— / — left");
 assert.equal(parseEnrichmentStatus({inventory:{total:1,remaining:2,partial:false},run:{...run,verified:501}}).inventory,null);
 assert.equal(parseEnrichmentStatus({run:{...run,verified:501}}).run,null);
