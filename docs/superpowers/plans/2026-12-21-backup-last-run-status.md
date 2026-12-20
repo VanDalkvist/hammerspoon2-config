@@ -19,3 +19,13 @@ The successful state says **Up to date** for the selected run, with **sources ch
 ## Verification
 
 Focused fixture was red on the previous output and green on the final candidate. All nine existing PM2 model, desktop and menu suites ran successfully on Node 24.24.0 at the final main base `4038d01d1a2bc1e8c79c6d69a47610cbcca6f704`. Chromium 131/Playwright exercised the prior live/review projection at 320px and 380px in both themes, with no overflow and both actions preserved. The final complete-state wording and no-op boundary were asserted by the focused model suite. Native Mac rendering and later production mirror checks are not part of this fixture evidence.
+
+## Follow-up: measured bar, no static caption
+
+- [x] Reuse the existing `ratio` progress rendering only for an active scheduled worker with a finite measured phase denominator and a valid checked count. Zero work may be shown at the start of a real measured phase; sending, wait, stale/manual receipt and finished states must not have a progress bar.
+- [x] Remove the static Backup caption, no replacement boilerplate. Copy, action, terminal outcome, Last/Next, scheduler and destination behavior remain unchanged.
+- [x] Verify actual renderer with synthetic 320px and 380px states in both themes; no live backup or native reload.
+
+Owner/project breakdown remains outside this UI-only slice: the Guard receipt has aggregate counts only. Avoid computing an invented live total from config or enumerating providers in the presenter. An eventual compatible addition belongs in the producer's counters from the frozen candidate set, without additional provider requests.
+
+**Verification:** Prior renderer fixture red; nine affected Node 24.24 projector/menu suites green. Chromium 131.0.6778.0 with Playwright: 20/20 renders (320/380px, light/dark, historical review, source checking, target verification, sending, complete). Measured ratios appeared only in the two measured phases, no horizontal overflow or action loss, no static caption. Native Mac reload/operation NOT_RUN. Organization evidence stays in the private owning runbook and does not change this presenter or Guard schema.

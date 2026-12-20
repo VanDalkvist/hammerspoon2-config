@@ -119,3 +119,26 @@ const unknownCounts=rowFor({...finished,counts:{}},null);
 assert.doesNotMatch(unknownCounts.compactDetail,/No transfers needed|confirmed/);
 assert.equal(unknownCounts.jobMetric,undefined);
 console.log("Backup complete view scopes confirmation and only claims a no-op with an empty plan PASS");
+
+
+const {renderPanel}=require("../modules/menu-ui.js");
+const checkedBegin=rowFor(base,{...activePreflight,progress:{stage:"checking",checked:0,total:20}});
+assert.equal(checking.ratio,0.1); assert.equal(checkedBegin.ratio,0);
+const verification=rowFor(base,{...transferring,progress:{stage:"verifying",checked:1,total:2}});
+assert.equal(verification.ratio,0.5);
+for(const [pm2,w] of [
+ [staleNeedsReview,activePreflight], [base,{...activePreflight,startedAt:new Date(now+10000).toISOString()}],
+ [base,{...activePreflight,progress:{stage:"checking",checked:0,total:0}}],
+ [base,{...activePreflight,progress:{stage:"checking",checked:21,total:20}}],
+ [base,{...activePreflight,progress:{stage:"verifying",checked:1,total:2}}],
+ [base,{...transferring,progress:{stage:"sending",queued:2}}],
+ [base,{...transferring,progress:{stage:"retry_wait",queued:1}}],
+ [finished,null],
+])assert.equal(rowFor(pm2,w).ratio,undefined);
+const section=projectBackup(read(base,activePreflight),process,true,now,manual,pasteboard);
+assert.equal(section.note,undefined);
+const html=renderPanel({title:"Services",layout:"services",sections:[section]});
+assert.match(html,/role="progressbar"[^>]*aria-valuenow="10"/);
+assert.doesNotMatch(html,/Verified refs · daily PM2 schedule/);
+assert.match(historical.detail,/Last run .*Next /);
+console.log("Backup card shows a measured-only progress bar and no boilerplate caption PASS");

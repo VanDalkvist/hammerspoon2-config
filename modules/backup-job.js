@@ -46,18 +46,20 @@ function copyReceipt(clipboard,receipt,worker,counts,diagnostic){
  }};
 }
 function compactLive(worker){
- if(!worker)return "Awaiting worker details";
+ if(!worker)return {detail:"Awaiting worker details"};
  const progress=worker.progress;
- const measured=progress&&(progress.stage==="checking"||progress.stage==="verifying")
-  &&n(progress.checked)!==null&&n(progress.total)!==null&&progress.total>0&&progress.checked<=progress.total;
- if(worker.phase==="preflight")return "Checking GitHub"+(measured&&progress.stage==="checking"?" · "+progress.checked+"/"+progress.total:"");
+ const measured=(label,stage)=>{
+  if(progress?.stage!==stage||n(progress.checked)===null||n(progress.total)===null||progress.total===0||progress.checked>progress.total)return {detail:label};
+  return {detail:label+" · "+progress.checked+"/"+progress.total,ratio:progress.checked/progress.total};
+ };
+ if(worker.phase==="preflight")return measured("Checking GitHub","checking");
  if(worker.phase==="transfer_verify"){
-  if(progress?.stage==="sending")return "Sending refs";
-  if(progress?.stage==="retry_wait")return "Waiting to retry";
-  if(progress?.stage==="verifying")return "Verifying GitLab"+(measured?" · "+progress.checked+"/"+progress.total:"");
-  return "Transfer / verification";
+  if(progress?.stage==="sending")return {detail:"Sending refs"};
+  if(progress?.stage==="retry_wait")return {detail:"Waiting to retry"};
+  if(progress?.stage==="verifying")return measured("Verifying GitLab","verifying");
+  return {detail:"Transfer / verification"};
  }
- return "Awaiting worker details";
+ return {detail:"Awaiting worker details"};
 }
 function projectBackup(read,processes,fresh,now=Date.now(),action=null,clipboard=null){
  let schedule=null,worker=null;
@@ -86,10 +88,13 @@ function projectBackup(read,processes,fresh,now=Date.now(),action=null,clipboard
  const last=n(outcome?.finishedAt);
  if(schedule){if(last!==null)details.push("Last run "+clock(last));details.push("Next "+clock(schedule.nextAt));}
  const short=[];
+ let ratio;
  if(active&&schedule&&now<=schedule.nextAt+90000){
   if(schedule.status==="running"){
    const live=relevant&&worker.status==="running"&&worker.finishedAt==null&&stamp(worker.startedAt)<=now;
-   short.push(compactLive(live?worker:null));
+   const view=compactLive(live?worker:null);
+   short.push(view.detail);
+   ratio=view.ratio;
   }else if(outcome.status==="review"||outcome.status==="complete"){
    short.push(last===null?"Last run":"Last run "+clock(last));
    if(outcome.status==="review")short.push(n(counts?.pending)>0?counts.pending+" pending":"Pending count unavailable");
@@ -102,8 +107,8 @@ function projectBackup(read,processes,fresh,now=Date.now(),action=null,clipboard
  }else short.push(...details);
  const runIdentity=outcome?JSON.stringify([outcome.startedAt??null,outcome.finishedAt??null,outcome.status]):null;
  const metric=active&&outcome?.status==="complete"?n(counts?.examined):null;
- const rows=[{jobId:"backup",label:"GitHub → GitLab",value,jobStatus:value,tone,runIdentity,...(metric!==null?{jobMetric:metric.toLocaleString("en-US"),metricSuffix:"sources checked"}:{}),detail:details.join(" · "),compactDetail:short.join(" · "),...(action?{action:action("backup",reason,runIdentity)}:{}),...(clipboard?{copyAction:copyReceipt(clipboard,outcome,recovery||workerMatchesSchedule?worker:null,counts,diagnostic)}:{})}];
- return {title:"Backup",note:"Verified refs · daily PM2 schedule",rows};
+ const rows=[{jobId:"backup",label:"GitHub → GitLab",value,jobStatus:value,tone,runIdentity,...(ratio!==undefined?{ratio}:{}),...(metric!==null?{jobMetric:metric.toLocaleString("en-US"),metricSuffix:"sources checked"}:{}),detail:details.join(" · "),compactDetail:short.join(" · "),...(action?{action:action("backup",reason,runIdentity)}:{}),...(clipboard?{copyAction:copyReceipt(clipboard,outcome,recovery||workerMatchesSchedule?worker:null,counts,diagnostic)}:{})}];
+ return {title:"Backup",rows};
 }
 function createBackupSection(fs,action=null,clipboard=null){
  return (processes,fresh)=>projectBackup(kind=>{
